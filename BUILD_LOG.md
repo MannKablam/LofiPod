@@ -115,6 +115,8 @@ real car's caller identity (diagnostics will show it), FeedRefreshWorker.
   before anything compiled (the first v0.11.6 release run and every dev
   debug build since 0ab2633). Both workflows now ask for
   `platform-tools` only. Old commit-footer lines removed from this log.
+- Shipped as tag v0.11.7. The v0.11.6 tag (f309ac2) never produced a
+  release: its run failed at the SDK step above.
 
 ## v0.11.5-dev — End-wedge watchdog arm: episodes END even when the pipeline won't say so (2026-07-23)
 
