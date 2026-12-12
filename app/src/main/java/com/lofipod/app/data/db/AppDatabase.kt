@@ -534,6 +534,41 @@ interface EpisodeScriptureDao {
         v: Int,
         excludeGuid: String,
     ): EpisodeScriptureEntity?
+
+    /**
+     * [nextInCanon] as a PAGE of candidates, for canon autoplay that must
+     * skip hidden-preacher pack items (v0.11.8). A single LIMIT 1 result
+     * can't be re-queried past a skipped candidate: in a multi-preacher
+     * pack several sermons start on the same verse, so "strictly after
+     * the skipped one's position" would also skip its visible siblings.
+     *
+     * Same WHERE / ORDER as [nextInCanon] plus `guid` as a total-order
+     * tiebreak, and a keyset cursor: the first page passes
+     * [afterGuid] = null (`guid > NULL` is never true, so the position
+     * test alone applies — strictly after (ch, v)); later pages pass the
+     * previous page's last row as (startCh, COALESCE(startV, 0), guid),
+     * which resumes exactly behind it, same-position siblings included.
+     */
+    @Query(
+        "SELECT s.* FROM episode_scripture s " +
+            "LEFT JOIN episode_state e ON e.guid = s.guid " +
+            "WHERE s.book = :book " +
+            "AND s.guid != :excludeGuid " +
+            "AND (s.startCh > :ch " +
+            "OR (s.startCh = :ch AND COALESCE(s.startV, 0) > :v) " +
+            "OR (s.startCh = :ch AND COALESCE(s.startV, 0) = :v AND s.guid > :afterGuid)) " +
+            "AND COALESCE(e.completedAt, 0) = 0 " +
+            "ORDER BY s.startCh, COALESCE(s.startV, 0), s.guid " +
+            "LIMIT :limit"
+    )
+    suspend fun nextInCanonPage(
+        book: String,
+        ch: Int,
+        v: Int,
+        afterGuid: String?,
+        excludeGuid: String,
+        limit: Int,
+    ): List<EpisodeScriptureEntity>
 }
 
 @Dao

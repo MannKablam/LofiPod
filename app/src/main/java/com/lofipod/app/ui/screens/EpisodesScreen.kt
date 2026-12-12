@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -158,17 +159,46 @@ fun EpisodesScreen(
     // each episode row, so the sermon-series structure that previously only
     // surfaced in the Player's Details tab is visible while browsing the
     // pack. Empty for regular RSS feeds (single indexed query, kabod only).
-    var kabodLineByGuid by remember(feedUrl) { mutableStateOf<Map<String, String>>(emptyMap()) }
+    // Keyed on THIS screen's feedUrl, never the episode's kabod row alone:
+    // a sermon cross-listed in a church feed and a pack (one shared guid,
+    // spec amendment A1) reads as a plain feed episode in the church feed.
+    val isPackFeed = feedUrl.startsWith("kabod://")
+    var kabodRows by remember(feedUrl) {
+        mutableStateOf<List<com.lofipod.app.data.db.EpisodeKabodEntity>>(emptyList())
+    }
     LaunchedEffect(feedUrl) {
-        if (!feedUrl.startsWith("kabod://")) return@LaunchedEffect
+        if (!isPackFeed) return@LaunchedEffect
         val packId = feedUrl.removePrefix("kabod://")
-        val rows = withContext(Dispatchers.IO) {
+        kabodRows = withContext(Dispatchers.IO) {
             app.db.episodeKabodDao().getForPack(packId)
         }
-        kabodLineByGuid = rows.mapNotNull { row ->
+    }
+    // Multi-preacher packs (v0.11.8): the pack's preachers in order of
+    // first appearance, with counts — empty for single-preacher packs and
+    // plain feeds, which get no chips and no speaker credit. Read from the
+    // parsed pack's Episode.speaker (item kabod:speaker, else the
+    // channel's), the same field the player's hidden-preacher skip uses.
+    val preachers = remember(pod, isPackFeed) {
+        if (!isPackFeed || pod == null) emptyList()
+        else com.lofipod.app.data.PreacherFilter.preachersOf(pod.episodes.map { it.speaker })
+            .takeIf { com.lofipod.app.data.PreacherFilter.isMultiPreacher(it) }
+            ?: emptyList()
+    }
+    val hiddenSpeakersByFeed by settings.hiddenSpeakers.collectAsState(initial = emptyMap())
+    val hiddenPreachers = remember(preachers, hiddenSpeakersByFeed, feedUrl) {
+        com.lofipod.app.data.PreacherFilter.effectiveHidden(preachers, hiddenSpeakersByFeed[feedUrl])
+    }
+    val allPreachersHidden = com.lofipod.app.data.PreacherFilter.allHidden(preachers, hiddenPreachers)
+    val kabodLineByGuid = remember(kabodRows, pod, preachers) {
+        // The speaker joins the line only when the pack HAS several — on
+        // a single-preacher pack it would repeat the same name on every row.
+        val speakerByGuid = if (preachers.isEmpty()) emptyMap()
+        else pod?.episodes?.associate { it.guid to it.speaker }.orEmpty()
+        kabodRows.mapNotNull { row ->
             val parts = listOfNotNull(
                 row.partNumber?.let { "Part $it" },
                 row.scripture?.takeIf { it.isNotBlank() },
+                com.lofipod.app.data.PreacherFilter.normalize(speakerByGuid[row.guid]),
             )
             if (parts.isEmpty()) null else row.guid to parts.joinToString(" · ")
         }.toMap()
@@ -301,14 +331,21 @@ fun EpisodesScreen(
             !showPlayedInList && played -> false
             else -> true
         }
-        // Titles, descriptions, and the user's notes. Descriptions are
-        // matched raw (HTML and all) — stripping every description on
-        // every keystroke would cost more than the occasional match on
-        // markup is worth, and real queries are words, not tag soup.
-        visibilityOk && (
+        // Preacher chips (multi-preacher packs only; hiddenPreachers is
+        // empty everywhere else). Applies under search and showArchived
+        // too — the chip row stays on screen, so the reason is visible.
+        val preacherOk = com.lofipod.app.data.PreacherFilter.isVisible(ep.speaker, hiddenPreachers)
+        // Titles, descriptions, speakers, and the user's notes.
+        // Descriptions are matched raw (HTML and all) — stripping every
+        // description on every keystroke would cost more than the
+        // occasional match on markup is worth, and real queries are words,
+        // not tag soup. The speaker is how a multi-preacher pack is
+        // searched by preacher ("white", "durbin").
+        visibilityOk && preacherOk && (
             filterQuery.isEmpty() ||
                 ep.title.contains(filterQuery, ignoreCase = true) ||
                 ep.description?.contains(filterQuery, ignoreCase = true) == true ||
+                ep.speaker?.contains(filterQuery, ignoreCase = true) == true ||
                 noteMatchByGuid.containsKey(ep.guid)
             )
     }
@@ -701,8 +738,9 @@ fun EpisodesScreen(
                         // "how does this list read" knob in one place. A menu
                         // rather than blind cycle-toggles so the states are
                         // visible and labeled; the icon tints primary while
-                        // ANY non-default view is active (sorted, or played
-                        // hidden), matching the archive toggle's treatment.
+                        // ANY non-default view is active (sorted, played
+                        // hidden, or a preacher chip off), matching the
+                        // archive toggle's treatment.
                         Box {
                             var sortMenuOpen by remember { mutableStateOf(false) }
                             IconButton(onClick = { sortMenuOpen = true }) {
@@ -711,7 +749,8 @@ fun EpisodesScreen(
                                     contentDescription = "List options",
                                     tint = if (
                                         sortOrder != com.lofipod.app.data.Settings.EPISODE_SORT_FEED ||
-                                        !showPlayedInList
+                                        !showPlayedInList ||
+                                        hiddenPreachers.isNotEmpty()
                                     ) MaterialTheme.colorScheme.primary
                                     else LocalContentColor.current,
                                     modifier = Modifier.size(26.dp),
@@ -775,6 +814,21 @@ fun EpisodesScreen(
                                         }
                                     },
                                 )
+                                // Hidden preachers tint the icon above, so
+                                // the menu owes a way to undo them too (the
+                                // chips may be scrolled out of view on a
+                                // long preacher list).
+                                if (hiddenPreachers.isNotEmpty()) {
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text("Show all preachers (${hiddenPreachers.size} hidden)")
+                                        },
+                                        onClick = {
+                                            sortMenuOpen = false
+                                            scope.launch { settings.showAllSpeakers(feedUrl) }
+                                        },
+                                    )
+                                }
                             }
                         }
                         // Archive visibility toggle. The icon flips between open and
@@ -840,6 +894,26 @@ fun EpisodesScreen(
                 }
             } else null,
         )
+        // Preacher chips — multi-preacher kabod packs only (empty list
+        // otherwise). Fixed above the list rather than as its first item:
+        // the list's indices are shared with the fast scroller and the
+        // scroll-to-now-playing jump, and the chips should stay reachable
+        // while deep in a long pack.
+        if (preachers.isNotEmpty()) {
+            PreacherChipRow(
+                preachers = preachers,
+                hidden = hiddenPreachers,
+                onToggle = { name ->
+                    val hide = name !in hiddenPreachers
+                    scope.launch {
+                        settings.setSpeakerHidden(
+                            feedUrl, name, hidden = hide,
+                            keepOnly = preachers.map { it.name },
+                        )
+                    }
+                },
+            )
+        }
         Box(Modifier.fillMaxSize()) {
         LazyColumn(
             state = listState,
@@ -1024,7 +1098,28 @@ fun EpisodesScreen(
                     }
                 )
             }
-            if (visibleEpisodes.isEmpty()) {
+            if (visibleEpisodes.isEmpty() && allPreachersHidden) {
+                // Every chip is off: say so (whatever else is filtered, this
+                // is the reason nothing shows) and offer the one-tap undo.
+                item {
+                    Column(
+                        Modifier.fillMaxWidth().padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            "All preachers are hidden",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        FilledTonalButton(onClick = {
+                            scope.launch { settings.showAllSpeakers(feedUrl) }
+                        }) {
+                            Text("Show all")
+                        }
+                    }
+                }
+            } else if (visibleEpisodes.isEmpty()) {
                 item {
                     Box(
                         Modifier.fillMaxWidth().padding(24.dp),
@@ -1032,6 +1127,8 @@ fun EpisodesScreen(
                     ) {
                         Text(
                             when {
+                                filterQuery.isNotEmpty() && hiddenPreachers.isNotEmpty() ->
+                                    "No matches for \"$filterQuery\" among the preachers shown."
                                 filterQuery.isNotEmpty() ->
                                     "No matches for \"$filterQuery\" in titles, descriptions, or notes."
                                 showArchived -> "No episodes."
@@ -1465,6 +1562,46 @@ private fun EpisodeRow(
                     )
                 }
             }
+        }
+    }
+}
+
+/**
+ * One FilterChip per preacher of a multi-preacher kabod pack, in order of
+ * first appearance, labeled "Name (count)". Selected = that preacher's
+ * sermons are shown; a tap flips it. Same chip vocabulary as the History
+ * screen's reason filter (16dp leading glyph, 6dp gaps) — here the glyph is
+ * a check on the shown preachers, so on/off reads without relying on the
+ * container tint alone. Horizontally scrolling: a pack can carry more
+ * preachers than fit across a phone.
+ */
+@Composable
+private fun PreacherChipRow(
+    preachers: List<com.lofipod.app.data.PreacherFilter.Preacher>,
+    hidden: Set<String>,
+    onToggle: (String) -> Unit,
+) {
+    LazyRow(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        items(preachers, key = { it.name }) { p ->
+            val shown = p.name !in hidden
+            FilterChip(
+                selected = shown,
+                onClick = { onToggle(p.name) },
+                label = { Text("${p.name} (${p.count})") },
+                leadingIcon = if (shown) {
+                    {
+                        Icon(
+                            painterResource(R.drawable.check_24),
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                } else null,
+            )
         }
     }
 }

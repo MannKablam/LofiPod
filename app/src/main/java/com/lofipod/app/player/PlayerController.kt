@@ -3617,6 +3617,12 @@ class PlayerController(private val context: Context) {
      * applied here — the user explicitly opted into canon-order play
      * for the current episode's book; respecting browse-time exclusions
      * here would silently skip sermons mid-series.
+     *
+     * Hidden preachers (v0.11.8, `Settings.hiddenSpeakers`) ARE applied: a
+     * candidate that is a hidden-preacher item of a multi-preacher pack is
+     * passed over for the next one in canon order. Unlike a browse-time
+     * source exclusion, hiding a preacher is the listener saying "not this
+     * voice in this series", which an unattended advance must honor.
      */
     private suspend fun tryAdvanceToNextInCanon(finishedGuid: String): Boolean {
         val app = context.applicationContext as LofiPodApp
@@ -3641,14 +3647,13 @@ class PlayerController(private val context: Context) {
         // missing.
         val ch = current.endCh ?: current.startCh ?: return false
         val v = current.endV ?: current.startV ?: 0
-        val next = withContext(Dispatchers.IO) {
-            app.db.episodeScriptureDao().nextInCanon(
-                book = current.book,
-                ch = ch,
-                v = v,
-                excludeGuid = finishedGuid,
-            )
-        } ?: run {
+        val next = nextVisibleInCanon(
+            book = current.book,
+            ch = ch,
+            v = v,
+            excludeGuid = finishedGuid,
+            settings = settings,
+        ) ?: run {
             // End of book reached. Clear the flag so the user isn't
             // stuck in canon mode for the next session and surprised
             // by it on a different episode.
@@ -3664,30 +3669,156 @@ class PlayerController(private val context: Context) {
         return true
     }
 
+    /**
+     * Canon-order successor of (book, [ch]:[v]) that isn't a hidden-
+     * preacher pack item, or null at the end of the book. Walks
+     * [com.lofipod.app.data.db.EpisodeScriptureDao.nextInCanonPage] page by
+     * page so a run of hidden candidates (a preacher with dozens of
+     * sermons hidden) can't be mistaken for the end of the book — which
+     * would also switch canon autoplay off. With nothing hidden anywhere
+     * this is one LIMIT-page query and the first row, i.e. the old
+     * nextInCanon result (now with a guid tiebreak between sermons that
+     * start on the same verse).
+     */
+    private suspend fun nextVisibleInCanon(
+        book: String,
+        ch: Int,
+        v: Int,
+        excludeGuid: String,
+        settings: com.lofipod.app.data.Settings,
+    ): com.lofipod.app.data.db.EpisodeScriptureEntity? {
+        val app = context.applicationContext as LofiPodApp
+        val scriptureDao = app.db.episodeScriptureDao()
+        val stored = withContext(Dispatchers.IO) { settings.hiddenSpeakers.first() }
+        val hiddenByPack = HashMap<String, Set<String>>()
+        var cursorCh = ch
+        var cursorV = v
+        var afterGuid: String? = null
+        repeat(CANON_SCAN_MAX_PAGES) {
+            val page = withContext(Dispatchers.IO) {
+                scriptureDao.nextInCanonPage(
+                    book = book, ch = cursorCh, v = cursorV, afterGuid = afterGuid,
+                    excludeGuid = excludeGuid, limit = CANON_SCAN_PAGE,
+                )
+            }
+            if (page.isEmpty()) return null
+            // Fast path: nobody hidden in any pack -> plain canon order.
+            if (stored.isEmpty()) return page.first()
+            val guids = page.map { it.guid }
+            val (kabodRows, playFeeds) = withContext(Dispatchers.IO) {
+                app.db.episodeKabodDao().getByGuids(guids).associateBy { it.guid } to
+                    dao.getByGuids(guids).associate { it.guid to it.feedUrl }
+            }
+            for (packId in kabodRows.values.map { it.packId }.distinct()) {
+                if (packId !in hiddenByPack) {
+                    hiddenByPack[packId] = hiddenPreachersForPack(packId, stored)
+                }
+            }
+            val pick = com.lofipod.app.data.PreacherFilter.firstVisibleCanonCandidate(
+                page.map { s ->
+                    val k = kabodRows[s.guid]
+                    com.lofipod.app.data.PreacherFilter.CanonCandidate(
+                        guid = s.guid,
+                        packId = k?.packId,
+                        speaker = k?.speaker,
+                        playFeedUrl = playFeeds[s.guid],
+                    )
+                }
+            ) { packId -> hiddenByPack[packId].orEmpty() }
+            if (pick != null) return page.first { it.guid == pick.guid }
+            if (page.size < CANON_SCAN_PAGE) return null
+            val last = page.last()
+            cursorCh = last.startCh ?: return null
+            cursorV = last.startV ?: 0
+            afterGuid = last.guid
+        }
+        recordAutoplayStop(
+            "canon scan gave up after ${CANON_SCAN_MAX_PAGES * CANON_SCAN_PAGE} " +
+                "hidden-preacher candidates in $book"
+        )
+        return null
+    }
+
+    /**
+     * The hidden preachers that apply to pack [packId] right now — the
+     * stored names filtered through [com.lofipod.app.data.PreacherFilter.effectiveHidden]
+     * against the pack's current preachers (so a renamed or single-
+     * preacher pack never filters). Skips loading the pack entirely when
+     * nothing is stored for it, the overwhelmingly common case.
+     */
+    private suspend fun hiddenPreachersForPack(
+        packId: String,
+        stored: Map<String, Set<String>>,
+    ): Set<String> {
+        val feedUrl = com.lofipod.app.data.PreacherFilter.packFeedUrl(packId)
+        val storedHere = stored[feedUrl]
+        if (storedHere.isNullOrEmpty()) return emptySet()
+        val app = context.applicationContext as LofiPodApp
+        val pack = app.repo.cached(feedUrl)
+            ?: app.kabodLoader.loadIntoCache(feedUrl)
+            ?: return emptySet()
+        return com.lofipod.app.data.PreacherFilter.effectiveHidden(
+            com.lofipod.app.data.PreacherFilter.preachersOf(pack.episodes.map { it.speaker }),
+            storedHere,
+        )
+    }
+
+    /**
+     * The feed [guid] is playing (or last played) under: the loaded
+     * MediaItem's feed extra when [guid] is the current item — what the
+     * listener actually tapped — else its episode_state row. A sermon
+     * cross-listed in a church feed and a kabod pack shares one guid (spec
+     * amendment A1) and its state row keeps whichever feedUrl created it,
+     * so the row alone can't say which context the listener is in.
+     */
+    private suspend fun playbackFeedUrlOf(guid: String): String? {
+        val item = controller?.currentMediaItem
+        if (item?.mediaId == guid) {
+            item.mediaMetadata.extras?.getString(EXTRA_FEED_URL)?.let { return it }
+        }
+        return withContext(Dispatchers.IO) { dao.get(guid)?.feedUrl }
+    }
+
+    /**
+     * [guid]'s episode_kabod row when it is a NUMBERED part being played
+     * from its own pack; null for non-kabod episodes, unnumbered rows, and
+     * a cross-listed sermon played from its church feed (A1) — that one
+     * follows the feed's own autoplay order, not the pack's part order.
+     */
+    private suspend fun packPartContext(guid: String): com.lofipod.app.data.db.EpisodeKabodEntity? {
+        val app = context.applicationContext as LofiPodApp
+        val row = withContext(Dispatchers.IO) { app.db.episodeKabodDao().get(guid) }
+            ?: return null
+        if (row.partNumber == null) return null
+        val playedFrom = playbackFeedUrlOf(guid)
+        if (!com.lofipod.app.data.PreacherFilter.isPackContext(playedFrom, row.packId)) return null
+        return row
+    }
+
     private class KabodNextPart(val episode: Episode, val pack: Podcast)
 
     /**
      * Next unplayed part of the same kabod pack, in the pack author's
      * explicit part order — or null when [finishedGuid] isn't a numbered
-     * kabod part, it was the last remaining part, or the pack can't be
-     * loaded. Hydrates the repo cache from the bundled asset on a miss
-     * (the service can outlive the UI that originally cached the pack).
-     * Metadata rows whose guid is missing from the loaded pack (DB vs
-     * asset drift after a pack update) are skipped rather than halting
-     * the series at the gap.
+     * kabod part played from its pack ([packPartContext]), it was the last
+     * remaining part, or the pack can't be loaded. Hydrates the repo cache
+     * from the bundled asset on a miss (the service can outlive the UI
+     * that originally cached the pack). Metadata rows whose guid is
+     * missing from the loaded pack (DB vs asset drift after a pack update)
+     * are skipped rather than halting the series at the gap, and so are
+     * parts by a preacher the listener hid in this pack (v0.11.8) — the
+     * series carries on with the next visible preacher's part.
      *
      * Shared by the part-order advance in [advanceToNextInQueue] and by
      * [tryAdvanceToNextInCanon]'s yield check — canon defers to part
      * order exactly when this returns non-null and takes over at the end
-     * of the pack.
+     * of the (visible) pack.
      */
     private suspend fun nextKabodPart(finishedGuid: String): KabodNextPart? {
         val app = context.applicationContext as LofiPodApp
-        val kabodMeta = withContext(Dispatchers.IO) {
-            app.db.episodeKabodDao().get(finishedGuid)
-        }
-        val finishedPart = kabodMeta?.partNumber ?: return null
-        val packFeedUrl = "kabod://${kabodMeta.packId}"
+        val kabodMeta = packPartContext(finishedGuid) ?: return null
+        val finishedPart = kabodMeta.partNumber ?: return null
+        val packFeedUrl = com.lofipod.app.data.PreacherFilter.packFeedUrl(kabodMeta.packId)
         val pack = app.repo.cached(packFeedUrl)
             ?: app.kabodLoader.loadIntoCache(packFeedUrl)
             ?: return null
@@ -3702,16 +3833,36 @@ class PlayerController(private val context: Context) {
                 .map { it.guid }
                 .toSet()
         }
-        // getForPack returns partNumber-ascending; the first later, unplayed
-        // part that exists in the loaded pack wins. Parts without a number
-        // sort to the end of the DAO result and are excluded by the filter.
-        return packMeta
-            .asSequence()
-            .filter { (it.partNumber ?: Int.MAX_VALUE) > finishedPart }
-            .filter { it.guid != finishedGuid && it.guid !in doneGuids }
-            .mapNotNull { nm -> pack.episodes.find { it.guid == nm.guid } }
-            .firstOrNull()
-            ?.let { KabodNextPart(it, pack) }
+        val stored = withContext(Dispatchers.IO) {
+            com.lofipod.app.data.Settings(app).hiddenSpeakers.first()
+        }
+        val hidden = com.lofipod.app.data.PreacherFilter.effectiveHidden(
+            com.lofipod.app.data.PreacherFilter.preachersOf(pack.episodes.map { it.speaker }),
+            stored[packFeedUrl],
+        )
+        // The first later, unfinished, visible part that exists in the
+        // loaded pack wins. Unnumbered rows never qualify (SQLite sorts
+        // NULL partNumbers FIRST, so the old "(n ?: MAX) > finished"
+        // filter would have let one jump the queue). Speaker from the
+        // loaded pack first — the same value the hidden set and the
+        // Episodes chips were computed from — then the DB row.
+        val speakerByGuid = pack.episodes.associate { it.guid to it.speaker }
+        val nextGuid = com.lofipod.app.data.PreacherFilter.nextPartGuid(
+            parts = packMeta.map {
+                com.lofipod.app.data.PreacherFilter.PartCandidate(
+                    guid = it.guid,
+                    partNumber = it.partNumber,
+                    speaker = speakerByGuid[it.guid] ?: it.speaker,
+                )
+            },
+            finishedGuid = finishedGuid,
+            finishedPart = finishedPart,
+            doneGuids = doneGuids,
+            availableGuids = pack.episodes.mapTo(HashSet()) { it.guid },
+            hidden = hidden,
+        ) ?: return null
+        val ep = pack.episodes.find { it.guid == nextGuid } ?: return null
+        return KabodNextPart(ep, pack)
     }
 
     /**
@@ -3777,8 +3928,11 @@ class PlayerController(private val context: Context) {
         // explicit "what comes next," so when the finished episode carries
         // one, honor it. The direction toggle deliberately doesn't apply:
         // "next" in a numbered series only ever means the next part.
-        val kabodMeta = withContext(Dispatchers.IO) { app.db.episodeKabodDao().get(excluding) }
-        if (kabodMeta?.partNumber != null) {
+        // Only when it is playing FROM the pack: the same guid played from
+        // its church feed (a cross-listed sermon, spec amendment A1) walks
+        // that feed below instead — packPartContext returns null for it.
+        val kabodMeta = packPartContext(excluding)
+        if (kabodMeta != null) {
             val next = nextKabodPart(excluding)
             if (next != null) {
                 lastPlayWasAutoplay = true
@@ -3786,8 +3940,9 @@ class PlayerController(private val context: Context) {
                 return true
             } else {
                 recordAutoplayStop(
-                    "end of kabod pack ${kabodMeta?.packId} " +
-                        "(or pack asset unreadable) after part ${kabodMeta?.partNumber}"
+                    "end of kabod pack ${kabodMeta.packId} " +
+                        "(or pack asset unreadable, or every later unfinished part " +
+                        "is by a hidden preacher) after part ${kabodMeta.partNumber}"
                 )
                 if (announceStop) _transientMessages.tryEmit("Autoplay stopped: end of the pack.")
             }
@@ -3798,7 +3953,11 @@ class PlayerController(private val context: Context) {
             return false
         }
 
-        val finishedFeedUrl = withContext(Dispatchers.IO) { dao.get(excluding)?.feedUrl }
+        // The feed the finished episode was PLAYED from (the loaded item's
+        // feed extra), falling back to its state row. A cross-listed sermon
+        // (A1) can have a state row under the pack while being played from
+        // its church feed — walking the row's feed would date-walk the pack.
+        val finishedFeedUrl = playbackFeedUrlOf(excluding)
             ?: run {
                 recordAutoplayStop("no episode_state row for finished guid $excluding")
                 return false
@@ -3935,6 +4094,11 @@ class PlayerController(private val context: Context) {
 
         const val SESSION_GAP_MS = 30L * 60 * 1000        // 30 min
         const val CHECKPOINT_CAP = 200
+        /** Canon autoplay's hidden-preacher scan: candidates per page, and
+         *  the page cap (a whole book's worth — John's densest packs are a
+         *  few hundred sermons) so a pathological hidden set can't spin. */
+        private const val CANON_SCAN_PAGE = 50
+        private const val CANON_SCAN_MAX_PAGES = 20
         /**
          * Time after an auto-downloaded episode finishes playing before
          * its download is eligible for removal. User spec — episodes the

@@ -167,6 +167,91 @@ class Settings(private val context: Context) {
     }
 
     /**
+     * Preachers the user has hidden in multi-preacher kabod packs (v0.11.8),
+     * keyed by the pack's feedUrl: `{ "kabod://<packId>": ["Name", ...] }`.
+     * Only HIDDEN names are stored — a feed absent from the map shows every
+     * preacher, and un-hiding a feed's last name removes its key (the whole
+     * preference goes once no feed hides anyone), so a new preacher added
+     * to a pack in a content update starts visible. Same single-JSON-string
+     * shape as [episodeSortOrders].
+     *
+     * Read the set through [PreacherFilter.effectiveHidden], not raw: it
+     * drops names the pack no longer has and ignores single-preacher packs.
+     * Drives the Episodes screen's preacher chips and the player's part-
+     * order / canon autoplay skips; queue entries always play.
+     */
+    val hiddenSpeakers: Flow<Map<String, Set<String>>> =
+        context.dataStore.data.map { prefs -> decodeHiddenSpeakers(prefs[KEY_HIDDEN_SPEAKERS]) }
+
+    /**
+     * Hide or show [speaker] in [feedUrl]. [keepOnly] (the pack's current
+     * preacher names) prunes names orphaned by a pack rename in the same
+     * write. Read-modify-write inside one DataStore edit, so two quick chip
+     * taps can't lose each other.
+     */
+    suspend fun setSpeakerHidden(
+        feedUrl: String,
+        speaker: String,
+        hidden: Boolean,
+        keepOnly: Collection<String>? = null,
+    ) {
+        context.dataStore.edit { prefs ->
+            val next = PreacherFilter.withSpeakerHidden(
+                decodeHiddenSpeakers(prefs[KEY_HIDDEN_SPEAKERS]),
+                feedUrl, speaker, hidden, keepOnly,
+            )
+            writeHiddenSpeakers(prefs, next)
+        }
+    }
+
+    /** "Show all" — clear every hidden preacher of [feedUrl]. */
+    suspend fun showAllSpeakers(feedUrl: String) {
+        context.dataStore.edit { prefs ->
+            val next = PreacherFilter.withAllShown(
+                decodeHiddenSpeakers(prefs[KEY_HIDDEN_SPEAKERS]), feedUrl,
+            )
+            writeHiddenSpeakers(prefs, next)
+        }
+    }
+
+    private fun decodeHiddenSpeakers(raw: String?): Map<String, Set<String>> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return try {
+            val obj = org.json.JSONObject(raw)
+            buildMap {
+                for (key in obj.keys()) {
+                    val arr = obj.optJSONArray(key) ?: continue
+                    val names = LinkedHashSet<String>()
+                    for (i in 0 until arr.length()) {
+                        PreacherFilter.normalize(arr.optString(i))?.let { names.add(it) }
+                    }
+                    if (names.isNotEmpty()) put(key, names)
+                }
+            }
+        } catch (_: Exception) {
+            // Corrupt value: fail open (everyone visible) rather than
+            // hiding sermons for a reason the user can't see.
+            emptyMap()
+        }
+    }
+
+    private fun writeHiddenSpeakers(
+        prefs: androidx.datastore.preferences.core.MutablePreferences,
+        map: Map<String, Set<String>>,
+    ) {
+        if (map.isEmpty()) {
+            prefs.remove(KEY_HIDDEN_SPEAKERS)
+            return
+        }
+        val obj = org.json.JSONObject()
+        for ((feedUrl, names) in map) {
+            if (names.isEmpty()) continue
+            obj.put(feedUrl, org.json.JSONArray(names.toList()))
+        }
+        prefs[KEY_HIDDEN_SPEAKERS] = obj.toString()
+    }
+
+    /**
      * Surfaces an extra "Diagnostics" tab on the Player screen alongside
      * Notes / Details / Transcript. When the user is actively listening and
      * something sounds wrong, this is the fastest path to the audio-chain
@@ -743,6 +828,8 @@ class Settings(private val context: Context) {
             androidx.datastore.preferences.core.stringPreferencesKey("device_files_json")
         private val KEY_EPISODE_SORT =
             androidx.datastore.preferences.core.stringPreferencesKey("episode_sort_json")
+        private val KEY_HIDDEN_SPEAKERS =
+            androidx.datastore.preferences.core.stringPreferencesKey("hidden_speakers_json")
 
         /** Episode-list sort values for [episodeSortOrders]. Ints rather
          *  than an enum for the same round-trip reason as the phase-mode
