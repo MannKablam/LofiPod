@@ -256,6 +256,26 @@ fun PlayerScreen(
             .map { it?.favoriteTier ?: 0 }
     }.collectAsState(initial = 0)
 
+    // Durable progress for the displayed episode (furthest reached +
+    // completion). Explicit state + collect keyed on the guid, like the
+    // heat row below: collectAsState would keep the previous episode's
+    // mark across the flow swap. Setting an equal value is a no-op for
+    // Compose state, so the 10 s position ticks that re-emit the row don't
+    // recompose anything unless these two numbers moved.
+    var progressMarks by remember(displayedGuid) { mutableStateOf<ProgressMarks?>(null) }
+    LaunchedEffect(displayedGuid) {
+        val g = displayedGuid ?: return@LaunchedEffect
+        app.db.episodeStateDao().observe(g).collect { row ->
+            progressMarks = row?.let { ProgressMarks(it.furthestMs, it.completedAt) }
+        }
+    }
+    // "Return to <furthest>" chip: armed once the playhead sits more than
+    // RETURN_TO_FURTHEST_SHOW_MS behind the mark, disarmed once it is back
+    // within RETURN_TO_FURTHEST_HIDE_MS (the hysteresis keeps it from
+    // flickering around a single threshold). Dismissal sticks per episode.
+    var furthestChipArmed by remember(displayedGuid) { mutableStateOf(false) }
+    var furthestChipDismissed by remember(displayedGuid) { mutableStateOf(false) }
+
     LaunchedEffect(state.isPlaying, isPreview) {
         // In preview mode there's no live playback to poll — surface the
         // saved position / duration once and stop.
@@ -467,8 +487,12 @@ fun PlayerScreen(
                                     if (row == null) {
                                         // Synthesise a row so the tier sticks. Pull
                                         // identity from previewData if we have it.
+                                        // INSERT OR IGNORE + targeted tier
+                                        // UPDATE, never a REPLACE: a row that
+                                        // appeared since the get above (a
+                                        // play starting) must not be wiped.
                                         previewData?.episode?.let { ep ->
-                                            dao.upsert(
+                                            dao.insertIfAbsent(
                                                 EpisodeStateEntity(
                                                     guid = ep.guid,
                                                     feedUrl = ep.feedUrl,
@@ -479,6 +503,7 @@ fun PlayerScreen(
                                                     favoriteTier = next,
                                                 )
                                             )
+                                            dao.setFavoriteTier(guid, next)
                                         }
                                     } else {
                                         dao.setFavoriteTier(guid, next)
@@ -665,6 +690,32 @@ fun PlayerScreen(
                         Spacer(Modifier.height(8.dp))
                     }
                 }
+                // "Return to <furthest>" — the listener is well behind the
+                // furthest point they've genuinely reached (rewound to
+                // re-hear a passage, or resumed from an older playhead).
+                // One tap goes back to the frontier. Not for finished
+                // episodes (their furthest is just the end), and yields to
+                // the jump-return chip above when that one is showing.
+                if (!isPreview) {
+                    val marks = progressMarks
+                    val furthest = marks?.takeIf { it.completedAt == 0L }?.furthestMs ?: 0L
+                    val gap = furthest - positionMs
+                    val far = furthest > 0 && gap > RETURN_TO_FURTHEST_SHOW_MS
+                    val near = gap <= RETURN_TO_FURTHEST_HIDE_MS
+                    LaunchedEffect(far, near) {
+                        if (far) furthestChipArmed = true else if (near) furthestChipArmed = false
+                    }
+                    val jumpChipShowing = pendingReturn?.guid == state.currentEpisodeGuid
+                    if (furthestChipArmed && !furthestChipDismissed && !jumpChipShowing && furthest > 0) {
+                        ReturnChip(
+                            label = "Return to ${formatTime(furthest)}",
+                            reached = false,
+                            onJump = { controller.seekTo(furthest) },
+                            onDismiss = { furthestChipDismissed = true },
+                        )
+                        Spacer(Modifier.height(8.dp))
+                    }
+                }
                 // Display data flips based on mode. In preview mode the source
                 // is the resolved PreviewData; in live mode it's the player's
                 // state flow. Same UI surface, different feed.
@@ -797,6 +848,9 @@ fun PlayerScreen(
                         pauses = if (showBreakMarks) scrubberPauses else emptyList(),
                         analysis = if (showBreakMarks) episodeAnalysis else null,
                         markers = scrubberMarkers,
+                        // Finished episodes draw no furthest layer.
+                        furthestMs = progressMarks
+                            ?.takeIf { it.completedAt == 0L }?.furthestMs ?: 0L,
                         onSeek = { controller.seekTo(it) },
                         // Press-and-hold opens the expanded waveform above.
                         // The haptic matches the transport row's other
@@ -1651,6 +1705,14 @@ private fun DetailsTab(episodeGuid: String?, controller: PlayerController) {
     val app = LocalContext.current.applicationContext as LofiPodApp
     var details by remember(episodeGuid) { mutableStateOf<EpisodeDetails?>(null) }
     var kabodMeta by remember(episodeGuid) { mutableStateOf<com.lofipod.app.data.db.EpisodeKabodEntity?>(null) }
+    // Live durable progress (furthest reached / finished) — observed, not
+    // one-shot, so the line advances while the tab is open.
+    var progressRow by remember(episodeGuid) {
+        mutableStateOf<com.lofipod.app.data.db.EpisodeStateEntity?>(null)
+    }
+    LaunchedEffect(episodeGuid) {
+        app.db.episodeStateDao().observe(episodeGuid).collect { progressRow = it }
+    }
 
     LaunchedEffect(episodeGuid) {
         val state = withContext(Dispatchers.IO) { app.db.episodeStateDao().get(episodeGuid) }
@@ -1709,6 +1771,32 @@ private fun DetailsTab(episodeGuid: String?, controller: PlayerController) {
                     parts.joinToString(" · "),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
+
+        progressRow?.let { row ->
+            val dur = row.durationMs
+            val line = when {
+                row.completedAt > 0 ->
+                    // Rows migrated from before durable completion may
+                    // carry a placeholder time (never-stamped rows got 1);
+                    // no date beats a 1970 one.
+                    if (row.completedAt >= PLAUSIBLE_EPOCH_MS) {
+                        "Finished " + SimpleDateFormat("MMM d, yyyy", Locale.getDefault())
+                            .format(Date(row.completedAt))
+                    } else "Finished"
+                row.furthestMs > 0 ->
+                    if (dur > 0) "Furthest reached ${formatTime(row.furthestMs)} of ${formatTime(dur)}"
+                    else "Furthest reached ${formatTime(row.furthestMs)}"
+                else -> null
+            }
+            line?.let {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    it,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -1779,6 +1867,18 @@ private data class EpisodeDetails(
     val podcastAuthor: String?,
     val durationMs: Long,
 )
+
+/** The two durable-progress numbers the Player draws from episode_state. */
+private data class ProgressMarks(val furthestMs: Long, val completedAt: Long)
+
+/** Show the "Return to <furthest>" chip once this far behind the mark... */
+private const val RETURN_TO_FURTHEST_SHOW_MS = 60_000L
+
+/** ...and hide it again once back within this of it. */
+private const val RETURN_TO_FURTHEST_HIDE_MS = 15_000L
+
+/** 2000-01-01: completion times before this are migration placeholders. */
+private const val PLAUSIBLE_EPOCH_MS = 946_684_800_000L
 
 private fun metaLine(ep: Episode, durationMs: Long): String = buildString {
     ep.pubDateMillis?.let {

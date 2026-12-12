@@ -56,6 +56,11 @@ private data class PauseTickSpec(val frac: Float, val alpha: Float)
 private const val TICK_MIN_ALPHA = 0.30f
 private const val TICK_MAX_ALPHA = 0.75f
 
+/** The furthest-reached layer hides while the playhead is within this of
+ *  the mark — same "close enough to the frontier" band as the Player's
+ *  "Return to" chip. */
+private const val FURTHEST_SLACK_MS = 15_000L
+
 /**
  * The structured scrubber (v0.11) — replaces the Player's plain Slider
  * with a taller track carrying three information layers:
@@ -100,6 +105,15 @@ fun StructuredScrubber(
     markers: List<ScrubberMarker>,
     onSeek: (Long) -> Unit,
     onExpandWaveform: (() -> Unit)? = null,
+    /**
+     * Furthest point genuinely reached (episode_state.furthestMs), or 0 to
+     * draw nothing — hosts pass 0 for a finished episode, where "furthest"
+     * is just the end. Drawn as a notch that overshoots ABOVE the band
+     * only (cut marks overshoot both edges, scripture markers carry a
+     * dot, so the three never read alike) plus a faint fill from the
+     * played end to the mark: "you have heard up to here".
+     */
+    furthestMs: Long = 0L,
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
@@ -176,6 +190,14 @@ fun StructuredScrubber(
     val tickColor = MaterialTheme.colorScheme.onSurface
     val markerColor = MaterialTheme.colorScheme.tertiary
     val thumbColor = MaterialTheme.colorScheme.primary
+    val furthestColor = MaterialTheme.colorScheme.secondary
+    // The furthest layer only means something when the playhead is behind
+    // it. Within FURTHEST_SLACK_MS it would just trail the thumb (the mark
+    // advances on 10 s save ticks), so it hides there.
+    val furthestFrac: Float? =
+        if (durationMs > 0 && furthestMs > positionMs + FURTHEST_SLACK_MS)
+            (furthestMs.toFloat() / durationMs).coerceIn(0f, 1f)
+        else null
 
     val markerHitPx = with(density) { 16.dp.toPx() }
 
@@ -306,6 +328,15 @@ fun StructuredScrubber(
                 topLeft = Offset(0f, bandTop),
                 size = Size(frac * w, bandH),
             )
+            // 3b. Heard-but-behind-you: faint fill from the played end to
+            // the furthest mark (skipped while dragging past it).
+            if (furthestFrac != null && furthestFrac > frac) {
+                drawRect(
+                    color = furthestColor.copy(alpha = 0.12f),
+                    topLeft = Offset(frac * w, bandTop),
+                    size = Size((furthestFrac - frac) * w, bandH),
+                )
+            }
             // 4. Pause cut marks — thin full-height ticks overshooting
             // the band a little on both sides, the way cut points sit on
             // a video-editing timeline. The overshoot is what separates
@@ -334,6 +365,17 @@ fun StructuredScrubber(
                     color = markerColor,
                     radius = 3.dp.toPx(),
                     center = Offset(x, bandTop),
+                )
+            }
+            // 5b. Furthest-reached notch — 2dp, overshooting the band's
+            // TOP edge only.
+            if (furthestFrac != null) {
+                val x = furthestFrac * w
+                drawLine(
+                    color = furthestColor.copy(alpha = 0.9f),
+                    start = Offset(x, bandTop - 6.dp.toPx()),
+                    end = Offset(x, bandTop + bandH),
+                    strokeWidth = 2.dp.toPx(),
                 )
             }
             // 6. Thumb.

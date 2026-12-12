@@ -109,7 +109,9 @@ class Settings(private val context: Context) {
     }
 
     /**
-     * When true, "Played" episodes (positionMs >= durationMs - 5s) stay visible
+     * When true, "Played" episodes (durable completion: episode_state
+     * completedAt > 0 — set at the natural end or by Mark as played, and
+     * kept through any later replay) stay visible
      * in the per-podcast list with the strike-through / dim treatment. When
      * false, played episodes are hidden until the user toggles "Show archived"
      * in the top bar (which already shows archived episodes — turning this off
@@ -613,6 +615,20 @@ class Settings(private val context: Context) {
     }
 
     /**
+     * One-shot guard for [ProgressBackfill]'s replay-heatmap pass, which
+     * raises episode_state.furthestMs from each episode's highest listened
+     * heat bucket after the v22 -> v23 migration. Heat keeps accruing
+     * afterwards, but the live FurthestTracker supersedes it, so the pass
+     * must run exactly once per install — this flag is that "once".
+     */
+    val heatFurthestBackfillDone: Flow<Boolean> =
+        context.dataStore.data.map { it[KEY_HEAT_FURTHEST_BACKFILL_DONE] ?: false }
+
+    suspend fun setHeatFurthestBackfillDone(v: Boolean) {
+        context.dataStore.edit { it[KEY_HEAT_FURTHEST_BACKFILL_DONE] = v }
+    }
+
+    /**
      * Selected visual direction. Default Lowlight (eye-friendly amber/charcoal).
      * Migration map for legacy values:
      *  - TWILIGHT/FOREST/CORAL → Cassette (pre-direction-overhaul color names)
@@ -768,6 +784,8 @@ class Settings(private val context: Context) {
             androidx.datastore.preferences.core.intPreferencesKey("update_available_version_code")
         private val KEY_UPDATE_AVAILABLE_NAME =
             androidx.datastore.preferences.core.stringPreferencesKey("update_available_version_name")
+        private val KEY_HEAT_FURTHEST_BACKFILL_DONE =
+            androidx.datastore.preferences.core.booleanPreferencesKey("heat_furthest_backfill_done")
         private val KEY_BODY_FONT_CHOICE =
             androidx.datastore.preferences.core.stringPreferencesKey("body_font_choice")
         private val KEY_NOTES_TEXT_SIZE =

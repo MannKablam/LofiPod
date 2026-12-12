@@ -30,7 +30,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.painterResource
@@ -763,6 +762,18 @@ private fun MiniPlayer(
             delay(500)
         }
     }
+    // Furthest-reached mark for the bar's tick (0 for a finished episode —
+    // its "furthest" is just the end). Explicit state keyed on the guid so
+    // a track change never shows the previous episode's mark.
+    val miniApp = androidx.compose.ui.platform.LocalContext.current.applicationContext
+        as com.lofipod.app.LofiPodApp
+    var furthestMs by remember(state.currentEpisodeGuid) { mutableStateOf(0L) }
+    LaunchedEffect(state.currentEpisodeGuid) {
+        val g = state.currentEpisodeGuid ?: return@LaunchedEffect
+        miniApp.db.episodeStateDao().observe(g).collect { row ->
+            furthestMs = if (row == null || row.completedAt > 0) 0L else row.furthestMs
+        }
+    }
 
     Card(
         modifier = Modifier
@@ -798,21 +809,18 @@ private fun MiniPlayer(
                     )
                 }
             }
-            // Draggable scrubber. Slider's intrinsic touch target is ~48 dp
-            // tall — that's intentional, lets the user grab + drag without
-            // pixel-precise aim. The parent Card's onClick still fires when
-            // the user taps anywhere outside the slider's hit region.
-            val liveFraction = if (durationMs > 0) positionMs.toFloat() / durationMs else 0f
-            Slider(
-                value = (dragFraction ?: liveFraction).coerceIn(0f, 1f),
-                onValueChange = { dragFraction = it },
-                onValueChangeFinished = {
-                    dragFraction?.let { f ->
-                        if (durationMs > 0) controller.seekTo((f * durationMs).toLong())
-                    }
-                    dragFraction = null
-                },
-                modifier = Modifier.fillMaxWidth()
+            // Drag-only scrubber (MiniScrubBar): a horizontal drag past
+            // touch slop scrubs with a live preview and seeks on release; a
+            // tap on the bar does nothing (it used to seek — one stray
+            // touch on the mini player jumped the episode). Taps elsewhere
+            // on the card still open the full player.
+            com.lofipod.app.ui.screens.MiniScrubBar(
+                positionMs = positionMs,
+                durationMs = durationMs,
+                furthestMs = furthestMs,
+                dragFraction = dragFraction,
+                onDragFractionChange = { dragFraction = it },
+                onSeek = { controller.seekTo(it) },
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),

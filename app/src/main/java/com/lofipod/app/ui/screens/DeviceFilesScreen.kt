@@ -231,17 +231,16 @@ fun DeviceFilesScreen(
                         // released). Stop-and-unload when it's the loaded
                         // item, then zero the row's lastPlayedMillis so the
                         // restore never picks a file the app can no longer
-                        // open. Notes and hearts on the row survive — only
-                        // the recency signal is neutralized.
+                        // open. Notes, hearts and progress (resume point,
+                        // furthest mark, completion) on the row survive —
+                        // only the recency signal is neutralized, with a
+                        // targeted UPDATE of that one column.
                         if (playerState.currentEpisodeGuid == target.uri) {
                             controller.stopAndClear()
                         }
                         settings.removeDeviceFile(target.uri)
                         withContext(Dispatchers.IO) {
-                            val dao = app.db.episodeStateDao()
-                            dao.get(target.uri)?.let { row ->
-                                dao.updatePosition(target.uri, 0L, row.durationMs, 0L, 0L)
-                            }
+                            app.db.episodeStateDao().clearLastPlayed(target.uri)
                         }
                     }
                 }) { Text("Remove") }

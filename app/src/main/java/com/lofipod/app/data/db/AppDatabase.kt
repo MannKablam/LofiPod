@@ -45,8 +45,111 @@ interface EpisodeStateDao {
     @Query("SELECT * FROM episode_state WHERE guid IN (:guids)")
     suspend fun getByGuids(guids: List<String>): List<EpisodeStateEntity>
 
+    /**
+     * Live rows for one feed — the Episodes list observes this so a row
+     * flips to Finished (or its "Reached" line advances) while the user is
+     * looking at it, instead of only on the next screen entry. Room
+     * re-runs it on any episode_state write (table-level invalidation),
+     * so while something plays each 10 s save tick costs one scan of a
+     * few thousand narrow rows at most — cheap, and off the main thread.
+     */
+    @Query("SELECT * FROM episode_state WHERE feedUrl = :feedUrl")
+    fun observeForFeed(feedUrl: String): Flow<List<EpisodeStateEntity>>
+
+    /**
+     * Whole-entity REPLACE. Restricted to callers that genuinely own every
+     * column at that instant (Backup import, inside its merge
+     * transaction). UI flags and new-row creation must NOT use it: a
+     * read-modify-write REPLACE races the service's IO-pool position /
+     * furthest / completion writes and can put back stale values — use
+     * [insertIfAbsent] plus a targeted UPDATE instead.
+     */
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(state: EpisodeStateEntity)
+
+    /**
+     * Create the row only when none exists (INSERT OR IGNORE). The
+     * lost-update-proof way to "make sure a row is there" before a
+     * targeted UPDATE: an existing row is never rewritten, so no writer
+     * can clobber positionMs / furthestMs / completedAt with a snapshot it
+     * read a moment earlier. Returns the rowid, or -1 when it existed.
+     */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIfAbsent(state: EpisodeStateEntity): Long
+
+    /**
+     * Raise the furthest-reached mark to [ms] (capped at the stored
+     * duration when known). MAX semantics: never lowers the mark, so a
+     * stale or out-of-order write is harmless. Fed by FurthestTracker's
+     * credited listening and the one-time heat backfill.
+     */
+    @Query(
+        "UPDATE episode_state SET furthestMs = MAX(furthestMs, " +
+            "CASE WHEN durationMs > 0 AND :ms > durationMs THEN durationMs ELSE :ms END) " +
+            "WHERE guid = :guid"
+    )
+    suspend fun raiseFurthest(guid: String, ms: Long)
+
+    /** Current furthest mark for [guid]; null when the row is absent. */
+    @Query("SELECT furthestMs FROM episode_state WHERE guid = :guid LIMIT 1")
+    suspend fun furthestOf(guid: String): Long?
+
+    /**
+     * Latch completion: completedAt is set only if it was 0 (the FIRST
+     * completion's time is kept), furthest becomes the duration (a
+     * completed episode was reached to its end — even if a VBR file's
+     * live duration came in shorter than an earlier estimate), and a
+     * known [dur] (> 0) refreshes durationMs. Pass dur = 0 when the
+     * duration is unknown — the stored one (if any) is then used for the
+     * furthest mark and left untouched. Never moves positionMs: "played"
+     * no longer depends on where the playhead sits. (SQLite evaluates
+     * every SET expression against the pre-update row, so the CASE on
+     * durationMs reads the old value.)
+     */
+    @Query(
+        "UPDATE episode_state SET " +
+            "completedAt = CASE WHEN completedAt > 0 THEN completedAt ELSE :now END, " +
+            "furthestMs = CASE WHEN :dur > 0 THEN :dur ELSE MAX(furthestMs, durationMs) END, " +
+            "durationMs = CASE WHEN :dur > 0 THEN :dur ELSE durationMs END " +
+            "WHERE guid = :guid"
+    )
+    suspend fun markCompleted(guid: String, now: Long, dur: Long)
+
+    /**
+     * "Mark as unplayed": forget completion AND the furthest mark, and put
+     * the playhead back at the start. The only writer allowed to lower
+     * furthestMs. lastPlayedMillis is deliberately untouched — stamping it
+     * would make the row the cold-start restore target and reset its
+     * auto-download idle clock for an action that involved no listening.
+     */
+    @Query("UPDATE episode_state SET positionMs = 0, furthestMs = 0, completedAt = 0 WHERE guid = :guid")
+    suspend fun clearProgress(guid: String)
+
+    /**
+     * Undo support: put back every progress column exactly as captured
+     * before a mark-played / mark-unplayed action.
+     */
+    @Query(
+        "UPDATE episode_state SET positionMs = :pos, durationMs = :dur, " +
+            "lastPlayedMillis = :lastPlayed, furthestMs = :furthest, completedAt = :completedAt " +
+            "WHERE guid = :guid"
+    )
+    suspend fun restoreProgress(
+        guid: String,
+        pos: Long,
+        dur: Long,
+        lastPlayed: Long,
+        furthest: Long,
+        completedAt: Long,
+    )
+
+    /**
+     * Neutralize only the recency signal (cold-start restore target)
+     * while keeping the resume point, furthest mark and completion. Used
+     * when a device file leaves the list.
+     */
+    @Query("UPDATE episode_state SET lastPlayedMillis = 0 WHERE guid = :guid")
+    suspend fun clearLastPlayed(guid: String)
 
     @Query("UPDATE episode_state SET favoriteTier = :tier WHERE guid = :guid")
     suspend fun setFavoriteTier(guid: String, tier: Int)
@@ -62,21 +165,23 @@ interface EpisodeStateDao {
     suspend fun setArchivedAt(guid: String, archivedAt: Long)
 
     /**
-     * Auto-archive sweep. Marks rows for [feedUrl] that:
-     *  - are completed (positionMs >= durationMs - 5_000) and have a known duration,
-     *  - have not been touched since [olderThan] (lastPlayedMillis cutoff),
+     * Auto-archive sweep. Selects rows for [feedUrl] that:
+     *  - are completed (the durable completedAt flag — a later replay
+     *    that moved the playhead does not un-finish them),
+     *  - have not been finished OR touched since [olderThan] (scalar
+     *    max(completedAt, lastPlayedMillis): a mark-played row that was
+     *    never listened to still ages out from its completion time, and a
+     *    re-listen pushes the archive back like it always did),
      *  - and are not already archived.
      *
-     * Returns the GUIDs of the rows that were archived so callers can clean up
-     * downloads or refresh UI without re-querying.
+     * Returns the GUIDs so callers can archive, clean up downloads or
+     * refresh UI without re-querying.
      */
     @Query(
         "SELECT guid FROM episode_state WHERE feedUrl = :feedUrl " +
             "AND archivedAt = 0 " +
-            "AND durationMs > 0 " +
-            "AND positionMs >= durationMs - 5000 " +
-            "AND lastPlayedMillis > 0 " +
-            "AND lastPlayedMillis < :olderThan"
+            "AND completedAt > 0 " +
+            "AND max(completedAt, lastPlayedMillis) < :olderThan"
     )
     suspend fun guidsEligibleForAutoArchive(feedUrl: String, olderThan: Long): List<String>
 
@@ -85,6 +190,13 @@ interface EpisodeStateDao {
     )
     suspend fun bulkArchive(guids: List<String>, now: Long)
 
+    /**
+     * Playhead write: "where the listener IS". Overwrites positionMs (and
+     * durationMs / lastPlayedMillis) unconditionally — by design, since a
+     * rewind or replay legitimately moves the resume point backward. It
+     * never touches furthestMs or completedAt: how much of the episode has
+     * been heard is not a function of where the playhead happens to sit.
+     */
     @Query(
         "UPDATE episode_state SET positionMs = :pos, durationMs = :dur, " +
             "lastPlayedMillis = :now, cumulativeListenMs = cumulativeListenMs + :listenDelta " +
@@ -359,12 +471,20 @@ interface EpisodeScriptureDao {
      * Excluded feeds (the user's per-feed canon-browse filter) are
      * applied at the caller level — DAO returns everything, caller
      * filters.
+     *
+     * Already-completed episodes (durable episode_state.completedAt) are
+     * skipped, the same rule feed-next and kabod part order apply: canon
+     * autoplay must never restart a sermon the listener has finished.
+     * LEFT JOIN so a never-played passage (no episode_state row yet)
+     * still qualifies.
      */
     @Query(
         "SELECT s.* FROM episode_scripture s " +
+            "LEFT JOIN episode_state e ON e.guid = s.guid " +
             "WHERE s.book = :book " +
             "AND s.guid != :excludeGuid " +
             "AND (s.startCh > :ch OR (s.startCh = :ch AND COALESCE(s.startV, 0) > :v)) " +
+            "AND COALESCE(e.completedAt, 0) = 0 " +
             "ORDER BY s.startCh, COALESCE(s.startV, 0) " +
             "LIMIT 1"
     )
@@ -390,19 +510,21 @@ interface AutoDownloadDao {
 
     /**
      * GUIDs of auto-download rows whose corresponding episode has finished
-     * playing AND hasn't been engaged with for [cutoffMs] milliseconds.
-     * Drives the 1-hour-after-finished expiration sweep. Inner-join on
-     * episode_state so a leaked auto_download row without a matching
-     * episode_state never blocks the result (we'd never expire what we
-     * can't see).
+     * playing (durable completedAt) AND hasn't been finished or engaged
+     * with for [cutoffMs] milliseconds — the clock is the later of the
+     * completion and the last playback tick, so a re-listen keeps the
+     * file around for another TTL. Drives the 1-hour-after-finished
+     * expiration sweep. Inner-join on episode_state so a leaked
+     * auto_download row without a matching episode_state never blocks the
+     * result (we'd never expire what we can't see). Exactly complementary
+     * to [expiringUnfinishedGuids] (completedAt > 0 vs = 0), which the
+     * orphan sweep relies on.
      */
     @Query(
         "SELECT a.guid FROM auto_download a " +
             "INNER JOIN episode_state e ON a.guid = e.guid " +
-            "WHERE e.durationMs > 0 " +
-            "AND e.positionMs >= e.durationMs - 5000 " +
-            "AND e.lastPlayedMillis > 0 " +
-            "AND e.lastPlayedMillis < :cutoffMs"
+            "WHERE e.completedAt > 0 " +
+            "AND max(e.completedAt, e.lastPlayedMillis) < :cutoffMs"
     )
     suspend fun expiringFinishedGuids(cutoffMs: Long): List<String>
 
@@ -423,7 +545,7 @@ interface AutoDownloadDao {
     @Query(
         "SELECT a.guid FROM auto_download a " +
             "INNER JOIN episode_state e ON a.guid = e.guid " +
-            "WHERE NOT (e.durationMs > 0 AND e.positionMs >= e.durationMs - 5000) " +
+            "WHERE e.completedAt = 0 " +
             "AND max(a.createdAt, e.lastPlayedMillis) < :cutoffMs"
     )
     suspend fun expiringUnfinishedGuids(cutoffMs: Long): List<String>
@@ -476,7 +598,7 @@ interface LofiDownloadDao {
         EpisodeHeatEntity::class,
         EpisodeAnalysisEntity::class
     ],
-    version = 22,
+    version = 23,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -962,6 +1084,67 @@ abstract class AppDatabase : RoomDatabase() {
         }
 
         /**
+         * v22 → v23: durable progress. episode_state grows furthestMs (the
+         * furthest point genuinely reached — a high-water mark) and
+         * completedAt (epoch ms of first completion; 0 = never). Until now
+         * "played" was DERIVED from the playhead (positionMs within 5 s of
+         * durationMs), and the playhead is rewritten by every replay,
+         * cold-start restore, car reconnect and stray seek — so finished
+         * episodes kept un-finishing themselves. Both columns are written
+         * only by targeted MAX / latch UPDATEs from here on.
+         *
+         * Backfill, in SQL so the migration stays one fast pass:
+         *  1. completedAt from the OLD derived predicate — the last time
+         *     the row qualified is the best completion time we have
+         *     (MAX(..., 1) keeps a never-stamped row non-zero). The 5000
+         *     literal is that legacy predicate, quoted here for the last
+         *     time; nothing reads it after this migration.
+         *  2. Completed rows reached the end: furthest = duration.
+         *  3. Everyone else: the best of the saved playhead and every
+         *     playback checkpoint ever recorded for the guid (session ends
+         *     and jump-from points are real listening positions), capped
+         *     at a known duration.
+         * The replay-heatmap backfill (highest listened bucket) runs once
+         * in Kotlin at app start (ProgressBackfill) — bucket decoding is
+         * not expressible in SQL, and heat may only RAISE furthest, never
+         * set completedAt.
+         */
+        private val MIGRATION_22_23 = object : Migration(22, 23) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE episode_state ADD COLUMN furthestMs INTEGER NOT NULL DEFAULT 0"
+                )
+                db.execSQL(
+                    "ALTER TABLE episode_state ADD COLUMN completedAt INTEGER NOT NULL DEFAULT 0"
+                )
+                db.execSQL(
+                    "UPDATE episode_state SET completedAt = MAX(lastPlayedMillis, 1) " +
+                        "WHERE durationMs > 0 AND positionMs >= durationMs - 5000"
+                )
+                db.execSQL(
+                    "UPDATE episode_state SET furthestMs = durationMs WHERE completedAt > 0"
+                )
+                db.execSQL(
+                    """
+                    UPDATE episode_state SET furthestMs = MAX(
+                        positionMs,
+                        COALESCE(
+                            (SELECT MAX(c.positionMs) FROM playback_checkpoint c
+                             WHERE c.guid = episode_state.guid),
+                            0
+                        )
+                    )
+                    WHERE completedAt = 0
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "UPDATE episode_state SET furthestMs = durationMs " +
+                        "WHERE completedAt = 0 AND durationMs > 0 AND furthestMs > durationMs"
+                )
+            }
+        }
+
+        /**
          * v15 → v16: add lofi_download table. The OkHttp-based downloader's
          * persistent state — replaces Media3's StandaloneDatabaseProvider +
          * DownloadIndex which we ditched in v0.6.9 after four versions of
@@ -1068,7 +1251,7 @@ abstract class AppDatabase : RoomDatabase() {
                         timed(MIGRATION_15_16), timed(MIGRATION_16_17),
                         timed(MIGRATION_17_18), timed(MIGRATION_18_19),
                         timed(MIGRATION_19_20), timed(MIGRATION_20_21),
-                        timed(MIGRATION_21_22)
+                        timed(MIGRATION_21_22), timed(MIGRATION_22_23)
                     )
                     .build().also { instance = it }
             }
