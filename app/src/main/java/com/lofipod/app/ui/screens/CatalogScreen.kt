@@ -459,15 +459,20 @@ fun CatalogScreen(
                     // gesture is the standard "get me fresh feeds" reflex,
                     // and it drives the exact same stale-while-revalidate
                     // refresh as the overflow item. isRefreshing rides
-                    // state.loading, so the spinner also reflects the
-                    // background refresh already in flight on cold start.
+                    // state.refreshing (v0.11.6) — true for as long as ANY
+                    // full refresh is in flight, including the launch,
+                    // app-foreground and worker ones. It used to ride
+                    // `loading` ("some source not cached yet"), which went
+                    // false once everything was cached: a manual pull then
+                    // snapped back instantly with no banner, inviting the
+                    // stacked re-pulls the repository now deduplicates.
                     PullToRefreshBox(
-                        isRefreshing = state.loading,
+                        isRefreshing = state.refreshing,
                         onRefresh = { vm.refresh() },
                         modifier = Modifier.fillMaxSize(),
                     ) {
                     Column(modifier = Modifier.fillMaxSize()) {
-                        if (state.loading) {
+                        if (state.refreshing) {
                             val doneCount = state.feedProgress.count {
                                 it.status != FeedStatus.LOADING
                             }
@@ -548,6 +553,7 @@ fun CatalogScreen(
                                                 pod = pod,
                                                 artworkUrl = catalogItem.customArtworkUrl ?: pod.artworkUrl,
                                                 newEpisodeCount = newCount,
+                                                refreshError = state.feedErrors[catalogItem.feedUrl],
                                                 onClick = { onPodcastClick(pod) },
                                                 onPlayNewest = { playNewest(pod) },
                                                 onRefreshFeed = { refreshFeed(catalogItem) },
@@ -578,6 +584,9 @@ fun CatalogScreen(
                                             ?: loadedChildren.first().let { (entry, pod) ->
                                                 entry.customArtworkUrl ?: pod.artworkUrl
                                             }
+                                        val failedChildren = loadedChildren.count { (entry, _) ->
+                                            state.feedErrors.containsKey(entry.feedUrl)
+                                        }
                                         item(key = catalogItem.groupId) {
                                             GroupRow(
                                                 group = catalogItem,
@@ -585,6 +594,7 @@ fun CatalogScreen(
                                                 feedCount = loadedChildren.size,
                                                 totalEpisodes = totalEps,
                                                 newEpisodeCount = newSum,
+                                                failedCount = failedChildren,
                                                 expanded = expanded,
                                                 onToggle = {
                                                     expandedGroups[catalogItem.groupId] = !expanded
@@ -614,6 +624,7 @@ fun CatalogScreen(
                                                     pod = pod,
                                                     artworkUrl = entry.customArtworkUrl ?: pod.artworkUrl,
                                                     newEpisodeCount = newCount,
+                                                    refreshError = state.feedErrors[entry.feedUrl],
                                                     onClick = { onPodcastClick(pod) },
                                                     onPlayNewest = { playNewest(pod) },
                                                     onRefreshFeed = { refreshFeed(entry) },
@@ -816,15 +827,52 @@ private suspend fun undoMarkAllPlayed(app: LofiPodApp, undo: MarkAllPlayedUndo) 
     }
 
 /**
- * Count of episodes whose pubDate is strictly after the last-visited timestamp.
+ * Count of episodes the app FIRST SAW after the last-visited timestamp
+ * ([com.lofipod.app.data.model.Episode.firstSeenMillis], falling back to
+ * pubDate for episodes cached before first-seen stamping existed).
  * Returns 0 when [lastVisitedAt] is null (no visit row yet — the LaunchedEffect
  * in [CatalogScreen] seeds one to NOW so this is a transient state on first
  * Catalog load and never a "show all episodes as new" surprise).
+ *
+ * Why first-seen, not pubDate (v0.11.6): sermon feeds back-date pubDate to
+ * the preach date, and a visit or play stamps NOW — so a sermon posted on
+ * Tuesday with Sunday's pubDate was older than Monday's visit and never
+ * badged. The app's own arrival time can't be back-dated.
  */
 private fun newEpisodesSince(pod: Podcast, lastVisitedAt: Long?): Int {
     val cutoff = lastVisitedAt ?: return 0
-    return pod.episodes.count { ep -> (ep.pubDateMillis ?: 0L) > cutoff }
+    return pod.episodes.count { ep -> (ep.firstSeenMillis ?: ep.pubDateMillis ?: 0L) > cutoff }
 }
+
+/**
+ * Small inline "didn't refresh" chip for a card whose latest refresh
+ * failed or timed out. The card itself keeps showing the cached copy —
+ * this only says it may be stale. Plain text + the outlined error glyph,
+ * in the error color at label size so it reads as a footnote.
+ */
+@Composable
+private fun RefreshErrorChip(text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(
+            painterResource(R.drawable.error_outline_24),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.error,
+            modifier = Modifier.size(14.dp),
+        )
+        Spacer(Modifier.width(4.dp))
+        Text(
+            text,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.error,
+            maxLines = 1,
+        )
+    }
+}
+
+/** "Timed out" / "HTTP 503 for …" → short chip text. Full message stays in App diagnostics. */
+private fun refreshErrorLabel(message: String): String =
+    if (message.startsWith("Timed out", ignoreCase = true)) "Refresh timed out — showing saved copy"
+    else "Refresh failed — showing saved copy"
 
 private fun String.shortLabel(): String = try {
     val u = java.net.URI(this)
@@ -876,6 +924,8 @@ private fun PodcastRow(
     pod: Podcast,
     artworkUrl: String?,
     newEpisodeCount: Int,
+    /** Message of this feed's failed/timed-out latest refresh, or null. */
+    refreshError: String?,
     onClick: () -> Unit,
     onPlayNewest: () -> Unit,
     onRefreshFeed: () -> Unit,
@@ -928,6 +978,10 @@ private fun PodcastRow(
                     if (newEpisodeCount > 0) {
                         Spacer(Modifier.height(4.dp))
                         NewEpisodesBadge(count = newEpisodeCount)
+                    }
+                    if (refreshError != null) {
+                        Spacer(Modifier.height(4.dp))
+                        RefreshErrorChip(refreshErrorLabel(refreshError))
                     }
                 }
             }
@@ -1100,6 +1154,8 @@ private fun GroupRow(
     feedCount: Int,
     totalEpisodes: Int,
     newEpisodeCount: Int,
+    /** Children whose latest refresh failed — surfaced on the collapsed header. */
+    failedCount: Int,
     expanded: Boolean,
     onToggle: () -> Unit,
     onRefreshGroup: () -> Unit,
@@ -1145,6 +1201,13 @@ private fun GroupRow(
                     if (newEpisodeCount > 0) {
                         Spacer(Modifier.height(4.dp))
                         NewEpisodesBadge(count = newEpisodeCount)
+                    }
+                    if (failedCount > 0) {
+                        Spacer(Modifier.height(4.dp))
+                        RefreshErrorChip(
+                            if (failedCount == 1) "1 feed didn't refresh"
+                            else "$failedCount feeds didn't refresh"
+                        )
                     }
                 }
                 Icon(

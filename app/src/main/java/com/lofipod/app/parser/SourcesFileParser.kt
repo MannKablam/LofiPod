@@ -26,9 +26,61 @@ data class SourceEntry(
      * resolves slowly enough that a placeholder is what the user sees.
      */
     val customArtworkUrl: String? = null,
+    /**
+     * How [com.lofipod.app.data.PodcastRepository.fetchOne] gets this
+     * source's episodes. An explicit field rather than URL-scheme dispatch
+     * so [feedUrl] can stay the source's real, stable RSS address even when
+     * we read a richer upstream format: every per-episode table and
+     * feed-keyed setting (podcast_state, feed_visit, auto_download, the
+     * disk-cache file name) is keyed by feedUrl/guid, so switching fetcher
+     * later must not have to change the URL. (`kabod://` packs predate
+     * this and still route by scheme.)
+     */
+    val fetcher: FeedFetcher = FeedFetcher.RSS,
+    /**
+     * Channel-level metadata for fetchers whose upstream has no podcast
+     * channel to read it from (a church blog has no author or square
+     * cover art). Applied over whatever the fetcher produced; null fields
+     * leave the fetched value alone. Unlike [customArtworkUrl] — which only
+     * the catalog card reads — [ChannelMeta.artworkUrl] lands on
+     * [com.lofipod.app.data.model.Podcast.artworkUrl], so the Player and
+     * the media notification get it too.
+     */
+    val channel: ChannelMeta? = null,
 ) : CatalogItem {
     override val id: String get() = feedUrl
 }
+
+/**
+ * Which on-device fetcher reads a [SourceEntry]. Each kind carries its own
+ * per-fetch time budget because the shapes differ wildly: one RSS document
+ * vs. a paged blog walk.
+ */
+enum class FeedFetcher(
+    /** Hard wall-clock cap for one fetch of a source of this kind, inside
+     *  [com.lofipod.app.data.PodcastRepository.fetchFeeds]. */
+    val timeoutMs: Long,
+) {
+    /** One RSS 2.0 / iTunes document over HTTP (conditional GET). */
+    RSS(timeoutMs = 60_000L),
+
+    /**
+     * A Squarespace blog collection read through its `?format=json`
+     * pages ([com.lofipod.app.parser.SquarespaceBlogFetcher]). The very
+     * first fetch walks the whole archive (20 pages for Agape — ~20
+     * sequential requests), so the budget is four RSS budgets; each page
+     * is committed as it lands, so even a timeout keeps the pages already
+     * read and the next refresh resumes where this one stopped.
+     */
+    SQUARESPACE_BLOG(timeoutMs = 240_000L),
+}
+
+/** See [SourceEntry.channel]. */
+data class ChannelMeta(
+    val author: String? = null,
+    val description: String? = null,
+    val artworkUrl: String? = null,
+)
 
 data class SourceGroup(
     val groupId: String,

@@ -398,8 +398,18 @@ interface EpisodeScriptureDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(row: EpisodeScriptureEntity)
 
+    /** Batch upsert in one transaction — the scripture tagger writes a
+     *  whole fetch's hits at once instead of one transaction per row. */
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(rows: List<EpisodeScriptureEntity>)
+
     @Query("SELECT * FROM episode_scripture WHERE guid = :guid LIMIT 1")
     suspend fun get(guid: String): EpisodeScriptureEntity?
+
+    /** Rows for many guids at once. Callers chunk [guids] below SQLite's
+     *  999 bound-variable limit. */
+    @Query("SELECT * FROM episode_scripture WHERE guid IN (:guids)")
+    suspend fun getByGuids(guids: List<String>): List<EpisodeScriptureEntity>
 
     @Query("SELECT * FROM episode_scripture WHERE guid = :guid LIMIT 1")
     fun observe(guid: String): Flow<EpisodeScriptureEntity?>

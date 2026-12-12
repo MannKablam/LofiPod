@@ -26,4 +26,33 @@ data class Episode(
      *  approximately the same bytes — both pull the full file — so s and d
      *  end up the same number. */
     val audioByteSize: Long? = null,
+    /**
+     * When this app FIRST saw the episode (epoch ms), stamped by
+     * [com.lofipod.app.data.PodcastRepository]'s history merge for guids a
+     * refresh brings in that the cached history didn't have. Drives the
+     * catalog's "N new" badge instead of [pubDateMillis] because church and
+     * sermon feeds back-date pubDate to the preach date, days before the
+     * item actually appears in the feed — a pubDate-based badge loses
+     * every such episode to the first visit or play in that gap.
+     *
+     * Null means "no better information than pubDate": the first-ever
+     * fetch of a feed, backfilled history, and every episode cached before
+     * this field existed. Readers use `firstSeenMillis ?: pubDateMillis`.
+     */
+    val firstSeenMillis: Long? = null,
+    /**
+     * Optional one-line credit shown under the date on the Episodes row,
+     * e.g. "Jake Rivers · Genesis 4:1-16". Set by fetchers whose source
+     * carries a per-episode speaker (the Squarespace sermon blog); null for
+     * plain RSS, where the channel author is the only speaker we know.
+     * Guest preachers are labeled by exactly this line.
+     */
+    val byline: String? = null,
+    /**
+     * Per-episode speaker when the source states one (Squarespace sermon
+     * blog), else null. Separate from [byline] so code that needs the
+     * person — the study sheet's "Speaker:" field — doesn't have to parse a
+     * display string; falls back to the podcast author elsewhere.
+     */
+    val speaker: String? = null,
 )

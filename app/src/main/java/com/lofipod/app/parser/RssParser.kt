@@ -4,9 +4,10 @@ import android.util.Xml
 import com.lofipod.app.data.model.Episode
 import com.lofipod.app.data.model.Podcast
 import org.xmlpull.v1.XmlPullParser
+import java.io.ByteArrayInputStream
 import java.io.InputStream
+import java.io.StringReader
 import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
@@ -24,16 +25,24 @@ object RssParser {
 
     private const val NS_ITUNES = "http://www.itunes.com/dtds/podcast-1.0.dtd"
 
-    fun parse(feedUrl: String, input: InputStream): Podcast {
-        // Read the whole stream so we can retry with a sanitized copy if
-        // strict XML parsing fails. Most feeds parse cleanly on the first
-        // pass; the sanitization pass costs one regex sweep over the
-        // text. Worst-case feed is ~5 MB (Ask Pastor John) — acceptable
-        // memory cost given the alternative is no episodes shown for
-        // bare-ampersand feeds (CCM Sunday-service feeds reproduce this).
-        val raw = input.bufferedReader().use { it.readText() }
+    fun parse(feedUrl: String, input: InputStream): Podcast =
+        parse(feedUrl, input.use { it.readBytes() })
+
+    /**
+     * Parse a feed body that's already in memory as raw bytes (the
+     * repository reads it once, so it can also hash it for revalidation).
+     *
+     * The strict pass parses the BYTES directly — the pull parser honours
+     * the document's own `<?xml encoding=?>` declaration — so the common
+     * case holds the feed in memory once. Earlier versions decoded the
+     * whole body into a String (2 bytes/char) and re-encoded it to bytes
+     * for the parser: ~3 copies of a multi-MB feed per refresh, times 8
+     * feeds in flight, in the same heap as the audio pipeline. The String
+     * copy is now built only on the rescue path below.
+     */
+    fun parse(feedUrl: String, bytes: ByteArray): Podcast {
         return try {
-            parseString(feedUrl, raw)
+            parseStream(feedUrl) { it.setInput(ByteArrayInputStream(bytes), null) }
         } catch (e: org.xmlpull.v1.XmlPullParserException) {
             // Retry once with a tolerant pass that escapes bare ampersands
             // (the most common cause: feeds that emit `Q&A` or `Tom & Jerry`
@@ -42,10 +51,12 @@ object RssParser {
             // we don't double-encode. Doesn't fix unclosed tags / bad
             // quoting; those will re-throw as the upstream feed-failure log
             // entry. Surface in [com.lofipod.app.diagnostics.AppDiagnostics]
-            // so the user can see which feeds needed the rescue.
+            // so the user can see which feeds needed the rescue. Decoded as
+            // UTF-8, exactly like the pre-v0.11.6 single path did; the
+            // XML declaration is irrelevant to a Reader input.
             try {
-                val sanitized = AMPERSAND_FIXUP.replace(raw, "&amp;")
-                parseString(feedUrl, sanitized).also {
+                val sanitized = AMPERSAND_FIXUP.replace(String(bytes, Charsets.UTF_8), "&amp;")
+                parseStream(feedUrl) { it.setInput(StringReader(sanitized)) }.also {
                     com.lofipod.app.diagnostics.AppDiagnostics.recordFeedRescue(
                         feedUrl, "bare ampersand"
                     )
@@ -59,10 +70,10 @@ object RssParser {
     private val AMPERSAND_FIXUP =
         Regex("&(?!(?:[a-zA-Z]+|#\\d+|#x[\\da-fA-F]+);)")
 
-    private fun parseString(feedUrl: String, xml: String): Podcast {
+    private fun parseStream(feedUrl: String, setInput: (XmlPullParser) -> Unit): Podcast {
         val parser: XmlPullParser = Xml.newPullParser()
         parser.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, true)
-        parser.setInput(xml.byteInputStream(), null)
+        setInput(parser)
 
         var channelTitle = ""
         var channelDesc: String? = null
@@ -267,6 +278,19 @@ object RssParser {
         "yyyy-MM-dd",
     )
 
+    /**
+     * One set of compiled formatters per thread. Constructing a
+     * SimpleDateFormat compiles its pattern and allocates a Calendar, and
+     * the old code did that per format attempt per episode (~8k episodes
+     * a refresh). The instances aren't thread-safe and feeds parse in
+     * parallel on IO threads, hence ThreadLocal rather than one shared list.
+     */
+    private val threadFormats = object : ThreadLocal<List<SimpleDateFormat>>() {
+        override fun initialValue(): List<SimpleDateFormat> =
+            pubDateFormats.map { SimpleDateFormat(it, Locale.ENGLISH) }
+    }
+    private val UTC: TimeZone = TimeZone.getTimeZone("UTC")
+
     private fun parsePubDate(s: String?): Long? {
         if (s.isNullOrBlank()) return null
         // Normalize ISO 'Z' (UTC) to '+00:00' so the XXX format specifier
@@ -276,10 +300,13 @@ object RssParser {
                 raw.dropLast(1) + "+00:00"
             } else raw
         }
-        for (fmt in pubDateFormats) {
+        for (sdf in threadFormats.get()!!) {
             try {
-                val sdf = SimpleDateFormat(fmt, Locale.ENGLISH)
-                sdf.timeZone = TimeZone.getTimeZone("UTC")
+                // Reset per attempt: parsing text that carries a zone
+                // ("GMT", "+0000") overwrites the formatter's TimeZone,
+                // which would then leak into the next zone-less parse on
+                // this thread. Re-setting keeps the fresh-instance semantics.
+                sdf.timeZone = UTC
                 return sdf.parse(normalized)?.time
             } catch (_: Exception) { /* try next */ }
         }

@@ -87,21 +87,19 @@ fun EpisodesScreen(
     onPreview: (Episode) -> Unit,
 ) {
     val app = LocalContext.current.applicationContext as LofiPodApp
-    // Resolve the podcast from the in-memory cache, falling back to a disk
-    // hydration (cold start where this screen is reached before the Catalog
-    // populated the cache — deep links, process-death restore) and, for
-    // kabod:// feeds, to the bundled-asset loader (kabod packs aren't part
-    // of the feed disk cache; they re-parse from assets in a few ms).
-    // Previously this was a plain `remember { app.repo.cached(feedUrl) }`,
-    // which rendered a permanent "Feed not loaded." on those paths.
-    var podState by remember(feedUrl) { mutableStateOf(app.repo.cached(feedUrl)) }
+    // LIVE view of the feed (v0.11.6): collected from the repository, so a
+    // refresh that lands while this screen is open — a pull in the catalog,
+    // the foreground/worker refresh, a long-press "Refresh this feed" —
+    // shows up here immediately. It used to be a one-shot snapshot that
+    // kept the pre-refresh list until the screen was re-entered.
+    // ensureLoaded covers cold paths where this screen is reached before
+    // anything populated the store (deep links, process-death restore):
+    // it awaits disk hydration and, for kabod:// packs (never disk-cached),
+    // loads the bundled asset — both publish into the same flow.
+    val podState by remember(feedUrl) { app.repo.podcastFlow(feedUrl) }
+        .collectAsState(initial = app.repo.cached(feedUrl))
     LaunchedEffect(feedUrl) {
-        if (podState == null) {
-            app.repo.hydrateFromDisk()
-            podState = app.repo.cached(feedUrl)
-                ?: app.kabodLoader.takeIf { it.isKabodFeed(feedUrl) }
-                    ?.loadIntoCache(feedUrl)
-        }
+        app.repo.ensureLoaded(feedUrl)
     }
     // Plain local val so the existing smart-cast-dependent code below keeps
     // compiling (delegated state properties can't be smart cast). Refreshes
@@ -179,10 +177,10 @@ fun EpisodesScreen(
         selection = emptySet()
     }
 
-    // Sweep + load. Auto-archive runs every time the screen is entered (cheap —
-    // single indexed query). Then we hydrate per-episode state into the map.
-    // [autoArchiveDays] in the key list re-runs the sweep if the user changes
-    // the horizon while staying on the screen.
+    // Auto-archive sweep. Runs every time the screen is entered (cheap —
+    // single indexed query); per-episode row state comes from the live
+    // observer below. [autoArchiveDays] in the key list re-runs the sweep if
+    // the user changes the horizon while staying on the screen.
     LaunchedEffect(pod, autoArchiveDays) {
         if (pod == null) return@LaunchedEffect
         withContext(Dispatchers.IO) {
@@ -202,7 +200,18 @@ fun EpisodesScreen(
                     }
                 }
             }
-            // Mark the feed as visited — clears the new-episodes badge on Catalog.
+        }
+    }
+
+    // Mark the feed visited — clears its "N new" badge on the Catalog.
+    // Keyed on the live podcast, so it stamps when the screen opens AND
+    // again whenever this feed's list changes while it's open: episodes a
+    // refresh adds mid-visit appear right here in front of the user, so
+    // they've been seen. (The badge counts first-seen time, so an episode
+    // that lands AFTER the user leaves is still new next time.)
+    LaunchedEffect(pod) {
+        if (pod == null) return@LaunchedEffect
+        withContext(Dispatchers.IO) {
             app.db.feedVisitDao().upsert(
                 com.lofipod.app.data.db.FeedVisitEntity(
                     feedUrl, System.currentTimeMillis()
@@ -1204,6 +1213,19 @@ private fun EpisodeRow(
                             color = MaterialTheme.colorScheme.primary
                                 .copy(alpha = textAlpha),
                             maxLines = 1,
+                        )
+                    }
+                    // Per-episode "speaker · passage" credit from fetchers
+                    // that know it (the Agape sermon archive) — this is how
+                    // guest preachers are labeled on the row.
+                    ep.byline?.let {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary
+                                .copy(alpha = textAlpha),
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         )
                     }
                     // Durable progress: "Reached 56:29 of 1:02:50" /

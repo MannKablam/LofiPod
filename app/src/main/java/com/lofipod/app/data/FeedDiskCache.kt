@@ -7,6 +7,9 @@ import com.lofipod.app.data.model.Podcast
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.FileOutputStream
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 
 /**
@@ -27,54 +30,120 @@ import java.security.MessageDigest
  * persists fields that the runtime reads back from cache; transient
  * fields can be skipped.
  *
+ * Revalidation state (v0.11.6): the same file also carries the feed's
+ * [Validators] — the HTTP `ETag` / `Last-Modified` and a SHA-256 of the
+ * last body we parsed — so a refresh can send a conditional GET and skip
+ * parse/merge/rewrite/tagging when nothing changed. They live in the
+ * podcast's own file (not a sidecar) so the two can never disagree: a
+ * validator only exists for content that is actually on disk.
+ *
  * Versioning: a top-level "version" int gates schema reads. If the on-
  * disk version doesn't match [CURRENT_VERSION], the file is ignored
  * (and overwritten on next fetch). No explicit migration — feeds will
- * just re-fetch once.
+ * just re-fetch once. Every field added since v1 (validators,
+ * firstSeenMillis, byline, speaker) is an OPTIONAL key read with a
+ * default, deliberately without a version bump: a bump would discard the
+ * merged history of feeds that cap their RSS window (CCM keeps ~200),
+ * which a re-fetch cannot bring back.
  */
 class FeedDiskCache(context: Context) {
 
     private val dir: File = File(context.filesDir, "feeds").apply { mkdirs() }
 
+    /**
+     * Per-feed revalidation state, persisted next to the podcast. All
+     * fields optional — older cache files have none of them, which simply
+     * means "no conditional headers on the next fetch".
+     */
+    data class Validators(
+        /** Raw `ETag` response header, echoed as `If-None-Match`. */
+        val etag: String? = null,
+        /** Raw `Last-Modified` response header, echoed as `If-Modified-Since`. */
+        val lastModified: String? = null,
+        /** SHA-256 (hex) of the last body we parsed — or, for paged
+         *  fetchers, of a stable fingerprint of the first page. Catches
+         *  servers that send no validators (or ignore them) but return
+         *  byte-identical content. */
+        val bodySha256: String? = null,
+        /** Opaque per-fetcher resume state (e.g. the Squarespace walk's
+         *  backfill progress), owned and encoded by the fetcher. */
+        val fetcherState: String? = null,
+    )
+
+    /** One decoded cache file. */
+    class Entry(val podcast: Podcast, val validators: Validators)
+
+    /**
+     * Every cache file currently on disk. Also sweeps `*.tmp` leftovers of
+     * a write interrupted between create and rename (process death) —
+     * they're never valid and would otherwise accumulate.
+     */
+    fun cacheFiles(): List<File> {
+        val all = dir.listFiles() ?: return emptyList()
+        val out = ArrayList<File>(all.size)
+        for (f in all) {
+            if (!f.isFile) continue
+            when {
+                f.name.endsWith(".json") -> out.add(f)
+                f.name.endsWith(TMP_SUFFIX) -> runCatching { f.delete() }
+            }
+        }
+        return out
+    }
+
+    /** Decode one cache file; a corrupt or wrong-version file is deleted
+     *  and reported as null (it'll be rewritten on the next fetch). Blocking. */
+    fun readFile(f: File): Entry? = try {
+        decodeEntry(f.readText())
+    } catch (e: Exception) {
+        Log.w(TAG, "Bad cache file ${f.name}; deleting", e)
+        runCatching { f.delete() }
+        null
+    }
+
     /** All cached podcasts, keyed by feedUrl. Reads every JSON file in the
      *  cache directory; expects O(N) files where N is the source count.
      *  Safe to call from any thread; uses blocking File I/O. */
-    fun readAll(): Map<String, Podcast> {
-        val files = dir.listFiles { f -> f.isFile && f.name.endsWith(".json") } ?: return emptyMap()
-        val map = HashMap<String, Podcast>(files.size)
-        for (f in files) {
-            try {
-                val pod = decode(f.readText())
-                map[pod.feedUrl] = pod
-            } catch (e: Exception) {
-                Log.w(TAG, "Bad cache file ${f.name}; deleting", e)
-                runCatching { f.delete() }
-            }
-        }
+    fun readAll(): Map<String, Entry> {
+        val files = cacheFiles()
+        val map = HashMap<String, Entry>(files.size)
+        for (f in files) readFile(f)?.let { map[it.podcast.feedUrl] = it }
         return map
     }
 
-    /** Persist a single podcast. Overwrites any existing file. */
-    fun write(podcast: Podcast) {
+    /**
+     * Persist a single podcast + its validators, replacing any existing
+     * file ATOMICALLY: encode into `<name>.tmp`, fsync, then rename over
+     * the real file. A plain writeText truncates first, so a process death
+     * mid-write (feeds run to several MB) left a half file that the next
+     * hydration rejected as corrupt and deleted — taking the feed's whole
+     * merged history with it. Rename is atomic on the app's filesystem, so
+     * a reader sees either the old file or the new one, never a torn one.
+     */
+    fun write(podcast: Podcast, validators: Validators) {
+        val target = File(dir, fileName(podcast.feedUrl))
+        val tmp = File(dir, target.name + TMP_SUFFIX)
         try {
-            val file = File(dir, fileName(podcast.feedUrl))
-            file.writeText(encode(podcast))
+            val bytes = encode(podcast, validators).toByteArray(Charsets.UTF_8)
+            FileOutputStream(tmp).use { out ->
+                out.write(bytes)
+                out.fd.sync()
+            }
+            Files.move(
+                tmp.toPath(), target.toPath(),
+                StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE,
+            )
         } catch (e: Exception) {
             Log.w(TAG, "Failed to persist feed cache for ${podcast.feedUrl}", e)
+            runCatching { tmp.delete() }
         }
     }
 
-    /** Read the cached Podcast for [feedUrl], or null if not present. */
-    fun read(feedUrl: String): Podcast? {
+    /** Read the cached entry for [feedUrl], or null if not present. */
+    fun read(feedUrl: String): Entry? {
         val file = File(dir, fileName(feedUrl))
         if (!file.isFile) return null
-        return try {
-            decode(file.readText())
-        } catch (e: Exception) {
-            Log.w(TAG, "Bad cache file ${file.name}; deleting", e)
-            runCatching { file.delete() }
-            null
-        }
+        return readFile(file)
     }
 
     /** Drop the cache file for [feedUrl]. Used when a feed is removed. */
@@ -93,8 +162,9 @@ class FeedDiskCache(context: Context) {
     companion object {
         private const val TAG = "LofiPodFeedCache"
         private const val CURRENT_VERSION = 1
+        private const val TMP_SUFFIX = ".tmp"
 
-        fun encode(p: Podcast): String {
+        fun encode(p: Podcast, v: Validators = Validators()): String {
             val obj = JSONObject().apply {
                 put("version", CURRENT_VERSION)
                 put("feedUrl", p.feedUrl)
@@ -102,6 +172,10 @@ class FeedDiskCache(context: Context) {
                 if (p.author != null) put("author", p.author)
                 if (p.description != null) put("description", p.description)
                 if (p.artworkUrl != null) put("artworkUrl", p.artworkUrl)
+                if (v.etag != null) put("etag", v.etag)
+                if (v.lastModified != null) put("lastModified", v.lastModified)
+                if (v.bodySha256 != null) put("bodySha256", v.bodySha256)
+                if (v.fetcherState != null) put("fetcherState", v.fetcherState)
                 put("episodes", JSONArray().apply {
                     for (e in p.episodes) put(encodeEpisode(e))
                 })
@@ -109,7 +183,9 @@ class FeedDiskCache(context: Context) {
             return obj.toString()
         }
 
-        fun decode(json: String): Podcast {
+        fun decode(json: String): Podcast = decodeEntry(json).podcast
+
+        fun decodeEntry(json: String): Entry {
             val obj = JSONObject(json)
             val ver = obj.optInt("version", 0)
             if (ver != CURRENT_VERSION) {
@@ -118,7 +194,7 @@ class FeedDiskCache(context: Context) {
             val episodes = obj.optJSONArray("episodes")?.let { arr ->
                 List(arr.length()) { i -> decodeEpisode(arr.getJSONObject(i)) }
             } ?: emptyList()
-            return Podcast(
+            val podcast = Podcast(
                 feedUrl = obj.getString("feedUrl"),
                 title = obj.getString("title"),
                 author = obj.optStringOrNull("author"),
@@ -126,6 +202,13 @@ class FeedDiskCache(context: Context) {
                 artworkUrl = obj.optStringOrNull("artworkUrl"),
                 episodes = episodes,
             )
+            val validators = Validators(
+                etag = obj.optStringOrNull("etag"),
+                lastModified = obj.optStringOrNull("lastModified"),
+                bodySha256 = obj.optStringOrNull("bodySha256"),
+                fetcherState = obj.optStringOrNull("fetcherState"),
+            )
+            return Entry(podcast, validators)
         }
 
         private fun encodeEpisode(e: Episode): JSONObject = JSONObject().apply {
@@ -139,6 +222,9 @@ class FeedDiskCache(context: Context) {
             if (e.durationSeconds != null) put("durationSeconds", e.durationSeconds)
             if (e.episodeArtworkUrl != null) put("episodeArtworkUrl", e.episodeArtworkUrl)
             if (e.audioByteSize != null) put("audioByteSize", e.audioByteSize)
+            if (e.firstSeenMillis != null) put("firstSeenMillis", e.firstSeenMillis)
+            if (e.byline != null) put("byline", e.byline)
+            if (e.speaker != null) put("speaker", e.speaker)
         }
 
         private fun decodeEpisode(o: JSONObject): Episode = Episode(
@@ -159,6 +245,11 @@ class FeedDiskCache(context: Context) {
             audioByteSize = if (o.has("audioByteSize")) {
                 o.getLong("audioByteSize").takeIf { it > 0L }
             } else null,
+            // Absent in every file written before v0.11.6 — null means
+            // "fall back to pubDate" (see Episode.firstSeenMillis).
+            firstSeenMillis = if (o.has("firstSeenMillis")) o.getLong("firstSeenMillis") else null,
+            byline = o.optStringOrNull("byline"),
+            speaker = o.optStringOrNull("speaker"),
         )
 
         /** org.json's optString returns "" for missing keys; for our
