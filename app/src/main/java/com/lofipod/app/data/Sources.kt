@@ -5,6 +5,7 @@ import com.lofipod.app.parser.ChannelMeta
 import com.lofipod.app.parser.FeedFetcher
 import com.lofipod.app.parser.SourceEntry
 import com.lofipod.app.parser.SourceGroup
+import com.lofipod.app.parser.YouTubeSupplement
 
 /**
  * The canon. The runtime library reads from this list — there is no in-app way
@@ -47,9 +48,19 @@ import com.lofipod.app.parser.SourceGroup
  *     ~35 sermons) are INCLUDED and labeled: each episode row shows a
  *     "speaker · passage" byline.
  *   - The website archive ends Nov 2024 (collection last updated Jan 2025).
- *     Later sermons are posted only to the church's YouTube channel, which
- *     the app cannot play (no extraction, no WebView). If the site resumes
- *     posting, the fetcher picks new posts up automatically.
+ *     If the site resumes posting, the fetcher picks new posts up
+ *     automatically.
+ *   - Later sermons are posted only to the church's YouTube channel
+ *     (@AgapeBCMebane, UClfWJdQJpx_GqwkyuVgqH6g; v0.11.8). They join this
+ *     same feed as audio-only `lofipod-yt://` episodes through the
+ *     [YouTubeSupplement]: a bundled backlog (assets/youtube/agape-youtube.json,
+ *     from tools/build-agape-youtube.py — 40 sermons: 1 Peter 1-12, The
+ *     Life of David 1-26, "Judges: Gideon" and "Visitors of the Newborn
+ *     King", none of which the archive has) plus the channel's Atom feed
+ *     for anything uploaded after it. YouTube names no preacher, so those
+ *     episodes carry no speaker; preaching dates aren't on YouTube either
+ *     (they show the upload date — the backlog was uploaded as one batch
+ *     in March 2026). An archive MP3 of the same sermon always wins.
  *   - The feedUrl is the collection's real RSS address, kept stable so
  *     guid/feedUrl-keyed state survives a future switch to plain RSS; the
  *     episode guids equal that RSS feed's `<guid>`s for the same reason.
@@ -177,8 +188,18 @@ object Sources {
                 description = "Sermons from Agape Baptist Church in Mebane, North Carolina, " +
                     "since November 2019: Pastor Mike Morrison and guest speakers. " +
                     "The church website's sermon archive ends in November 2024; " +
-                    "later sermons are posted only on the church's YouTube channel.",
+                    "later sermons come from the church's YouTube channel and play as audio. " +
+                    "YouTube doesn't name the preacher or the date preached, so those " +
+                    "show the upload date and no speaker.",
                 artworkUrl = AGAPE_ARTWORK,
+            ),
+            youtube = YouTubeSupplement(
+                channelId = "UClfWJdQJpx_GqwkyuVgqH6g",
+                // The channel's long-form uploads playlist (UU… with LF):
+                // uploads minus Shorts. Not yet seen live; the channel feed
+                // is the automatic fallback.
+                feedPlaylistId = "UULFlfWJdQJpx_GqwkyuVgqH6g",
+                backlogAsset = "youtube/agape-youtube.json",
             ),
         ),
         SourceEntry(
