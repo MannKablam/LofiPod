@@ -87,6 +87,16 @@ object AppDiagnostics {
          * handoff entry must survive a dozen track changes.
          */
         AUDIO("Audio pipeline"),
+        /**
+         * YouTube resolves (v0.11.8): `yt_resolve_ok` / `yt_resolve_fail`
+         * per Innertube fetch, `yt_reresolve_403` when googlevideo refused a
+         * cached URL, `yt_degraded_on/off` for the circuit breaker, and
+         * auto-download skips. Its own cap so a bad YouTube day can't push
+         * playback or download evidence out. Entries carry the video id,
+         * client and itag only — never a googlevideo URL, which embeds the
+         * device IP.
+         */
+        YOUTUBE("YouTube"),
         OTHER("Other"),
     }
 
@@ -192,6 +202,13 @@ object AppDiagnostics {
     /** Audio-pipeline lifecycle breadcrumb — see [Category.AUDIO]. */
     fun recordAudio(identifier: String, detail: String) {
         record(Category.AUDIO, identifier, detail)
+    }
+
+    /** YouTube resolve / breaker event — see [Category.YOUTUBE]. Called
+     *  from loader and resolver threads; [record] is thread-safe and
+     *  persists off-thread. */
+    fun recordYouTube(identifier: String, detail: String) {
+        record(Category.YOUTUBE, identifier, detail)
     }
 
     /** UI-side reset. Clears memory and the on-disk log. */

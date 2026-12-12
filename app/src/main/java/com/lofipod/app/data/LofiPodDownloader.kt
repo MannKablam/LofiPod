@@ -6,16 +6,25 @@ import com.lofipod.app.data.db.LofiDownloadDao
 import com.lofipod.app.data.db.LofiDownloadEntity
 import com.lofipod.app.data.model.Episode
 import com.lofipod.app.diagnostics.AppDiagnostics
+import com.lofipod.app.util.AppVersion
+import com.lofipod.app.youtube.ChunkMath
+import com.lofipod.app.youtube.ResolvedAudio
+import com.lofipod.app.youtube.YouTubeHealth
+import com.lofipod.app.youtube.YtAudioResolver
+import com.lofipod.app.youtube.YtError
+import com.lofipod.app.youtube.YtUri
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
@@ -24,8 +33,11 @@ import okhttp3.OkHttpClient
 import kotlin.coroutines.coroutineContext
 import okhttp3.Request
 import java.io.File
+import java.io.IOException
+import java.io.InterruptedIOException
 import java.io.RandomAccessFile
 import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * App-owned podcast downloader. Replaces the entire Media3 offline stack
@@ -99,13 +111,32 @@ import java.security.MessageDigest
  *   - No Media3 `SimpleCache` — local files live as plain `.bin` files.
  *     ExoPlayer reads them directly via `FileDataSource` when given a
  *     `file://` URI.
+ *
+ * **YouTube episodes (v0.11.8).** A `lofipod-yt://video/<id>` row is
+ * fetched by [runYouTubeDownload]: resolve to a googlevideo URL through the
+ * shared [ytResolver] (memory only — the row keeps the lofipod-yt URL), then
+ * pull it in [ChunkMath.DOWNLOAD_CHUNK_BYTES] Range requests into the same
+ * `.bin` file. Automatic starts for YouTube episodes consult [ytHealth] and
+ * stand down while the circuit breaker is open or the network was just
+ * refused; a user tap always tries.
  */
 class LofiPodDownloader(
     private val context: Context,
     private val httpClient: OkHttpClient,
     private val downloadDao: LofiDownloadDao,
     private val autoDownloadDao: AutoDownloadDao,
+    private val ytResolver: YtAudioResolver,
+    private val ytHealth: YouTubeHealth,
 ) {
+
+    /**
+     * itag of each in-progress YouTube partial, this process only. A resume
+     * must continue the SAME encoding: the persisted row holds only the byte
+     * count and `clen`, and appending another format's bytes to a partial
+     * would yield a file that plays as noise. Across a restart the `clen`
+     * match is the (practically sufficient) check — no schema change.
+     */
+    private val ytPartialItag = ConcurrentHashMap<String, Int>()
 
     private val downloadScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val cleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -237,14 +268,33 @@ class LofiPodDownloader(
      *
      * Safe to call from any thread. Returns immediately; the actual fetch
      * runs on [downloadScope].
+     *
+     * [auto] marks a start the app made on its own (PlayerController's
+     * inline, delayed and deferred auto-downloads) rather than a user tap.
+     * It only matters for YouTube episodes: an automatic start stands down
+     * while [YouTubeHealth.autoDownloadBlockReason] says retrying is
+     * pointless, so an outage or a refused network doesn't turn every
+     * play and every launch sweep into another round of Innertube POSTs.
+     * The flag is explicit because "auto" can't be inferred from the
+     * auto_download table — manual call sites delete that row right after
+     * calling start(), which would race any check here.
      */
-    fun start(ep: Episode) {
-        // Only http(s) enclosures are downloadable. Device files
-        // (content:// via SAF) are already local — every auto-download
-        // trigger in PlayerController funnels through here, and without
-        // this guard OkHttp's Request.Builder.url() throws on the scheme
-        // and pollutes the download table with a spurious FAILED row.
-        if (!ep.audioUrl.startsWith("http", ignoreCase = true)) return
+    fun start(ep: Episode, auto: Boolean = false) {
+        // Only http(s) enclosures and YouTube episodes are downloadable.
+        // Device files (content:// via SAF) are already local — every
+        // auto-download trigger in PlayerController funnels through here,
+        // and without this guard OkHttp's Request.Builder.url() throws on
+        // the scheme and pollutes the download table with a spurious
+        // FAILED row.
+        val ytVideoId = YtUri.videoIdOf(ep.audioUrl)
+        if (ytVideoId == null && !ep.audioUrl.startsWith("http", ignoreCase = true)) return
+        if (ytVideoId != null && auto) {
+            val blocked = ytHealth.autoDownloadBlockReason(ytVideoId)
+            if (blocked != null) {
+                ytHealth.noteAutoDownloadSkipped(ytVideoId, blocked)
+                return
+            }
+        }
         synchronized(activeJobsLock) {
             if (activeJobs[ep.guid]?.isActive == true) return
         }
@@ -323,13 +373,28 @@ class LofiPodDownloader(
             )
             try {
                 parallelism.withPermit {
-                    runDownload(ep, filePath)
+                    if (ytVideoId != null) {
+                        runYouTubeDownload(ep, ytVideoId, filePath)
+                    } else {
+                        runDownload(ep, filePath)
+                    }
                 }
             } catch (t: Throwable) {
                 // SupervisorJob cancellation cascades as CancellationException —
                 // don't mark the row failed if the user just cancelled.
                 if (t is kotlinx.coroutines.CancellationException) return@launch
-                markFailed(ep.guid, "${t.javaClass.simpleName}: ${t.message ?: "(no message)"}")
+                val message = when {
+                    // The human sentence the row UI shows (no URL inside).
+                    t is YtError -> t.userMessage
+                    // Foreign messages on a YouTube path may name the
+                    // googlevideo URL — never persist that.
+                    ytVideoId != null -> "${t.javaClass.simpleName}: ${YtError.sanitize(t.message)}"
+                    else -> "${t.javaClass.simpleName}: ${t.message ?: "(no message)"}"
+                }
+                // The diagnostics entry also keeps the technical detail
+                // (kind, client, status) behind a YouTube sentence.
+                val detail = (t as? YtError)?.let { "${it.kind} ${YtError.sanitize(it.message)}" }
+                markFailed(ep.guid, message, detail)
             } finally {
                 synchronized(activeJobsLock) {
                     activeJobs.remove(ep.guid)
@@ -380,7 +445,7 @@ class LofiPodDownloader(
         val reqBuilder = Request.Builder().url(ep.audioUrl)
         if (resumeFrom > 0L) reqBuilder.header("Range", "bytes=$resumeFrom-")
         // Some podcast hosts reject the OkHttp default UA; mirror the player.
-        reqBuilder.header("User-Agent", "LofiPod/${BuildIdentifierProvider.versionLabel(context)}")
+        reqBuilder.header("User-Agent", AppVersion.userAgent(context))
 
         // Hoisted out of the resp.use scope so the post-download Content-
         // Length verification (after the use block closes) can read them.
@@ -476,6 +541,202 @@ class LofiPodDownloader(
         markCompleted(ep.guid, finalLen, filePath)
     }
 
+    /**
+     * YouTube branch of [runDownload]: same file, same row, same progress
+     * and fsync discipline, different transport.
+     *
+     *   - Resolve [videoId] through the shared [ytResolver] (the player's
+     *     cache, so a download started while streaming costs no extra POST).
+     *     The googlevideo URL stays in memory; the row keeps
+     *     `lofipod-yt://video/<id>`.
+     *   - Fetch in [ChunkMath.DOWNLOAD_CHUNK_BYTES] Range requests with the
+     *     resolved client User-Agent. One open-ended request would be paced
+     *     to ~32 KiB/s past ~11.8 MB — a 2 h sermon would take an hour.
+     *   - googlevideo 403/410 (URL expired, IP changed, or enforcement):
+     *     invalidate + re-resolve, then continue from the current offset if
+     *     the fresh URL is the same encoding (itag) of the same file (clen);
+     *     otherwise truncate and restart from 0. Three consecutive attempts
+     *     without progress give up with the [YtError]'s sentence.
+     *   - Resume across attempts only when the row's total equals the fresh
+     *     `clen` (and, this process, the itag matches); else restart.
+     *   - Complete only when the file length equals `clen` exactly.
+     */
+    private suspend fun runYouTubeDownload(ep: Episode, videoId: String, filePath: String) {
+        val target = File(filePath)
+        target.parentFile?.mkdirs()
+
+        var audio = resolveYouTube(videoId)
+        var total = audio.contentLength
+
+        val priorRow = downloadDao.get(ep.guid)
+        val priorItag = ytPartialItag[ep.guid]
+        val resumable = priorRow != null && priorRow.bytesDownloaded > 0L &&
+            total > 0L && priorRow.contentLength == total &&
+            priorRow.bytesDownloaded < total &&
+            target.exists() && target.length() == priorRow.bytesDownloaded &&
+            (priorItag == null || priorItag == audio.itag)
+        var position = if (resumable) {
+            // Same 64 KB alignment rule as the http path (see runDownload).
+            val done = priorRow!!.bytesDownloaded
+            val aligned = done - (done % BUFFER_SIZE)
+            if (aligned < done) RandomAccessFile(target, "rw").use { it.setLength(aligned) }
+            aligned
+        } else {
+            if (target.exists()) target.delete()
+            0L
+        }
+        ytPartialItag[ep.guid] = audio.itag
+        flipToDownloading(ep.guid, position, total)
+
+        var failures = 0
+        RandomAccessFile(target, "rw").use { raf ->
+            val buf = ByteArray(BUFFER_SIZE)
+            var lastTickAt = System.currentTimeMillis()
+            while (total < 0L || position < total) {
+                coroutineContext.ensureActive()
+                val len = ChunkMath.chunkLength(
+                    position,
+                    if (total > 0L) total else ChunkMath.UNKNOWN,
+                    ChunkMath.DOWNLOAD_CHUNK_BYTES,
+                )
+                val request = Request.Builder()
+                    .url(audio.url)
+                    .header("User-Agent", audio.userAgent)
+                    .header("Range", ChunkMath.rangeHeader(position, len))
+                    .build()
+                val chunkStart = position
+                var forbiddenCode = 0
+                var endOfFile = false
+                var failure: IOException? = null
+                try {
+                    httpClient.newCall(request).execute().use { resp ->
+                        val code = resp.code
+                        when {
+                            code == 403 || code == 410 -> forbiddenCode = code
+                            // Past the end of a file whose size we never learned.
+                            code == 416 && total < 0L -> endOfFile = true
+                            code != 206 && !(code == 200 && position == 0L) ->
+                                throw IOException("googlevideo HTTP $code")
+                            else -> {
+                                val range = ChunkMath.parseContentRange(resp.header("Content-Range"))
+                                if (code == 206 && range != null && range.start != position) {
+                                    throw IOException("googlevideo answered offset ${range.start} for $position")
+                                }
+                                val reported = if (code == 206) {
+                                    range?.total?.takeIf { it > 0L }
+                                } else {
+                                    resp.header("Content-Length")?.toLongOrNull()?.takeIf { it > 0L }
+                                }
+                                if (reported != null) {
+                                    if (total < 0L) {
+                                        total = reported
+                                    } else if (reported != total) {
+                                        throw IOException("googlevideo size changed ($reported != $total)")
+                                    }
+                                }
+                                val body = resp.body ?: throw IOException("googlevideo sent no body")
+                                val source = body.byteStream()
+                                raf.seek(position)
+                                while (true) {
+                                    // Cancellation (remove()) propagates as
+                                    // CancellationException, not a failure.
+                                    coroutineContext.ensureActive()
+                                    val n = source.read(buf)
+                                    if (n < 0) break
+                                    raf.write(buf, 0, n)
+                                    position += n
+                                    val now = System.currentTimeMillis()
+                                    if (now - lastTickAt >= PROGRESS_TICK_MS) {
+                                        emitProgress(ep.guid, position, total)
+                                        lastTickAt = now
+                                    }
+                                }
+                            }
+                        }
+                        Unit
+                    }
+                } catch (e: IOException) {
+                    coroutineContext.ensureActive()
+                    failure = e
+                }
+
+                val progressed = position > chunkStart
+                if (progressed) failures = 0
+                when {
+                    endOfFile -> break
+                    forbiddenCode != 0 -> {
+                        failures++
+                        ytHealth.recordReresolve(videoId, "download", forbiddenCode, failures)
+                        if (failures >= MAX_YT_CHUNK_FAILURES) {
+                            ytHealth.recordStreamRefused(videoId, "download", forbiddenCode)
+                            throw YtError.ExtractionBroken(
+                                "googlevideo HTTP $forbiddenCode on $failures consecutive tries",
+                                audio.client,
+                                forbiddenCode,
+                            )
+                        }
+                        ytResolver.invalidate(videoId, failedUrl = audio.url)
+                        val fresh = resolveYouTube(videoId)
+                        val sameFile = fresh.itag == audio.itag &&
+                            (total < 0L || fresh.contentLength < 0L || fresh.contentLength == total)
+                        if (!sameFile) {
+                            raf.setLength(0L)
+                            position = 0L
+                            total = fresh.contentLength
+                            ytPartialItag[ep.guid] = fresh.itag
+                            flipToDownloading(ep.guid, 0L, total)
+                        }
+                        audio = fresh
+                    }
+                    failure != null -> {
+                        failures++
+                        if (failures >= MAX_YT_CHUNK_FAILURES) {
+                            throw YtError.Network(
+                                "download failed $failures times: ${failure.javaClass.simpleName}: " +
+                                    YtError.sanitize(failure.message),
+                                audio.client,
+                                failure,
+                            )
+                        }
+                        delay(YT_CHUNK_RETRY_BACKOFF_MS * failures)
+                    }
+                    !progressed -> {
+                        // A 206 with an empty body: no progress, no error.
+                        failures++
+                        if (failures >= MAX_YT_CHUNK_FAILURES) {
+                            throw YtError.ExtractionBroken("googlevideo returned empty ranges", audio.client)
+                        }
+                    }
+                    else -> Unit
+                }
+            }
+            emitProgress(ep.guid, position, total)
+            // Durable before COMPLETED, as in runDownload.
+            runCatching { raf.fd.sync() }
+        }
+
+        val finalLen = target.length()
+        if (total <= 0L || finalLen != total) {
+            throw IllegalStateException("Size mismatch: got $finalLen bytes, expected $total (clen)")
+        }
+        ytPartialItag.remove(ep.guid)
+        markCompleted(ep.guid, finalLen, filePath)
+    }
+
+    /**
+     * Resolve through the shared cache without blocking cancellation:
+     * runInterruptible interrupts the IO thread when the job is cancelled,
+     * and the resolver answers that waiter with an InterruptedIOException
+     * (the shared fetch carries on for the player). Report it as the
+     * cancellation it is, not as a download failure.
+     */
+    private suspend fun resolveYouTube(videoId: String): ResolvedAudio = try {
+        runInterruptible(Dispatchers.IO) { ytResolver.resolveBlocking(videoId) }
+    } catch (e: InterruptedIOException) {
+        coroutineContext.ensureActive()
+        throw e
+    }
+
     private suspend fun flipToDownloading(guid: String, bytes: Long, total: Long) {
         val now = System.currentTimeMillis()
         downloadDao.updateProgress(
@@ -555,7 +816,7 @@ class LofiPodDownloader(
         }
     }
 
-    private suspend fun markFailed(guid: String, message: String) {
+    private suspend fun markFailed(guid: String, message: String, diagnosticDetail: String? = null) {
         val priorRow = downloadDao.get(guid)
         downloadDao.updateProgress(
             guid = guid,
@@ -578,7 +839,10 @@ class LofiPodDownloader(
                 )
             )
         }
-        AppDiagnostics.recordDownloadFailure(guid, message)
+        AppDiagnostics.recordDownloadFailure(
+            guid,
+            if (diagnosticDetail != null) "$message [$diagnosticDetail]" else message,
+        )
     }
 
     /**
@@ -683,19 +947,9 @@ class LofiPodDownloader(
         /** Upper bound [remove] waits for a cancelled worker to wind down
          *  before deleting its file + row (see the comment there). */
         private const val REMOVE_JOIN_TIMEOUT_MS = 2_000L
+        /** Consecutive no-progress chunk attempts (403/410 re-resolves,
+         *  I/O errors) before a YouTube download gives up. */
+        private const val MAX_YT_CHUNK_FAILURES = 3
+        private const val YT_CHUNK_RETRY_BACKOFF_MS = 1_500L
     }
-}
-
-/**
- * Helper to read the app's versionName at construction time without coupling
- * the downloader to BuildConfig (which doesn't include versionName from a
- * gradle property override path consistently). Falls back to "0.x" if the
- * package query fails — only used in the User-Agent header so a stale
- * fallback doesn't break anything.
- */
-private object BuildIdentifierProvider {
-    fun versionLabel(context: Context): String = runCatching {
-        @Suppress("DEPRECATION")
-        context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "0.x"
-    }.getOrElse { "0.x" }
 }

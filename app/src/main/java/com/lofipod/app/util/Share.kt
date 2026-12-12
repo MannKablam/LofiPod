@@ -3,17 +3,24 @@ package com.lofipod.app.util
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import com.lofipod.app.youtube.YtUri
 import java.net.URLEncoder
 
 /**
  * Send the raw audio enclosure URL out via the OS share sheet.
  * Recipients can paste this into any other podcast app or download it directly.
+ *
+ * A YouTube episode's enclosure is the app-private `lofipod-yt://video/<id>`
+ * URI, meaningless outside LofiPod; it is shared as the public watch page
+ * instead (the googlevideo stream URL is never shared — it expires and is
+ * signed over this device's IP). Every share call site goes through here.
  */
 fun Context.shareEnclosure(audioUrl: String, episodeTitle: String) {
+    val shared = YtUri.videoIdOf(audioUrl)?.let { YtUri.watchUrl(it) } ?: audioUrl
     val send = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
         putExtra(Intent.EXTRA_SUBJECT, episodeTitle)
-        putExtra(Intent.EXTRA_TEXT, audioUrl)
+        putExtra(Intent.EXTRA_TEXT, shared)
     }
     startActivity(Intent.createChooser(send, "Share episode link").apply {
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

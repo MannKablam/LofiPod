@@ -7,6 +7,7 @@ import com.lofipod.app.data.db.KabodPackEntity
 import com.lofipod.app.data.model.Podcast
 import com.lofipod.app.parser.KabodPack
 import com.lofipod.app.parser.KabodPackParser
+import com.lofipod.app.youtube.YtUri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -182,6 +183,11 @@ class KabodAssetLoader(
     /**
      * Parse a user-supplied .kabod from a SAF-opened InputStream. Used by the
      * "Import pack…" action in [com.lofipod.app.ui.screens.CatalogScreen].
+     *
+     * YouTube items are dropped from imported packs (v0.11.8): YouTube
+     * content enters the app only through bundled packs and built-in
+     * sources, never through anything the user (or a file someone sent
+     * them) supplies. The rest of the pack imports as before.
      */
     suspend fun importStream(input: java.io.InputStream): KabodPack? = withContext(Dispatchers.IO) {
         val bytes = input.readBytes()
@@ -193,14 +199,34 @@ class KabodAssetLoader(
         }
         // Re-parse to bind the synthetic feedUrl now that we know the packId.
         val realFeedUrl = "kabod://${parsed.packMeta.packId}"
-        val rebound = try {
+        val parsedPack = try {
             KabodPackParser.parse(realFeedUrl, bytes.inputStream())
         } catch (_: Exception) {
             return@withContext null
         }
+        val rebound = parsedPack.withoutYouTubeItems()
         upsertPack(rebound)
         parsedCache[realFeedUrl] = rebound
         rebound
+    }
+
+    /** [importStream]'s ingestion rule: no `lofipod-yt` enclosure and no
+     *  `yt:` guid survives a user import. */
+    private fun KabodPack.withoutYouTubeItems(): KabodPack {
+        val dropped = podcast.episodes
+            .filter { YtUri.isYouTube(it.audioUrl) || YtUri.videoIdOfGuid(it.guid) != null }
+            .map { it.guid }
+            .toSet()
+        if (dropped.isEmpty()) return this
+        com.lofipod.app.diagnostics.AppDiagnostics.recordOther(
+            identifier = "kabod_import_youtube_dropped",
+            detail = "Imported pack ${packMeta.packId}: dropped ${dropped.size} YouTube item(s) — " +
+                "YouTube content is built-in only.",
+        )
+        return copy(
+            podcast = podcast.copy(episodes = podcast.episodes.filter { it.guid !in dropped }),
+            episodeMeta = episodeMeta.filterKeys { it !in dropped },
+        )
     }
 
     companion object {

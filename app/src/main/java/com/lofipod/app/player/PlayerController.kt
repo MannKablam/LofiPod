@@ -805,6 +805,13 @@ class PlayerController(private val context: Context) {
                 else -> ""
             }
             lastErrorVerbose = "${error.errorCodeName}: $codeName$verboseTail"
+            // YouTube episode: the chip reads the resolver's reason in words
+            // (the snackbar follows from onSourceError once the download
+            // fallback has declined — see surfaceYouTubeFailure).
+            youTubeFailureFor(controller?.currentMediaItem?.localConfiguration?.uri)?.let { f ->
+                lastError = f.userMessage
+                lastErrorVerbose = "$lastErrorVerbose [youtube ${f.kind}]"
+            }
             pushState()
         }
         override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
@@ -1277,7 +1284,7 @@ class PlayerController(private val context: Context) {
                             "auto_download_delayed_fire",
                             "guid=$targetGuid after ${AUTOPLAY_DOWNLOAD_DELAY_MS / 1000}s settle",
                         )
-                        app.downloadsApi.start(ep)
+                        app.downloadsApi.start(ep, auto = true)
                     }
                 } else {
                     // Manual user-tap play. No delay — the user explicitly
@@ -1285,8 +1292,10 @@ class PlayerController(private val context: Context) {
                     // default for this episode) expects download to start
                     // immediately. The initial-buffer contention isn't
                     // a concern here because the user is interacting
-                    // with the device.
-                    app.downloadsApi.start(ep)
+                    // with the device. Still an AUTOMATIC download (the
+                    // user tapped play, not download): auto = true lets a
+                    // YouTube episode stand down while YouTube is failing.
+                    app.downloadsApi.start(ep, auto = true)
                 }
             } else {
                 // Existing download: only renew the auto clock if it WAS
@@ -1373,7 +1382,7 @@ class PlayerController(private val context: Context) {
             ) return
         }
         val ep = withContext(Dispatchers.IO) { episodeFromState(guid) } ?: return
-        app.downloadsApi.start(ep)
+        app.downloadsApi.start(ep, auto = true)
         // Touch the auto_download row to keep the expiration clock fresh.
         withContext(Dispatchers.IO) {
             autoDownloadDao.upsert(
@@ -2214,11 +2223,12 @@ class PlayerController(private val context: Context) {
         return ratio != null && ratio >= FRAMES_FLOWING_MIN_RATIO
     }
 
-    /** Gate 2: an http(s) stream that is short of buffered data and not at
-     *  its end — ExoPlayer is waiting on the network, not wedged. */
+    /** Gate 2: a network stream (http(s), or a YouTube episode resolved to
+     *  googlevideo) that is short of buffered data and not at its end —
+     *  ExoPlayer is waiting on the network, not wedged. */
     private fun isNetworkStarved(c: MediaController): Boolean {
         val scheme = c.currentMediaItem?.localConfiguration?.uri?.scheme?.lowercase()
-        if (scheme != "http" && scheme != "https") return false
+        if (!com.lofipod.app.youtube.isRemoteStreamScheme(scheme)) return false
         val dur = c.duration
         val pos = c.currentPosition
         if (dur > 0 && pos >= dur - END_WEDGE_PROXIMITY_MS) return false
@@ -2564,8 +2574,9 @@ class PlayerController(private val context: Context) {
             maybeReverseHandoff(currentGuid, currentUri, download)
             return
         }
-        // Device files (content://) and anything non-http never hand off.
-        if (scheme != "http" && scheme != "https") return
+        // Device files (content://) and anything that isn't a network
+        // stream (http(s) or lofipod-yt) never hand off.
+        if (!com.lofipod.app.youtube.isRemoteStreamScheme(scheme)) return
 
         // Forward: we're streaming and the download just completed.
         if (handoffTriggeredForGuid == currentGuid) return
@@ -2580,8 +2591,7 @@ class PlayerController(private val context: Context) {
             val c2 = controller
             val stillStreaming = c2 != null &&
                 c2.currentMediaItem?.mediaId == currentGuid &&
-                c2.currentMediaItem?.localConfiguration?.uri?.scheme?.lowercase()
-                    .let { it == "http" || it == "https" }
+                com.lofipod.app.youtube.isRemoteStreamScheme(c2.currentMediaItem?.localConfiguration?.uri?.scheme)
             if (localFile == null || !stillStreaming) {
                 // Release the claim so a later emission can retry.
                 if (handoffTriggeredForGuid == currentGuid) handoffTriggeredForGuid = null
@@ -2641,7 +2651,7 @@ class PlayerController(private val context: Context) {
         val p = pendingHandoff ?: return
         val item = c.currentMediaItem
         val scheme = item?.localConfiguration?.uri?.scheme?.lowercase()
-        if (item?.mediaId != p.guid || (scheme != "http" && scheme != "https")) {
+        if (item?.mediaId != p.guid || !com.lofipod.app.youtube.isRemoteStreamScheme(scheme)) {
             clearPendingHandoff()
             return
         }
@@ -2710,7 +2720,7 @@ class PlayerController(private val context: Context) {
                 if (cNow.currentMediaItem?.mediaId != guid ||
                     cNow.currentMediaItem?.localConfiguration?.uri != uri
                 ) return@launch
-                if (ep != null && ep.audioUrl.startsWith("http", ignoreCase = true)) {
+                if (ep != null && com.lofipod.app.youtube.isRemoteStreamUrl(ep.audioUrl)) {
                     val why = when {
                         download == null -> "download_removed"
                         beingRewritten -> "file_being_rewritten(state=$state)"
@@ -2731,6 +2741,46 @@ class PlayerController(private val context: Context) {
         }
     }
 
+    /** (guid|kind) of the last YouTube failure snackbar and when it showed:
+     *  one snackbar per failure, not one per re-error of the same item. */
+    private var lastYtSnackKey: String? = null
+    private var lastYtSnackAtMs: Long = 0L
+
+    /**
+     * The live YouTube item failed and no downloaded copy can take over:
+     * show the resolver's reason ("This video is unavailable on YouTube",
+     * "YouTube is refusing this network…") once as a snackbar and as the
+     * error chip, instead of a bare Media3 error code.
+     *
+     * The reason is read back from [com.lofipod.app.youtube.YouTubeHealth]
+     * by video id, not from the exception: the PlaybackException reached
+     * this controller through the MediaSession, which keeps only class
+     * names and messages of the cause chain, so `cause is YtError` can't be
+     * trusted here. Called only after onSourceError's stream -> file rescue
+     * declined, so a downloaded sermon just keeps playing from the file.
+     */
+    private fun surfaceYouTubeFailure(guid: String, uri: android.net.Uri) {
+        // Called after a suspension: the user may have moved on already.
+        if (controller?.currentMediaItem?.mediaId != guid) return
+        val failure = youTubeFailureFor(uri) ?: return
+        val key = "$guid|${failure.kind}"
+        val now = System.currentTimeMillis()
+        lastError = failure.userMessage
+        if (key != lastYtSnackKey || now - lastYtSnackAtMs > YT_SNACK_REPEAT_MS) {
+            lastYtSnackKey = key
+            lastYtSnackAtMs = now
+            _transientMessages.tryEmit(failure.userMessage)
+        }
+        pushState()
+    }
+
+    /** The resolver's recent failure for a `lofipod-yt` [uri], else null. */
+    private fun youTubeFailureFor(uri: android.net.Uri?): com.lofipod.app.youtube.YouTubeHealth.Failure? {
+        val videoId = com.lofipod.app.youtube.YtUri.videoIdOf(uri?.toString()) ?: return null
+        val app = context.applicationContext as LofiPodApp
+        return app.ytHealth.lastFailure(videoId, YT_FAILURE_FRESH_MS)
+    }
+
     /**
      * A playback error on the live item. Two recoveries the source split
      * makes possible, each at most once per guid per
@@ -2739,7 +2789,9 @@ class PlayerController(private val context: Context) {
      *   - a failing STREAM whose download is complete -> play the file;
      *   - a failing FILE (I/O error) that turns out to be gone or
      *     unreadable -> fall back to the stream.
-     * Either way playback resumes if it was meant to be playing.
+     * Either way playback resumes if it was meant to be playing. A failing
+     * YouTube stream with no downloaded copy gets its reason in words
+     * ([surfaceYouTubeFailure]).
      */
     private fun onSourceError(error: androidx.media3.common.PlaybackException) {
         val c = controller ?: return
@@ -2748,14 +2800,22 @@ class PlayerController(private val context: Context) {
         val uri = item.localConfiguration?.uri ?: return
         val scheme = uri.scheme?.lowercase()
         val now = System.currentTimeMillis()
-        if (guid == lastErrorSwapGuid && now - lastErrorSwapAtMs < SOURCE_ERROR_SWAP_COOLDOWN_MS) return
-        when (scheme) {
-            "http", "https" -> scope.launch {
+        if (guid == lastErrorSwapGuid && now - lastErrorSwapAtMs < SOURCE_ERROR_SWAP_COOLDOWN_MS) {
+            surfaceYouTubeFailure(guid, uri)
+            return
+        }
+        when {
+            com.lofipod.app.youtube.isRemoteStreamScheme(scheme) -> scope.launch {
                 kotlinx.coroutines.yield()  // out of the listener callback
                 val app = context.applicationContext as LofiPodApp
                 val file = pendingHandoff?.takeIf { it.guid == guid }?.file
                     ?: app.downloadsApi.completedFile(guid)
-                    ?: return@launch
+                // No downloaded copy to fall back to: this is the error the
+                // user hears. For a YouTube episode, say why in words.
+                if (file == null) {
+                    surfaceYouTubeFailure(guid, uri)
+                    return@launch
+                }
                 val c2 = controller ?: return@launch
                 if (c2.currentMediaItem?.mediaId != guid || c2.playerError == null) return@launch
                 lastErrorSwapGuid = guid
@@ -2764,7 +2824,7 @@ class PlayerController(private val context: Context) {
                 pendingHandoff = PendingHandoff(guid, file, System.currentTimeMillis())
                 performPendingForwardSwap("stream_error(${error.errorCodeName})")
             }
-            "file" -> {
+            scheme == "file" -> {
                 if (error.errorCode !in IO_ERROR_CODES) return
                 scope.launch {
                     val readable = withContext(Dispatchers.IO) {
@@ -2773,7 +2833,7 @@ class PlayerController(private val context: Context) {
                     }
                     if (readable) return@launch
                     val ep = withContext(Dispatchers.IO) { episodeFromState(guid) } ?: return@launch
-                    if (!ep.audioUrl.startsWith("http", ignoreCase = true)) return@launch
+                    if (!com.lofipod.app.youtube.isRemoteStreamUrl(ep.audioUrl)) return@launch
                     // Re-check AFTER the last suspension, and on the URI —
                     // not just the mediaId. maybeReverseHandoff (the
                     // download-removed path) can complete its own same-id
@@ -4129,6 +4189,13 @@ class PlayerController(private val context: Context) {
          *  source broken both ways can't ping-pong stream <-> file. */
         private const val SOURCE_ERROR_SWAP_COOLDOWN_MS = 60_000L
 
+        /** A YouTube resolve failure older than this isn't taken as the
+         *  reason for the current player error. */
+        private const val YT_FAILURE_FRESH_MS = 2 * 60_000L
+
+        /** Same item, same failure kind: snackbar again only after this. */
+        private const val YT_SNACK_REPEAT_MS = 10 * 60_000L
+
         /** PlaybackException codes in the I/O family (2000-2999). */
         private val IO_ERROR_CODES = 2000..2999
 
@@ -4241,7 +4308,8 @@ data class PlayerState(
     val currentFeedUrl: String? = null,
     /**
      * URI scheme of the currently-loaded MediaItem ("file" for offline,
-     * "http"/"https" for streaming, null when nothing is loaded). Lets the
+     * "http"/"https" for streaming, "lofipod-yt" for a streaming YouTube
+     * episode, null when nothing is loaded). Lets the
      * diagnostics surface "are we playing local or remote?" at a glance
      * and lets the UI distinguish handoff-pending from handoff-complete
      * without having to pull the URI out of the controller every render.

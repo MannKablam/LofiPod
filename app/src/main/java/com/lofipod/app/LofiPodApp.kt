@@ -15,8 +15,14 @@ import com.lofipod.app.data.PodcastRepository
 import com.lofipod.app.data.Settings
 import com.lofipod.app.data.TranscriptRepository
 import com.lofipod.app.data.db.AppDatabase
+import com.lofipod.app.diagnostics.AppDiagnostics
 import com.lofipod.app.diagnostics.StartupTimings
 import com.lofipod.app.update.UpdateWorker
+import com.lofipod.app.youtube.CachingYtAudioResolver
+import com.lofipod.app.youtube.InnertubeClient
+import com.lofipod.app.youtube.YouTubeHealth
+import com.lofipod.app.youtube.YtAudioResolver
+import com.lofipod.app.youtube.YtNetworkWatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -30,12 +36,47 @@ class LofiPodApp : Application() {
     lateinit var db: AppDatabase
         private set
     /**
+     * YouTube resolve health (v0.11.8): circuit breaker, per-video last
+     * failure for the player's snackbar, auto-download back-off. One per
+     * process — the player service and the MediaController side both run
+     * here, which is what lets the controller read a failure the service's
+     * resolver recorded.
+     */
+    val ytHealth: YouTubeHealth by lazy {
+        YouTubeHealth(
+            clock = System::currentTimeMillis,
+            sink = { identifier, detail -> AppDiagnostics.recordYouTube(identifier, detail) },
+        )
+    }
+
+    /** Innertube mini-client on the shared OkHttp pool. Created on the
+     *  first resolve (an executor thread), never at startup. */
+    private val innertube: InnertubeClient by lazy { InnertubeClient(downloads.httpClient) }
+
+    /** Kept as a Lazy so the network callback can tell "never created"
+     *  (nothing cached, nothing to clear) without creating it. */
+    private val ytResolverLazy: Lazy<YtAudioResolver> = lazy {
+        CachingYtAudioResolver(
+            fetcher = { videoId -> innertube.resolve(videoId) },
+            health = ytHealth,
+        )
+    }
+
+    /**
+     * Process-wide YouTube audio resolver shared by the player's data
+     * source, its load-error policy and the downloader, so one in-memory
+     * URL cache (and one in-flight request per video) serves all three.
+     * Constructing it touches no network and no OkHttp.
+     */
+    val ytResolver: YtAudioResolver by ytResolverLazy
+
+    /**
      * Networking + DataSource plumbing for the player. Lightweight after
      * the v0.6.9 reset (no SimpleCache directory scan, no DownloadManager
      * boot). The shared OkHttp client lives here so the new
      * [LofiPodDownloader] can reuse the connection pool.
      */
-    val downloads: DownloadHolder by lazy { DownloadHolder(this) }
+    val downloads: DownloadHolder by lazy { DownloadHolder(this) { ytResolver } }
 
     /**
      * App-owned downloader (v0.6.9 rewrite). Replaced Media3's
@@ -50,6 +91,8 @@ class LofiPodApp : Application() {
             httpClient = downloads.httpClient,
             downloadDao = db.lofiDownloadDao(),
             autoDownloadDao = db.autoDownloadDao(),
+            ytResolver = ytResolver,
+            ytHealth = ytHealth,
         )
     }
 
@@ -150,6 +193,21 @@ class LofiPodApp : Application() {
         // every feed inside the fetch's 60 s timeout).
         repo.afterFetchHook = { podcast -> scriptureIndexer.tagPodcast(podcast) }
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            // Install bundled Kabod Packs (idempotent — packs already in the
+            // DB are skipped) BEFORE the kabod scripture backfill below. They
+            // used to run in separate coroutines, so on the first launch of
+            // a build that adds a pack the backfill usually read
+            // episode_kabod before the install wrote it, and the new pack had
+            // no Canon Browse coverage until the next launch. Still a
+            // background scope, so app launch isn't blocked even if the
+            // asset list grows.
+            try {
+                StartupTimings.phase("kabod_install_bundled") {
+                    kabodLoader.installBundled()
+                }
+            } catch (e: Exception) {
+                System.err.println("Kabod bundle install failed: ${e.message}")
+            }
             try {
                 StartupTimings.phase("scripture_kabod_backfill") {
                     scriptureIndexer.backfillFromKabod()
@@ -275,17 +333,15 @@ class LofiPodApp : Application() {
             FeedRefreshWorker.schedule(this@LofiPodApp)
         }
 
-        // Install bundled Kabod Packs (idempotent — packs already in the DB
-        // are skipped). Runs on a background scope so app launch isn't blocked
-        // even if the asset list grows.
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            try {
-                StartupTimings.phase("kabod_install_bundled") {
-                    kabodLoader.installBundled()
-                }
-            } catch (e: Exception) {
-                System.err.println("Kabod bundle install failed: ${e.message}")
-            }
+        // (Bundled Kabod Packs install at the top of the scripture coroutine
+        // above, ahead of the backfill that reads them.)
+
+        // YouTube stream URLs are signed over the device's public IP: drop
+        // every cached one when the default network changes. Only clears a
+        // resolver that already exists — the callback must not build the
+        // OkHttp client or the downloader on ConnectivityManager's thread.
+        YtNetworkWatcher.register(this) { _ ->
+            if (ytResolverLazy.isInitialized()) ytResolverLazy.value.clear()
         }
         // Bookend marker for the synchronous portion of onCreate. Anything
         // after this still happens (Coil setup, background launches), but
