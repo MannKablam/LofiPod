@@ -47,13 +47,27 @@ object YouTubeAtomParser {
     )
 
     /** Parse a whole feed document. Never throws on odd content: a page
-     *  that isn't an Atom feed (a consent or error page) yields no entries. */
+     *  that isn't an Atom feed (a consent or error page) yields no entries.
+     *  Shorts are left out ([isShort]). */
     fun parse(xml: String): List<Entry> {
         val doc = Jsoup.parse(xml, "", Parser.xmlParser())
         return doc.getElementsByTag("entry").mapNotNull(::entryOf)
     }
 
+    /**
+     * True for a Short: its alternate link is `youtube.com/shorts/<id>`
+     * instead of `watch?v=<id>`. The playlist feeds already leave Shorts
+     * out, but the whole-channel feed (the fallback) lists them, and a
+     * one-minute clip is never a sermon.
+     */
+    private fun isShort(e: Element): Boolean = e.children().any {
+        it.tagName().equals("link", ignoreCase = true) &&
+            it.attr("rel").let { rel -> rel.isEmpty() || rel.equals("alternate", ignoreCase = true) } &&
+            it.attr("href").contains("/shorts/", ignoreCase = true)
+    }
+
     private fun entryOf(e: Element): Entry? {
+        if (isShort(e)) return null
         val id = e.child("yt:videoId")?.text()?.trim()
             ?: e.child("id")?.text()?.trim()?.removePrefix("yt:video:")
         if (!YtUri.isValidId(id)) return null

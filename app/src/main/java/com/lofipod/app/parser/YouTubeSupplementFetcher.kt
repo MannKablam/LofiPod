@@ -2,16 +2,23 @@ package com.lofipod.app.parser
 
 import com.lofipod.app.data.model.Episode
 import com.lofipod.app.youtube.YtUri
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.runInterruptible
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import org.json.JSONArray
 import org.json.JSONObject
+import java.security.MessageDigest
 import kotlin.math.abs
 
 /**
- * The live half of a [YouTubeSupplement]: the conditional Atom GET, the
- * composite fetcher state it persists in, and the rules for merging live
+ * The live half of a [YouTubeSupplement]: the conditional Atom GETs, the
+ * composite fetcher state they persist in, and the rules for merging live
  * entries into a feed that already holds the church's archive and the
  * bundled backlog. [com.lofipod.app.data.PodcastRepository] does the
  * commits; everything here except [fetchLive] is pure and JVM-tested.
@@ -31,26 +38,33 @@ object YouTubeSupplementFetcher {
     // ---- Composite fetcher state ------------------------------------------
 
     /**
-     * Conditional-GET state of the live feed: which candidate URL answered
-     * last ([feedUrl]) and that response's validators. Validators are only
-     * ever sent back to the URL that issued them.
+     * What one candidate feed's last usable answer left behind: its
+     * validators (only ever sent back to the URL that issued them) and
+     * [entriesHash] of its listing. Saved only for a 200 that listed
+     * something and held nothing back as future-dated ([nextState]), so a
+     * 304 always means "the same non-empty listing we already merged".
      */
-    data class FeedState(
-        val feedUrl: String? = null,
+    data class Remembered(
         val etag: String? = null,
         val lastModified: String? = null,
+        val entriesHash: String? = null,
     ) {
-        val isEmpty: Boolean get() = feedUrl == null && etag == null && lastModified == null
+        val hasValidators: Boolean get() = etag != null || lastModified != null
     }
 
-    private const val KEY_FEED = "ytFeed"
-    private const val KEY_ETAG = "ytEtag"
-    private const val KEY_LAST_MODIFIED = "ytLastModified"
+    /** Conditional-GET state of the live feeds, keyed by feed URL. */
+    data class FeedState(val feeds: Map<String, Remembered> = emptyMap()) {
+        val isEmpty: Boolean get() = feeds.isEmpty()
+    }
+
+    private const val KEY_FEEDS = "ytFeeds"
 
     /**
      * One `fetcherState` string for a Squarespace source with a YouTube
-     * supplement: the walk's own JSON object with the YouTube keys added
-     * at the top level. Backward compatible both ways —
+     * supplement: the walk's own JSON object with a top-level `ytFeeds`
+     * array added (one object per feed URL, sorted by URL, so the same
+     * state always encodes to the same string and an unchanged refresh
+     * compares equal). Backward compatible both ways —
      * [SquarespaceBlogFetcher.WalkState.decode] reads only its own keys
      * (`optBoolean` / `has`), so a legacy string decodes as "no YouTube
      * state yet" and this string still decodes as the same walk state in
@@ -60,23 +74,45 @@ object YouTubeSupplementFetcher {
     fun encodeState(walk: SquarespaceBlogFetcher.WalkState, yt: FeedState): String {
         val base = walk.encode()
         if (yt.isEmpty) return base
-        return JSONObject(base).apply {
-            yt.feedUrl?.let { put(KEY_FEED, it) }
-            yt.etag?.let { put(KEY_ETAG, it) }
-            yt.lastModified?.let { put(KEY_LAST_MODIFIED, it) }
-        }.toString()
+        val feeds = JSONArray()
+        for ((url, r) in yt.feeds.toSortedMap()) {
+            feeds.put(JSONObject().apply {
+                put("url", url)
+                r.etag?.let { put("etag", it) }
+                r.lastModified?.let { put("lastModified", it) }
+                r.entriesHash?.let { put("hash", it) }
+            })
+        }
+        return JSONObject(base).apply { put(KEY_FEEDS, feeds) }.toString()
     }
 
-    /** The YouTube half of a composite (or legacy, or absent) state string. */
+    /**
+     * The YouTube half of a composite (or legacy, or absent) state string.
+     *
+     * The first v0.11.8-dev builds stored one feed as top-level `ytFeed` /
+     * `ytEtag` / `ytLastModified`. Those keys are deliberately not read:
+     * that code saved validators without the checks [nextState] makes (it
+     * kept them for empty listings and for listings with a held-back
+     * premiere), so they can't be trusted to mean "nothing new". Such a
+     * string decodes as no YouTube state — one plain GET per feed, once —
+     * and the walk half is untouched; the next YouTube commit drops the
+     * old keys.
+     */
     fun decodeState(s: String?): FeedState {
         if (s.isNullOrBlank()) return FeedState()
         return try {
-            val o = JSONObject(s)
-            FeedState(
-                feedUrl = o.str(KEY_FEED),
-                etag = o.str(KEY_ETAG),
-                lastModified = o.str(KEY_LAST_MODIFIED),
-            )
+            val arr = JSONObject(s).optJSONArray(KEY_FEEDS) ?: return FeedState()
+            val feeds = LinkedHashMap<String, Remembered>()
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val url = o.str("url") ?: continue
+                feeds[url] = Remembered(
+                    etag = o.str("etag"),
+                    lastModified = o.str("lastModified"),
+                    entriesHash = o.str("hash"),
+                )
+            }
+            FeedState(feeds)
         } catch (_: Exception) {
             FeedState()
         }
@@ -85,83 +121,219 @@ object YouTubeSupplementFetcher {
     // ---- Live feed --------------------------------------------------------
 
     /**
-     * Candidate Atom feeds, preferred first: the long-form uploads playlist
-     * (no Shorts), then the whole channel. The playlist feed is the one
-     * not yet verified live for Agape; if it answers 404 or lists nothing,
-     * [fetchLive] falls through to the channel feed and remembers that.
+     * The playlist feeds read on every refresh, preferred first, merged by
+     * video id ([LiveResult.entries]):
+     *  - [YouTubeSupplement.feedPlaylistId] — for Agape the long-form
+     *    uploads playlist (`UULF…`, the Videos tab): no Shorts, but no
+     *    livestream VODs either;
+     *  - when that is a `UULF…` playlist, its live sibling `UULV…` (the
+     *    Live tab: finished livestreams), derived from the channel id. A
+     *    church that streams its services posts its sermons there, and
+     *    21 of Agape's uploads are streams.
+     * Two small conditional GETs (in parallel) per refresh, nothing else
+     * while either one lists something.
      */
-    fun feedUrls(s: YouTubeSupplement): List<String> = listOfNotNull(
-        s.feedPlaylistId?.let { "$ATOM_BASE?playlist_id=$it" },
-        "$ATOM_BASE?channel_id=${s.channelId}",
-    ).distinct()
+    fun playlistFeedUrls(s: YouTubeSupplement): List<String> {
+        val primary = s.feedPlaylistId ?: return emptyList()
+        val live = livePlaylistId(s)
+        return listOfNotNull(primary, live).distinct().map { "$ATOM_BASE?playlist_id=$it" }
+    }
+
+    /** `UULV<channel id without UC>` when the configured playlist is the
+     *  channel's `UULF…` one; null otherwise (a hand-picked playlist). */
+    internal fun livePlaylistId(s: YouTubeSupplement): String? {
+        if (s.feedPlaylistId?.startsWith(LONG_FORM_PREFIX) != true) return null
+        if (!s.channelId.startsWith("UC") || s.channelId.length <= 2) return null
+        return LIVE_PREFIX + s.channelId.substring(2)
+    }
+
+    /**
+     * The whole-channel feed: the fallback, read only when every playlist
+     * feed is missing (404/400/410) or empty — and on the next refresh the
+     * playlists are asked first again, so one transient miss never sticks.
+     * It lists Shorts, which [YouTubeAtomParser] drops.
+     */
+    fun channelFeedUrl(s: YouTubeSupplement): String = "$ATOM_BASE?channel_id=${s.channelId}"
+
+    /** Every candidate feed, preferred first. */
+    fun feedUrls(s: YouTubeSupplement): List<String> =
+        (playlistFeedUrls(s) + channelFeedUrl(s)).distinct()
 
     private const val ATOM_BASE = "https://www.youtube.com/feeds/videos.xml"
+    private const val LONG_FORM_PREFIX = "UULF"
+    private const val LIVE_PREFIX = "UULV"
 
-    sealed class LiveResult {
-        /** 304 from the remembered feed: nothing new since last time. */
-        object NotModified : LiveResult()
-        class Entries(
-            val feedUrl: String,
+    /** One candidate feed's answer this refresh. */
+    sealed class Answer {
+        /** 304 to the validators this URL issued: same listing as last time. */
+        object NotModified : Answer()
+        /** 200: the listing (Shorts already dropped) — possibly empty. */
+        class Listing(
             val entries: List<YouTubeAtomParser.Entry>,
             val etag: String?,
             val lastModified: String?,
-        ) : LiveResult()
+        ) : Answer()
+        /** 404/400/410: YouTube doesn't serve this feed. */
+        class Missing(val code: Int) : Answer()
+        /** Network or server error: nothing learned about this feed. */
+        class Failed(val error: Exception) : Answer()
     }
 
-    /** Thrown by [fetchFeed] for a feed URL YouTube doesn't serve (404/400/410). */
+    class FeedRead(val url: String, val answer: Answer) {
+        /** The feed exists and lists something (a 304 implies it: validators
+         *  are only kept for non-empty listings). */
+        val isAlive: Boolean
+            get() = answer is Answer.NotModified ||
+                (answer is Answer.Listing && answer.entries.isNotEmpty())
+    }
+
+    /** Every feed read this refresh, in preference order. */
+    class LiveResult(val reads: List<FeedRead>) {
+        /** All listed entries, merged by video id (the preferred feed's copy wins).
+         *  Empty when every feed answered 304. */
+        val entries: List<YouTubeAtomParser.Entry> =
+            reads.flatMap { (it.answer as? Answer.Listing)?.entries.orEmpty() }.distinctBy { it.videoId }
+
+        /** Feeds that failed while another answered — worth a log line, not fatal. */
+        val failures: List<FeedRead> get() = reads.filter { it.answer is Answer.Failed }
+    }
+
+    /** Thrown by [fetchLive] when YouTube serves none of the candidates (404/400/410). */
     class FeedMissing(url: String, code: Int) : Exception("HTTP $code for $url")
 
     /**
-     * Read the live feed, trying [feedUrls] in order — the remembered one
-     * ([state]`.feedUrl`) first — and moving on only when a candidate is
-     * missing or empty. Network and server errors propagate (the caller
-     * logs them and carries on without live items). [conditional] = the
-     * caller still holds the content [state]'s validators describe.
+     * Read the live feeds: the playlist feeds ([playlistFeedUrls]) in
+     * parallel, then — only if none of them is alive (each one missing or
+     * empty) — the channel feed. The order is fixed: [state] only decides
+     * which saved validators go to which URL, never which feed is asked.
+     * A playlist that fails with a network or server error while another
+     * one answers is reported in [LiveResult.failures]; when none answers,
+     * the error propagates (the caller logs it and carries on without live
+     * items), as does a channel-feed error. [conditional] = the caller
+     * still holds the content [state]'s validators describe.
      */
     suspend fun fetchLive(
         http: OkHttpClient,
         supplement: YouTubeSupplement,
         state: FeedState,
         conditional: Boolean,
-    ): LiveResult {
-        val candidates = feedUrls(supplement)
-        val ordered = state.feedUrl?.takeIf { it in candidates }
-            ?.let { listOf(it) + (candidates - it) } ?: candidates
-        var lastEmpty: LiveResult.Entries? = null
-        var lastMissing: FeedMissing? = null
-        for (url in ordered) {
-            val validators = state.takeIf { conditional && it.feedUrl == url }
-            val r = try {
-                runInterruptible(Dispatchers.IO) { fetchFeed(http, url, validators) }
-            } catch (e: FeedMissing) {
-                lastMissing = e
-                continue
+    ): LiveResult = coroutineScope {
+        suspend fun read(url: String): FeedRead {
+            val v = state.feeds[url]?.takeIf { conditional && it.hasValidators }
+            val answer = try {
+                runInterruptible(Dispatchers.IO) { fetchFeed(http, url, v) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Answer.Failed(e)
             }
-            when (r) {
-                is LiveResult.NotModified -> return r
-                is LiveResult.Entries -> if (r.entries.isNotEmpty()) return r else lastEmpty = r
-            }
+            return FeedRead(url, answer)
         }
-        return lastEmpty ?: throw (lastMissing ?: IllegalStateException("No YouTube feed candidates"))
+        val playlists = playlistFeedUrls(supplement).map { async { read(it) } }.awaitAll()
+        ensureActive()
+        if (playlists.any { it.isAlive }) return@coroutineScope LiveResult(playlists)
+        playlists.firstNotNullOfOrNull { (it.answer as? Answer.Failed)?.error }?.let { throw it }
+        val channel = read(channelFeedUrl(supplement))
+        when (val a = channel.answer) {
+            is Answer.Failed -> throw a.error
+            is Answer.Missing -> if (playlists.all { it.answer is Answer.Missing }) {
+                throw FeedMissing(channel.url, a.code)
+            }
+            else -> Unit
+        }
+        LiveResult(playlists + channel)
     }
 
-    /** Blocking conditional GET + parse of one Atom feed. */
-    fun fetchFeed(http: OkHttpClient, url: String, validators: FeedState?): LiveResult {
+    /** Blocking conditional GET + parse of one Atom feed. Missing feeds are
+     *  an [Answer]; network and server errors throw. */
+    fun fetchFeed(http: OkHttpClient, url: String, validators: Remembered?): Answer {
+        val sendsValidators = validators?.hasValidators == true
         val rb = Request.Builder().url(url)   // UA set by the client's interceptor
-        validators?.etag?.let { rb.header("If-None-Match", it) }
-        validators?.lastModified?.let { rb.header("If-Modified-Since", it) }
+        if (sendsValidators) {
+            validators?.etag?.let { rb.header("If-None-Match", it) }
+            validators?.lastModified?.let { rb.header("If-Modified-Since", it) }
+        }
         http.newCall(rb.build()).execute().use { resp ->
-            if (resp.code == 304 && validators != null) return LiveResult.NotModified
-            if (resp.code == 404 || resp.code == 400 || resp.code == 410) throw FeedMissing(url, resp.code)
+            if (resp.code == 304 && sendsValidators) return Answer.NotModified
+            if (resp.code == 404 || resp.code == 400 || resp.code == 410) return Answer.Missing(resp.code)
             if (!resp.isSuccessful) error("HTTP ${resp.code} for $url")
             val body = resp.body?.string() ?: error("Empty body for $url")
-            return LiveResult.Entries(
-                feedUrl = url,
+            return Answer.Listing(
                 entries = YouTubeAtomParser.parse(body),
                 etag = resp.header("ETag"),
                 lastModified = resp.header("Last-Modified"),
             )
         }
+    }
+
+    /**
+     * The feed state after [result], and whether it needs a disk write.
+     * Per feed that was read:
+     *  - 304, or a failure: unchanged;
+     *  - a listing with an entry published after [nowMs] (a premiere, or a
+     *    device clock running behind — [planLive] holds it back): nothing
+     *    saved, so the next refresh fetches the whole feed and sees it
+     *    again instead of getting a 304;
+     *  - an empty listing, or missing: nothing saved;
+     *  - any other listing: its validators and [entriesHash].
+     * Feeds not read this time keep their state; URLs that are no longer
+     * [candidates] are dropped.
+     *
+     * [StateUpdate.persist] is false when the only change is new validators
+     * for a listing whose hash is unchanged (YouTube re-stamping a feed
+     * whose view counts moved): like the same-hash path of an RSS fetch,
+     * the caller keeps those in memory and skips rewriting the cache file.
+     */
+    fun nextState(prev: FeedState, result: LiveResult, candidates: List<String>, nowMs: Long): StateUpdate {
+        val next = LinkedHashMap<String, Remembered>()
+        for ((url, r) in prev.feeds) if (url in candidates) next[url] = r
+        for (read in result.reads) {
+            when (val a = read.answer) {
+                is Answer.NotModified, is Answer.Failed -> Unit
+                is Answer.Missing -> next.remove(read.url)
+                is Answer.Listing ->
+                    if (a.entries.isEmpty() || a.entries.any { isFuture(it, nowMs) }) next.remove(read.url)
+                    else next[read.url] = Remembered(a.etag, a.lastModified, entriesHash(a.entries))
+            }
+        }
+        val persist = (prev.feeds.keys + next.keys).any { url ->
+            val old = prev.feeds[url]
+            val new = next[url]
+            old != new && !(old != null && new != null &&
+                new.entriesHash != null && new.entriesHash == old.entriesHash)
+        }
+        return StateUpdate(FeedState(next), persist)
+    }
+
+    data class StateUpdate(
+        val state: FeedState,
+        /** False = keep [state] in memory only (see [nextState]). */
+        val persist: Boolean,
+    )
+
+    private fun isFuture(e: YouTubeAtomParser.Entry, nowMs: Long): Boolean =
+        (e.publishedMillis ?: Long.MIN_VALUE) > nowMs
+
+    /**
+     * SHA-256 over what the mapper reads from each entry — video id,
+     * title, publish time, description — in video-id order. Not the
+     * thumbnail (its host rotates between i1…i4.ytimg.com) and not the
+     * view counts or `<updated>` stamps, which change all the time and
+     * aren't parsed.
+     */
+    fun entriesHash(entries: List<YouTubeAtomParser.Entry>): String {
+        val md = MessageDigest.getInstance("SHA-256")
+        for (e in entries.sortedBy { it.videoId }) {
+            md.update(e.videoId.toByteArray(Charsets.UTF_8))
+            md.update(0)
+            md.update(e.title.toByteArray(Charsets.UTF_8))
+            md.update(0)
+            md.update((e.publishedMillis?.toString() ?: "").toByteArray(Charsets.UTF_8))
+            md.update(0)
+            md.update((e.description ?: "").toByteArray(Charsets.UTF_8))
+            md.update(1)
+        }
+        return md.digest().joinToString("") { "%02x".format(it) }
     }
 
     // ---- Merge plan -------------------------------------------------------
@@ -185,18 +357,30 @@ object YouTubeSupplementFetcher {
      * @param backlogIds video ids the bundled backlog owns.
      * @param nowMs entries published after this are premieres / scheduled
      *   streams that can't be played yet; skipped until they're out.
+     * @param curatedUntilMs publish time of the backlog's newest item, null
+     *   without a backlog. Entries published at or before it (or undated)
+     *   are skipped: the backlog was curated from every upload up to then,
+     *   so an older entry it doesn't own was left out on purpose (Agape's
+     *   piano recital and missionary update) or is a sermon the archive
+     *   has as an MP3. The live playlist feed lists exactly such uploads —
+     *   Agape's 2020 service streams — and a title that differs a little
+     *   from the archive's ("and" for "vs") would slip past
+     *   [duplicatesOfArchive]. A new upload is always newer than that.
      */
     fun planLive(
         current: List<Episode>,
         live: List<Episode>,
         backlogIds: Set<String>,
         nowMs: Long,
+        curatedUntilMs: Long? = null,
     ): LivePlan {
         fun isLive(ep: Episode): Boolean {
             val id = YtUri.videoIdOf(ep.audioUrl) ?: return false
             return id !in backlogIds
         }
-        val fresh = live.filter { isLive(it) && (it.pubDateMillis ?: Long.MIN_VALUE) <= nowMs }
+        fun isUncurated(ep: Episode): Boolean =
+            curatedUntilMs == null || (ep.pubDateMillis ?: Long.MIN_VALUE) > curatedUntilMs
+        val fresh = live.filter { isLive(it) && isUncurated(it) && (it.pubDateMillis ?: Long.MIN_VALUE) <= nowMs }
             .distinctBy { it.guid }
         val archive = current.filter { !YtUri.isYouTube(it.audioUrl) }
         val kept = current.filter { isLive(it) }

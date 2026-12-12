@@ -19,13 +19,14 @@ class YouTubeAtomParserTest {
         published: String? = "2027-01-10T15:00:00+00:00",
         description: String? = null,
         idTag: String? = null,
+        link: String = "https://www.youtube.com/watch?v=$id",
     ) = buildString {
         append(" <entry>\n")
         append("  <id>${idTag ?: "yt:video:$id"}</id>\n")
         if (id != null) append("  <yt:videoId>$id</yt:videoId>\n")
         append("  <yt:channelId>UCaaaaaaaaaaaaaaaaaaaaaa</yt:channelId>\n")
         append("  <title>$title</title>\n")
-        append("  <link rel=\"alternate\" href=\"https://www.youtube.com/watch?v=$id\"/>\n")
+        append("  <link rel=\"alternate\" href=\"$link\"/>\n")
         if (published != null) append("  <published>$published</published>\n")
         append("  <updated>2027-02-01T00:00:00+00:00</updated>\n")
         append("  <media:group>\n")
@@ -78,6 +79,17 @@ ${entries.joinToString("")}</feed>"""
         assertEquals(listOf("Zz9_zz9_Zz9", "Qq1Qq1Qq1Qq"), list.map { it.videoId })
         assertNull(list[1].publishedMillis)                // unparsable date -> null, entry kept
         assertNull(list[1].description)
+    }
+
+    @Test
+    fun shortsAreDropped() {
+        // The channel feed (the fallback) lists Shorts with a /shorts/ link.
+        val xml = feed(
+            entry("Aa1Aa1Aa1Aa", "Sunday Sermon"),
+            entry("Ss1Ss1Ss1Ss", "Clip", link = "https://www.youtube.com/shorts/Ss1Ss1Ss1Ss"),
+            entry("Bb2Bb2Bb2Bb", "Midweek Study"),
+        )
+        assertEquals(listOf("Aa1Aa1Aa1Aa", "Bb2Bb2Bb2Bb"), YouTubeAtomParser.parse(xml).map { it.videoId })
     }
 
     @Test
