@@ -74,6 +74,48 @@ private data class EpisodeUiState(
         )
 }
 
+/**
+ * Pure label/selection rules of the Episodes list, kept out of the
+ * composables so the JVM tests reach them (an object compiles to its own
+ * class, so loading it never touches this file's Compose top-levels).
+ */
+internal object EpisodeListLabels {
+
+    /**
+     * The kabod row's meta line: "Part N · <scripture>", or "Part N ·
+     * <speaker> · <scripture>" when [speaker] is given (multi-preacher
+     * packs only — the caller passes null otherwise). The speaker goes
+     * BEFORE the scripture: the row is one ellipsized line, and a long
+     * reference list ("John 8:24, 58; 13:19; 18:5–6") is the part that may
+     * be cut, never the surname that tells two Pauls apart.
+     */
+    fun kabodLine(partNumber: Int?, scripture: String?, speaker: String?): String? {
+        val parts = listOfNotNull(
+            partNumber?.let { "Part $it" },
+            com.lofipod.app.data.PreacherFilter.normalize(speaker),
+            scripture?.takeIf { it.isNotBlank() },
+        )
+        return if (parts.isEmpty()) null else parts.joinToString(" · ")
+    }
+
+    /** Fast-scroll label from a kabod row's structured start reference:
+     *  "John 10", just the book when no chapter is known, null without a
+     *  book (the caller then falls back to the date). */
+    fun passageLabel(book: String?, startCh: Int?): String? {
+        val b = book?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        return if (startCh != null && startCh > 0) "$b $startCh" else b
+    }
+
+    /** [selection] restricted to guids still in the visible list. Returns
+     *  [selection] itself when nothing needs dropping. */
+    fun pruneSelection(selection: Set<String>, visibleGuids: Collection<String>): Set<String> {
+        if (selection.isEmpty()) return selection
+        val visible = visibleGuids as? Set<String> ?: visibleGuids.toHashSet()
+        return if (selection.all { it in visible }) selection
+        else selection.filterTo(LinkedHashSet()) { it in visible }
+    }
+}
+
 private fun EpisodeStateEntity.toUiState() = EpisodeUiState(
     favoriteTier = favoriteTier,
     archivedAt = archivedAt,
@@ -195,12 +237,18 @@ fun EpisodesScreen(
         val speakerByGuid = if (preachers.isEmpty()) emptyMap()
         else pod?.episodes?.associate { it.guid to it.speaker }.orEmpty()
         kabodRows.mapNotNull { row ->
-            val parts = listOfNotNull(
-                row.partNumber?.let { "Part $it" },
-                row.scripture?.takeIf { it.isNotBlank() },
-                com.lofipod.app.data.PreacherFilter.normalize(speakerByGuid[row.guid]),
-            )
-            if (parts.isEmpty()) null else row.guid to parts.joinToString(" · ")
+            EpisodeListLabels.kabodLine(row.partNumber, row.scripture, speakerByGuid[row.guid])
+                ?.let { row.guid to it }
+        }.toMap()
+    }
+    // Fast-scroll bubble labels for a pack listed in its own (passage)
+    // order: "John 10" from the kabod row's structured start reference.
+    // Dates mean nothing there — the multi-preacher John pack runs
+    // 2004-2026 sermons in passage order, so MM/yy jumped back and forth.
+    val passageLabelByGuid = remember(kabodRows) {
+        kabodRows.mapNotNull { row ->
+            EpisodeListLabels.passageLabel(row.scriptureBook, row.scriptureStartCh)
+                ?.let { row.guid to it }
         }.toMap()
     }
 
@@ -363,6 +411,26 @@ fun EpisodesScreen(
         com.lofipod.app.data.Settings.EPISODE_SORT_OLDEST ->
             filteredEpisodes.sortedBy { it.pubDateMillis ?: Long.MAX_VALUE }
         else -> filteredEpisodes
+    }
+    // Passage-ordered pack = a kabod:// feed in its own feed order (the
+    // `else` branch above); either explicit date sort keeps date bubbles.
+    val passageBubbles = isPackFeed &&
+        sortOrder != com.lofipod.app.data.Settings.EPISODE_SORT_NEWEST &&
+        sortOrder != com.lofipod.app.data.Settings.EPISODE_SORT_OLDEST
+
+    // Selection only ever covers rows the user can SEE. Hiding a preacher
+    // chip, typing a search, or flipping Show played / Show archived while
+    // rows are selected drops the rows that left the list — otherwise the
+    // top bar kept counting them and Archive / Download / Mark played /
+    // Queue acted on sermons no longer on screen. Keyed on the visible
+    // guids (structural list equality), and only while selecting, so an
+    // ordinary recomposition never restarts it.
+    val visibleGuidsWhileSelecting: List<String>? =
+        if (inSelectionMode) visibleEpisodes.map { it.guid } else null
+    LaunchedEffect(visibleGuidsWhileSelecting) {
+        val visible = visibleGuidsWhileSelecting ?: return@LaunchedEffect
+        val pruned = EpisodeListLabels.pruneSelection(selection, visible)
+        if (pruned.size != selection.size) selection = pruned
     }
 
     // Scroll-to-now-playing on entry. One-shot per screen instance: when the
@@ -1146,13 +1214,16 @@ fun EpisodesScreen(
         // Quick-scroll: draggable thumb on the right edge for long archives.
         // The bubble shows the publish month (MM/yy) of the episode under
         // the thumb; kabod parts without a pubDate fall back to "n / total".
+        // A pack in its own passage order shows the passage instead
+        // ("John 10"), falling back to the same date / count.
         val bubbleDateFmt = remember { SimpleDateFormat("MM/yy", Locale.getDefault()) }
         FastScroller(
             listState = listState,
             itemCount = visibleEpisodes.size,
             bubbleText = { idx ->
                 visibleEpisodes.getOrNull(idx)?.let { ep ->
-                    ep.pubDateMillis?.let { bubbleDateFmt.format(Date(it)) }
+                    passageLabelByGuid[ep.guid]?.takeIf { passageBubbles }
+                        ?: ep.pubDateMillis?.let { bubbleDateFmt.format(Date(it)) }
                         ?: "${idx + 1} / ${visibleEpisodes.size}"
                 }
             },
@@ -1174,8 +1245,9 @@ fun EpisodesScreen(
 private fun EpisodeRow(
     ep: Episode,
     podcastArt: String?,
-    /** "Part N · <scripture>" meta line for Kabod-pack episodes; null for
-     *  regular RSS episodes (and kabod rows without part/scripture tags). */
+    /** "Part N · <scripture>" meta line for Kabod-pack episodes ("Part N ·
+     *  <speaker> · <scripture>" on multi-preacher packs); null for regular
+     *  RSS episodes (and kabod rows without part/scripture tags). */
     kabodLine: String?,
     /** When the search bar's query matched one of this episode's notes,
      *  the matching note's text — the row surfaces a highlighted snippet
@@ -1344,12 +1416,16 @@ private fun EpisodeRow(
                             .copy(alpha = textAlpha)
                     )
                     kabodLine?.let {
+                        // One line, ellipsized: the speaker sits before the
+                        // scripture ([EpisodeListLabels.kabodLine]) so a long
+                        // reference list is what gets cut, never the name.
                         Text(
                             it,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.primary
                                 .copy(alpha = textAlpha),
                             maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         )
                     }
                     // Per-episode "speaker · passage" credit from fetchers

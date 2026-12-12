@@ -146,6 +146,7 @@ fun CanonBrowseScreen(
                 else -> SermonsForChapter(
                     book = path.book!!,
                     chapter = path.chapter!!,
+                    excluded = excluded,
                     onPlayCanonOrder = { episode ->
                         scope.launch {
                             withContext(Dispatchers.IO) {
@@ -224,10 +225,23 @@ private data class Coverage(
 private suspend fun loadCoverage(app: LofiPodApp, excluded: Set<String>): Coverage {
     val all = app.db.episodeScriptureDao().getAll()
     val excludedGuids: Set<String> = if (excluded.isEmpty()) emptySet() else {
-        // Resolve guid → feedUrl from episode_state to filter rows whose
-        // feed is excluded. One pass; cache the lookup map locally.
-        val states = app.db.episodeStateDao().getAll()
-        states.filter { it.feedUrl in excluded }.map { it.guid }.toSet()
+        // Resolve guid → owning feed (the same rule the sermon list uses,
+        // [CanonSermonSources.candidateFeeds]) to filter rows whose feed is
+        // excluded: episode_state's feedUrl, else — for rows nobody has
+        // touched yet — the kabod pack, else the feed cache. One pass per
+        // table; lookup maps kept local.
+        val stateFeed = app.db.episodeStateDao().getAll().associate { it.guid to it.feedUrl }
+        val packId = app.db.episodeKabodDao().getAll().associate { it.guid to it.packId }
+        val orphans = all.mapNotNullTo(HashSet()) { row ->
+            row.guid.takeIf { it !in stateFeed && it !in packId }
+        }
+        val cachedFeed = feedsInCache(app, orphans)
+        all.mapNotNullTo(HashSet()) { row ->
+            val owner = CanonSermonSources.candidateFeeds(
+                stateFeed[row.guid], packId[row.guid], cachedFeed[row.guid],
+            ).firstOrNull()
+            row.guid.takeIf { owner != null && owner in excluded }
+        }
     }
     val filtered = if (excludedGuids.isEmpty()) all else all.filter { it.guid !in excludedGuids }
     val bookCounts = HashMap<String, Int>()
@@ -350,51 +364,158 @@ private fun NumericCell(
     }
 }
 
+/**
+ * Every sermon indexed for [chapter] of [book], resolved to its Episode and
+ * sorted by start chapter+verse — the natural canonical order, the same
+ * order the smart-queue resolver walks at end-of-stream.
+ *
+ * Resolution follows [CanonSermonSources.candidateFeeds]. It used to need
+ * an episode_state row (`?: continue`), so a sermon nobody had played or
+ * acted on never listed — which is nearly every item of the 156-item John
+ * pack — while the book/chapter grids (built from episode_scripture alone)
+ * still highlighted its chapters. Untouched pack items now resolve through
+ * their kabod row and the pack itself; untouched auto-tagged RSS episodes
+ * through the hydrated feed cache. All on IO with batched reads; each
+ * feed/pack is loaded at most once per call ([PodcastRepository.ensureLoaded]
+ * parses a bundled pack once per process and is a map lookup after that).
+ */
+private suspend fun loadSermonsForChapter(
+    app: LofiPodApp,
+    book: BibleCanon.Book,
+    chapter: Int,
+    excluded: Set<String>,
+): List<EnrichedSermon> {
+    // Pull every row tagged for this book; keep those whose
+    // [startCh, endCh] range overlaps the requested chapter.
+    val inChapter = app.db.episodeScriptureDao().forBook(book.canonicalName).filter { row ->
+        val sCh = row.startCh ?: return@filter false
+        val eCh = row.endCh ?: sCh
+        chapter in sCh..eCh
+    }
+    if (inChapter.isEmpty()) return emptyList()
+    val guids = inChapter.map { it.guid }
+    val stateFeed = guids.chunked(SQL_CHUNK)
+        .flatMap { app.db.episodeStateDao().getByGuids(it) }
+        .associate { it.guid to it.feedUrl }
+    val packId = guids.chunked(SQL_CHUNK)
+        .flatMap { app.db.episodeKabodDao().getByGuids(it) }
+        .associate { it.guid to it.packId }
+    val orphans = guids.filterTo(HashSet()) { it !in stateFeed && it !in packId }
+    val cachedFeed = feedsInCache(app, orphans)
+
+    // Per-feed memo, nulls included (a feed that isn't loadable stays so).
+    val pods = HashMap<String, Podcast?>()
+    suspend fun podcast(feedUrl: String): Podcast? =
+        if (pods.containsKey(feedUrl)) pods[feedUrl]
+        else app.repo.ensureLoaded(feedUrl).also { pods[feedUrl] = it }
+
+    val out = ArrayList<EnrichedSermon>(inChapter.size)
+    for (m in inChapter) {
+        val candidates = CanonSermonSources.candidateFeeds(
+            stateFeed[m.guid], packId[m.guid], cachedFeed[m.guid],
+        )
+        // The owning feed decides the source filter, exactly as the
+        // coverage grid does, so a chapter the grid grays out for an
+        // excluded source never lists that source's sermons either.
+        val owner = candidates.firstOrNull() ?: continue
+        if (owner in excluded) continue
+        for (feedUrl in candidates) {
+            if (feedUrl in excluded) continue
+            val podcast = podcast(feedUrl) ?: continue
+            val ep = podcast.episodes.firstOrNull { it.guid == m.guid } ?: continue
+            // Credit the preacher when the row's own speaker isn't
+            // just the feed's author: multi-preacher kabod packs
+            // ("Various preachers") and guest preachers in a church
+            // feed. Single-voice packs/feeds stay "ref · podcast".
+            val speaker = com.lofipod.app.data.PreacherFilter.normalize(ep.speaker)
+                ?.takeIf { !it.equals(podcast.author?.trim(), ignoreCase = true) }
+            out.add(EnrichedSermon(ep, podcast.title, m, speaker))
+            break
+        }
+    }
+    return out.sortedWith(compareBy(
+        { it.scripture.startCh ?: Int.MAX_VALUE },
+        { it.scripture.startV ?: Int.MAX_VALUE },
+    ))
+}
+
+/**
+ * Which feed each of [guids] is in, from one scan of the hydrated feed
+ * cache — for episode_scripture rows with neither an episode_state nor a
+ * kabod row (RSS episodes the auto-tagger indexed that nobody touched;
+ * episode_scripture carries no feedUrl). Ordinary feeds win over packs
+ * for a guid both carry (pack items resolve through their kabod row
+ * first anyway). Empty input does no work.
+ */
+private suspend fun feedsInCache(app: LofiPodApp, guids: Set<String>): Map<String, String> {
+    if (guids.isEmpty()) return emptyMap()
+    app.repo.hydrateFromDisk()
+    val out = HashMap<String, String>()
+    val pods = app.repo.allCached().sortedBy { it.feedUrl.startsWith("kabod://") }
+    for (p in pods) {
+        for (e in p.episodes) {
+            if (e.guid in guids) out.putIfAbsent(e.guid, p.feedUrl)
+        }
+        if (out.size == guids.size) break
+    }
+    return out
+}
+
+/** Under SQLite's 999-bound-variable limit on older devices. */
+private const val SQL_CHUNK = 900
+
+/**
+ * The resolution order of a Canon Browse sermon, pure so the JVM tests
+ * reach it. A cross-listed guid (spec A1: one Morrison sermon in both the
+ * Agape feed and the John pack) lists under the feed its episode_state row
+ * names when it has one, and in pack context when it is untouched — the
+ * same context the player gives it.
+ */
+internal object CanonSermonSources {
+
+    /**
+     * Feeds to look a sermon up in, best first, without duplicates:
+     * the feed its episode_state row was created under, then its kabod
+     * pack's feed, then the feed the cache scan found it in. The first
+     * entry is the OWNING feed (the source filter's key); later ones are
+     * fallbacks for a feed that doesn't carry the guid (any more).
+     */
+    fun candidateFeeds(
+        stateFeedUrl: String?,
+        kabodPackId: String?,
+        cachedFeedUrl: String?,
+    ): List<String> = listOfNotNull(
+        stateFeedUrl?.takeIf { it.isNotBlank() },
+        kabodPackId?.takeIf { it.isNotBlank() }
+            ?.let { com.lofipod.app.data.PreacherFilter.packFeedUrl(it) },
+        cachedFeedUrl?.takeIf { it.isNotBlank() },
+    ).distinct()
+}
+
 @Composable
 private fun SermonsForChapter(
     book: BibleCanon.Book,
     chapter: Int,
+    excluded: Set<String>,
     onPlayCanonOrder: (Episode) -> Unit,
     onPlayOnce: (Episode) -> Unit,
 ) {
     val ctx = LocalContext.current
     val app = ctx.applicationContext as LofiPodApp
-    var rows by remember { mutableStateOf<List<EnrichedSermon>>(emptyList()) }
-    LaunchedEffect(book, chapter) {
-        rows = withContext(Dispatchers.IO) {
-            // Pull every row tagged for this book; filter to those whose
-            // [startCh, endCh] range overlaps the requested chapter.
-            // Sort by start chapter+verse so the user gets the natural
-            // canonical order — the same order the smart-queue resolver
-            // walks at end-of-stream.
-            val all = app.db.episodeScriptureDao().forBook(book.canonicalName)
-            val inChapter = all.filter { row ->
-                val sCh = row.startCh ?: return@filter false
-                val eCh = row.endCh ?: sCh
-                chapter in sCh..eCh
-            }
-            val out = ArrayList<EnrichedSermon>(inChapter.size)
-            for (m in inChapter) {
-                val state = app.db.episodeStateDao().get(m.guid) ?: continue
-                val podcast: Podcast? = app.repo.cached(state.feedUrl)
-                val ep = podcast?.episodes?.firstOrNull { it.guid == m.guid }
-                if (ep != null) {
-                    // Credit the preacher when the row's own speaker isn't
-                    // just the feed's author: multi-preacher kabod packs
-                    // ("Various preachers") and guest preachers in a church
-                    // feed. Single-voice packs/feeds stay "ref · podcast".
-                    val speaker = com.lofipod.app.data.PreacherFilter.normalize(ep.speaker)
-                        ?.takeIf { !it.equals(podcast.author?.trim(), ignoreCase = true) }
-                    out.add(EnrichedSermon(ep, podcast.title, m, speaker))
-                }
-            }
-            out.sortedWith(compareBy(
-                { it.scripture.startCh ?: Int.MAX_VALUE },
-                { it.scripture.startV ?: Int.MAX_VALUE },
-            ))
-        }
+    // Null while loading (spinner, like the coverage load above) so a
+    // chapter whose pack is still being parsed doesn't flash "No sermons".
+    var rows by remember(book, chapter) { mutableStateOf<List<EnrichedSermon>?>(null) }
+    LaunchedEffect(book, chapter, excluded) {
+        rows = withContext(Dispatchers.IO) { loadSermonsForChapter(app, book, chapter, excluded) }
     }
-    if (rows.isEmpty()) {
+    val loaded = rows
+    if (loaded == null) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+        }
+        return
+    }
+    if (loaded.isEmpty()) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(
                 "No sermons covering this chapter yet.",
@@ -408,7 +529,7 @@ private fun SermonsForChapter(
         verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
-        items(rows, key = { it.episode.guid }) { row ->
+        items(loaded, key = { it.episode.guid }) { row ->
             SermonRow(
                 row = row,
                 onPlayCanonOrder = { onPlayCanonOrder(row.episode) },
