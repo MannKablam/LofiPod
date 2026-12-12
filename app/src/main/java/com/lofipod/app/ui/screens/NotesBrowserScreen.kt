@@ -80,56 +80,111 @@ fun NotesBrowserScreen(
         titlesByGuid = titlesByGuid + states.associate { it.guid to it.title }
     }
 
+    // List generation (v0.11.6). Every operation that REPLACES the list
+    // (loadInitial, runSearch) takes a new number; loadMore APPENDS within
+    // the generation it started in. Anything that finishes after the list
+    // was replaced underneath it drops its result instead of writing it
+    // (e.g. a page of the plain feed landing on top of search results),
+    // and only the operation of the CURRENT generation may clear `loading`
+    // — a stale finally block clearing it would leave the newer, still
+    // running operation without its spinner and would re-open loadMore's
+    // guard mid-flight. Read only from suspend code, never in
+    // composition, so writing it costs no recomposition.
+    var generation by remember { mutableIntStateOf(0) }
+
+    // All three loaders share one shape: the guarded section runs inside
+    // try/finally so `loading` can never be stranded at true. Before
+    // v0.11.6 a cancelled loadMore (see the scroll trigger below) skipped
+    // its trailing `loading = false`; every later trigger then returned
+    // at the guard, freezing the browser at its first 25 notes with a
+    // spinner that never went away.
     suspend fun loadInitial() {
+        val gen = ++generation
         loading = true
-        val dao = app.db.episodeNoteEntryDao()
-        val cutoff = System.currentTimeMillis() - TWO_WEEKS_MS
-        val (batch, hasMore) = withContext(Dispatchers.IO) {
-            val recentCount = dao.countSince(cutoff)
-            val limit = max(INITIAL_LIMIT_FALLBACK, recentCount)
-            val list = dao.getMostRecent(limit, 0)
-            list to (list.size == limit)  // if full page, more may exist
+        try {
+            val dao = app.db.episodeNoteEntryDao()
+            val cutoff = System.currentTimeMillis() - TWO_WEEKS_MS
+            val (batch, hasMore) = withContext(Dispatchers.IO) {
+                val recentCount = dao.countSince(cutoff)
+                val limit = max(INITIAL_LIMIT_FALLBACK, recentCount)
+                val list = dao.getMostRecent(limit, 0)
+                list to (list.size == limit)  // if full page, more may exist
+            }
+            if (gen != generation) return
+            entries = batch
+            endReached = !hasMore
+            resolveTitles(batch)
+        } finally {
+            if (gen == generation) loading = false
         }
-        entries = batch
-        endReached = !hasMore
-        resolveTitles(batch)
-        loading = false
     }
 
     suspend fun loadMore() {
         if (loading || endReached || searchMode) return
+        // Keyset cursor: the last row on screen, not a row count — see
+        // EpisodeNoteEntryDao.getOlderThan for why OFFSET paging was unsafe
+        // here. An empty list has nothing to page past (loadInitial owns
+        // the first page).
+        val cursor = entries.lastOrNull() ?: return
+        val gen = generation
         loading = true
-        val dao = app.db.episodeNoteEntryDao()
-        val next = withContext(Dispatchers.IO) { dao.getMostRecent(PAGE_SIZE, entries.size) }
-        if (next.isEmpty()) {
-            endReached = true
-        } else {
-            entries = entries + next
+        try {
+            val dao = app.db.episodeNoteEntryDao()
+            val next = withContext(Dispatchers.IO) {
+                dao.getOlderThan(cursor.createdAt, cursor.guid, PAGE_SIZE)
+            }
+            if (gen != generation || searchMode) return
             if (next.size < PAGE_SIZE) endReached = true
-            resolveTitles(next)
+            // Belt and braces on top of the keyset: never hand the
+            // LazyColumn a key it already holds (a duplicate key is a
+            // crash, not a glitch).
+            val have = entries.mapTo(HashSet(entries.size)) { selectionKey(it) }
+            val fresh = next.filter { selectionKey(it) !in have }
+            if (fresh.isNotEmpty()) {
+                entries = entries + fresh
+                resolveTitles(fresh)
+            } else {
+                // Nothing new means the cursor can't advance; stop paging
+                // rather than re-fetch the same page on every layout pass.
+                // (Unreachable while `entries` stays in keyset order, which
+                // every writer of it preserves — defensive only.)
+                endReached = true
+            }
+        } finally {
+            if (gen == generation) loading = false
         }
-        loading = false
     }
 
     suspend fun runSearch(q: String) {
+        val gen = ++generation
         loading = true
-        val list = if (q.isBlank()) emptyList() else withContext(Dispatchers.IO) {
-            app.db.episodeNoteEntryDao().search(q)
+        try {
+            val list = if (q.isBlank()) emptyList() else withContext(Dispatchers.IO) {
+                app.db.episodeNoteEntryDao().search(q)
+            }
+            if (gen != generation) return
+            entries = list
+            endReached = true     // search is one-shot, no pagination
+            resolveTitles(list)
+        } finally {
+            if (gen == generation) loading = false
         }
-        entries = list
-        endReached = true     // search is one-shot, no pagination
-        resolveTitles(list)
-        loading = false
     }
 
-    LaunchedEffect(Unit) { loadInitial() }
-
-    // Re-run search when query changes (debounced via distinctUntilChanged on the snapshot).
+    // Plain mode: the first load AND every exit from search mode. (A
+    // separate LaunchedEffect(Unit) { loadInitial() } used to run alongside
+    // this on first composition — two concurrent first-page loads racing
+    // to assign `entries`. This effect alone covers both cases.)
+    // Search mode: re-run search when query changes (debounced via
+    // distinctUntilChanged on the snapshot).
     LaunchedEffect(searchMode) {
         if (!searchMode) {
             query = ""
             loadInitial()
         } else {
+            // collectLatest is right HERE: a new keystroke should abandon
+            // the stale search. runSearch's try/finally + generation keep
+            // that cancellation from stranding the spinner.
             snapshotFlow { query }.distinctUntilChanged().collectLatest { runSearch(it) }
         }
     }
@@ -139,7 +194,17 @@ fun NotesBrowserScreen(
         snapshotFlow {
             val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
             last to listState.layoutInfo.totalItemsCount
-        }.collectLatest { (last, total) ->
+        }.collect { (last, total) ->
+            // collect, NOT collectLatest (the v0.11.6 fix for "only the
+            // first 25 notes load, then a forever spinner"). loadMore's own
+            // `loading = true` adds the spinner row, which changes
+            // totalItemsCount, which makes this flow emit again on the very
+            // next layout — and collectLatest answered that emission by
+            // CANCELLING the in-flight page load it had just started. With
+            // collect, snapshotFlow waits for the block to return and then
+            // re-reads the latest (last, total), so scroll / spinner
+            // changes made during a load merge into one follow-up check
+            // instead of killing the load.
             if (!searchMode && total > 0 && last >= total - 5) loadMore()
         }
     }
@@ -306,6 +371,13 @@ fun NotesBrowserScreen(
                         // list ourselves so we have to maintain it.
                         val deletedSet = toDelete.toSet()
                         entries = entries.filter { selectionKey(it) !in deletedSet }
+                        // Deleting every loaded note swaps the LazyColumn
+                        // for the "No notes yet." state, which takes the
+                        // scroll trigger with it — older, never-loaded
+                        // notes would then stay unreachable. Reload the
+                        // first page instead (it finds them, or confirms
+                        // the list really is empty).
+                        if (entries.isEmpty() && !searchMode && !endReached) loadInitial()
                     }
                 }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
             },

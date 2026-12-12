@@ -157,8 +157,38 @@ interface EpisodeNoteEntryDao {
     @Query("SELECT * FROM episode_note_entry ORDER BY createdAt DESC")
     suspend fun getAll(): List<EpisodeNoteEntryEntity>
 
-    @Query("SELECT * FROM episode_note_entry ORDER BY createdAt DESC LIMIT :limit OFFSET :offset")
+    // `guid DESC` is a tie-break, not decoration: the primary key is
+    // (guid, createdAt), so two notes on different episodes CAN share a
+    // createdAt. The global notes browser pages with [getOlderThan] off
+    // the last row of this list, and keyset paging is only gap- and
+    // repeat-free when every page walks the same TOTAL order.
+    @Query("SELECT * FROM episode_note_entry ORDER BY createdAt DESC, guid DESC LIMIT :limit OFFSET :offset")
     suspend fun getMostRecent(limit: Int, offset: Int = 0): List<EpisodeNoteEntryEntity>
+
+    /**
+     * Keyset page for the global notes browser (v0.11.6): the [limit]
+     * newest notes strictly AFTER the cursor note ([beforeCreatedAt],
+     * [beforeGuid]) in the browser's (createdAt DESC, guid DESC) order.
+     *
+     * Replaces OFFSET paging there. An offset counts rows, so any note
+     * written or deleted while the browser is open (Player auto-snapshot,
+     * promotion auto-notes, this screen's own bulk delete) shifted every
+     * later page by one: a repeated row (= a duplicate LazyColumn key,
+     * which crashes) or a silently skipped one. The cursor names a row
+     * instead, so inserts above it and deletes anywhere can't move what
+     * the next page returns.
+     */
+    @Query(
+        "SELECT * FROM episode_note_entry " +
+            "WHERE createdAt < :beforeCreatedAt " +
+            "OR (createdAt = :beforeCreatedAt AND guid < :beforeGuid) " +
+            "ORDER BY createdAt DESC, guid DESC LIMIT :limit"
+    )
+    suspend fun getOlderThan(
+        beforeCreatedAt: Long,
+        beforeGuid: String,
+        limit: Int,
+    ): List<EpisodeNoteEntryEntity>
 
     @Query("SELECT COUNT(*) FROM episode_note_entry WHERE createdAt >= :since")
     suspend fun countSince(since: Long): Int
