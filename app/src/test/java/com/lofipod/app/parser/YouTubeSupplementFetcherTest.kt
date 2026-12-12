@@ -9,10 +9,13 @@ import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
+import java.time.Instant
+import java.util.Collections
 
 /**
  * [YouTubeSupplementFetcher]: the composite fetcherState (including the
@@ -41,18 +44,42 @@ class YouTubeSupplementFetcherTest {
     fun compositeStateRoundTrips() {
         val walk = SquarespaceBlogFetcher.WalkState(backfillComplete = false, resumeOffset = 42L)
         val yt = YouTubeSupplementFetcher.FeedState(
-            feedUrl = "https://www.youtube.com/feeds/videos.xml?channel_id=UCx",
-            etag = "\"abc-123\"",
-            lastModified = "Sat, 12 Dec 2026 10:00:00 GMT",
+            mapOf(
+                "https://www.youtube.com/feeds/videos.xml?playlist_id=UULVx" to
+                    YouTubeSupplementFetcher.Remembered(entriesHash = "h2"),
+                "https://www.youtube.com/feeds/videos.xml?playlist_id=UULFx" to
+                    YouTubeSupplementFetcher.Remembered(
+                        etag = "\"abc-123\"",
+                        lastModified = "Sat, 12 Dec 2026 10:00:00 GMT",
+                        entriesHash = "h1",
+                    ),
+            ),
         )
         val s = YouTubeSupplementFetcher.encodeState(walk, yt)
         // Both halves come back, each through its own decoder.
         assertEquals(walk, SquarespaceBlogFetcher.WalkState.decode(s))
         assertEquals(yt, YouTubeSupplementFetcher.decodeState(s))
-        // Only some YouTube fields known.
-        val partial = YouTubeSupplementFetcher.FeedState(feedUrl = "u")
-        assertEquals(partial, YouTubeSupplementFetcher.decodeState(
-            YouTubeSupplementFetcher.encodeState(SquarespaceBlogFetcher.WalkState(), partial)))
+        // The same state always encodes to the same string, whatever the map
+        // order: an unchanged refresh must compare equal and write nothing.
+        val reordered = YouTubeSupplementFetcher.FeedState(yt.feeds.entries.reversed().associate { it.toPair() })
+        assertEquals(s, YouTubeSupplementFetcher.encodeState(walk, reordered))
+        assertEquals(s, YouTubeSupplementFetcher.encodeState(walk, YouTubeSupplementFetcher.decodeState(s)))
+    }
+
+    @Test
+    fun firstDevBuildSingleFeedStateIsNotTrusted() {
+        // v0.11.8-dev before the review fixes: one feed, top-level keys,
+        // saved even for an empty listing. The walk half decodes as before;
+        // the YouTube half reads as nothing, so the next refresh asks every
+        // feed with a plain GET.
+        val old = """{"backfillComplete":true,"resumeOffset":7,""" +
+            """"ytFeed":"https://www.youtube.com/feeds/videos.xml?channel_id=UCx","ytEtag":"\"e1\""}"""
+        assertEquals(SquarespaceBlogFetcher.WalkState(backfillComplete = true, resumeOffset = 7L),
+            SquarespaceBlogFetcher.WalkState.decode(old))
+        assertEquals(YouTubeSupplementFetcher.FeedState(), YouTubeSupplementFetcher.decodeState(old))
+        // Re-encoding drops the old keys.
+        val walk = SquarespaceBlogFetcher.WalkState.decode(old)
+        assertEquals(walk.encode(), YouTubeSupplementFetcher.encodeState(walk, YouTubeSupplementFetcher.decodeState(old)))
     }
 
     @Test
@@ -60,6 +87,12 @@ class YouTubeSupplementFetcherTest {
         assertEquals(YouTubeSupplementFetcher.FeedState(), YouTubeSupplementFetcher.decodeState(null))
         assertEquals(YouTubeSupplementFetcher.FeedState(), YouTubeSupplementFetcher.decodeState(""))
         assertEquals(YouTubeSupplementFetcher.FeedState(), YouTubeSupplementFetcher.decodeState("not json"))
+        assertEquals(YouTubeSupplementFetcher.FeedState(), YouTubeSupplementFetcher.decodeState("""{"ytFeeds":"x"}"""))
+        // Entries without a URL are skipped, the rest kept.
+        assertEquals(
+            YouTubeSupplementFetcher.FeedState(mapOf("u" to YouTubeSupplementFetcher.Remembered(entriesHash = "h"))),
+            YouTubeSupplementFetcher.decodeState("""{"ytFeeds":[{"etag":"e"},{"url":"u","hash":"h"},3]}"""),
+        )
     }
 
     // ---- Dedupe and plan -------------------------------------------------
@@ -158,6 +191,27 @@ class YouTubeSupplementFetcherTest {
         assertEquals(setOf("yt:mmmmmmmmmmm"), plan2.drop)
     }
 
+    @Test
+    fun planSkipsUploadsTheBacklogWasCuratedFrom() {
+        // The live playlist lists old service streams: the backlog left them
+        // out (a recital) or the archive has them under a slightly different
+        // title. Only uploads after the backlog's newest item are live.
+        val newestBacklog = t0
+        val live = listOf(
+            yt("rrrrrrrrrrr", "2020 Piano Recital", t0 - 1000 * day),
+            yt("iiiiiiiiiii", "The Preacher Ponders Independence and Interdependence", t0 - 1500 * day),
+            yt("sssssssssss", "Same Second As The Backlog", t0),
+            yt("uuuuuuuuuuu", "Undated", null),
+            yt("nnnnnnnnnnn", "Brand New Sermon", t0 + day),
+        )
+        val plan = YouTubeSupplementFetcher.planLive(emptyList(), live, backlogIds = emptySet(),
+            nowMs = t0 + 2 * day, curatedUntilMs = newestBacklog)
+        assertEquals(listOf("yt:nnnnnnnnnnn"), plan.add.map { it.guid })
+        // No backlog, no cutoff: as before (undated kept, nothing skipped by age).
+        val plain = YouTubeSupplementFetcher.planLive(emptyList(), live, backlogIds = emptySet(), nowMs = t0 + 2 * day)
+        assertEquals(5, plain.add.size)
+    }
+
     // ---- Live feed fetch (in-process HTTP) --------------------------------
 
     private val supplement = YouTubeSupplement(
@@ -165,100 +219,346 @@ class YouTubeSupplementFetcherTest {
         feedPlaylistId = "UULFaaaaaaaaaaaaaaaaaaaaaa",
     )
     private val playlistFeed = "https://www.youtube.com/feeds/videos.xml?playlist_id=UULFaaaaaaaaaaaaaaaaaaaaaa"
+    private val liveFeed = "https://www.youtube.com/feeds/videos.xml?playlist_id=UULVaaaaaaaaaaaaaaaaaaaaaa"
     private val channelFeed = "https://www.youtube.com/feeds/videos.xml?channel_id=UCaaaaaaaaaaaaaaaaaaaaaa"
+    private val candidates get() = YouTubeSupplementFetcher.feedUrls(supplement)
 
-    private fun atom(vararg ids: String) = buildString {
+    private fun atom(vararg ids: String, published: String = "2027-01-01T00:00:00+00:00") = buildString {
         append("<?xml version=\"1.0\"?><feed xmlns:yt=\"http://www.youtube.com/xml/schemas/2015\" ")
         append("xmlns:media=\"http://search.yahoo.com/mrss/\" xmlns=\"http://www.w3.org/2005/Atom\">")
         for (id in ids) {
             append("<entry><yt:videoId>$id</yt:videoId><title>T $id</title>")
-            append("<published>2027-01-01T00:00:00+00:00</published></entry>")
+            append("<published>$published</published></entry>")
         }
         append("</feed>")
     }
 
-    /** A client whose every call is answered by [respond] (url -> code, body, headers). */
-    private fun client(seen: MutableList<Request>, respond: (Request) -> Triple<Int, String, Map<String, String>>) =
+    private data class Reply(val code: Int, val body: String = "", val headers: Map<String, String> = emptyMap())
+
+    /** A client whose every call is answered by [respond]; [seen] records the
+     *  requests (the playlist feeds are read in parallel, so it's synchronized). */
+    private fun client(seen: MutableList<Request>, respond: (Request) -> Reply) =
         OkHttpClient.Builder().addInterceptor { chain ->
             val req = chain.request()
             seen += req
-            val (code, body, headers) = respond(req)
-            Response.Builder().request(req).protocol(Protocol.HTTP_1_1).code(code).message("x")
-                .apply { headers.forEach { (k, v) -> header(k, v) } }
-                .body(body.toResponseBody()).build()
+            val r = respond(req)
+            Response.Builder().request(req).protocol(Protocol.HTTP_1_1).code(r.code).message("x")
+                .apply { r.headers.forEach { (k, v) -> header(k, v) } }
+                .body(r.body.toResponseBody()).build()
         }.build()
 
+    private fun seenList(): MutableList<Request> = Collections.synchronizedList(ArrayList())
+    private fun MutableList<Request>.urls() = synchronized(this) { map { it.url.toString() } }
+    private fun MutableList<Request>.forUrl(url: String) = synchronized(this) { single { it.url.toString() == url } }
+
+    private fun fetch(http: OkHttpClient, state: YouTubeSupplementFetcher.FeedState = YouTubeSupplementFetcher.FeedState(),
+                      conditional: Boolean = true) =
+        runBlocking { YouTubeSupplementFetcher.fetchLive(http, supplement, state, conditional) }
+
     @Test
-    fun feedUrlsPreferThePlaylist() {
-        assertEquals(listOf(playlistFeed, channelFeed), YouTubeSupplementFetcher.feedUrls(supplement))
+    fun feedUrlsArePlaylistsThenChannel() {
+        assertEquals(listOf(playlistFeed, liveFeed, channelFeed), YouTubeSupplementFetcher.feedUrls(supplement))
+        assertEquals(listOf(playlistFeed, liveFeed), YouTubeSupplementFetcher.playlistFeedUrls(supplement))
+        assertEquals(channelFeed, YouTubeSupplementFetcher.channelFeedUrl(supplement))
+        // No playlist configured: the channel feed only.
         assertEquals(listOf(channelFeed), YouTubeSupplementFetcher.feedUrls(supplement.copy(feedPlaylistId = null)))
+        // A hand-picked playlist gets no derived live sibling.
+        assertEquals(
+            listOf("https://www.youtube.com/feeds/videos.xml?playlist_id=PLxyz", channelFeed),
+            YouTubeSupplementFetcher.feedUrls(supplement.copy(feedPlaylistId = "PLxyz")),
+        )
+        // Agape's real ids.
+        assertEquals("UULVlfWJdQJpx_GqwkyuVgqH6g", YouTubeSupplementFetcher.livePlaylistId(
+            YouTubeSupplement(channelId = "UClfWJdQJpx_GqwkyuVgqH6g", feedPlaylistId = "UULFlfWJdQJpx_GqwkyuVgqH6g")))
     }
 
     @Test
-    fun missingOrEmptyPlaylistFallsBackToChannel() = runBlocking {
-        for (playlistAnswer in listOf(404 to "", 200 to atom())) {
-            val seen = ArrayList<Request>()
-            val http = client(seen) { req ->
-                if (req.url.toString() == playlistFeed) Triple(playlistAnswer.first, playlistAnswer.second, emptyMap())
-                else Triple(200, atom("Qq1Qq1Qq1Qq"), mapOf("ETag" to "\"e1\""))
+    fun longFormAndLivePlaylistsMergeByVideoId() {
+        val seen = seenList()
+        val http = client(seen) { req ->
+            when (req.url.toString()) {
+                playlistFeed -> Reply(200, atom("Aa1Aa1Aa1Aa", "Bb2Bb2Bb2Bb"), mapOf("ETag" to "\"lf\""))
+                liveFeed -> Reply(200, atom("Bb2Bb2Bb2Bb", "Cc3Cc3Cc3Cc"))
+                else -> Reply(200, atom("Zz9Zz9Zz9Zz"))
             }
-            val r = YouTubeSupplementFetcher.fetchLive(http, supplement, YouTubeSupplementFetcher.FeedState(), conditional = true)
-            r as YouTubeSupplementFetcher.LiveResult.Entries
-            assertEquals(channelFeed, r.feedUrl)
+        }
+        val r = fetch(http)
+        assertEquals(listOf("Aa1Aa1Aa1Aa", "Bb2Bb2Bb2Bb", "Cc3Cc3Cc3Cc"), r.entries.map { it.videoId })
+        // Both playlists alive: the channel feed is never asked.
+        assertEquals(setOf(playlistFeed, liveFeed), seen.urls().toSet())
+        assertEquals(2, seen.size)
+    }
+
+    @Test
+    fun missingOrEmptyPlaylistsFallBackToChannel() {
+        for (answer in listOf(Reply(404), Reply(200, atom()), Reply(410))) {
+            val seen = seenList()
+            val http = client(seen) { req ->
+                if (req.url.toString() == channelFeed) Reply(200, atom("Qq1Qq1Qq1Qq"), mapOf("ETag" to "\"e1\""))
+                else answer
+            }
+            val r = fetch(http)
             assertEquals(listOf("Qq1Qq1Qq1Qq"), r.entries.map { it.videoId })
-            assertEquals("\"e1\"", r.etag)
-            assertEquals(listOf(playlistFeed, channelFeed), seen.map { it.url.toString() })
+            val urls = seen.urls()
+            assertEquals(setOf(playlistFeed, liveFeed), urls.take(2).toSet())
+            assertEquals(channelFeed, urls.last())
+            assertEquals(3, urls.size)
         }
     }
 
     @Test
-    fun rememberedFeedIsAskedFirstAndConditionally() = runBlocking {
-        val seen = ArrayList<Request>()
+    fun oneLivePlaylistIsEnoughToSkipTheChannel() {
+        val seen = seenList()
         val http = client(seen) { req ->
-            if (req.header("If-None-Match") == "\"e1\"") Triple(304, "", emptyMap()) else Triple(200, atom("Qq1Qq1Qq1Qq"), emptyMap())
+            if (req.url.toString() == liveFeed) Reply(200, atom("Ll1Ll1Ll1Ll")) else Reply(404)
         }
-        val state = YouTubeSupplementFetcher.FeedState(feedUrl = channelFeed, etag = "\"e1\"", lastModified = "Sat, 12 Dec 2026 10:00:00 GMT")
-        val r = YouTubeSupplementFetcher.fetchLive(http, supplement, state, conditional = true)
-        assertTrue(r is YouTubeSupplementFetcher.LiveResult.NotModified)
-        assertEquals(listOf(channelFeed), seen.map { it.url.toString() })
-        assertEquals("Sat, 12 Dec 2026 10:00:00 GMT", seen[0].header("If-Modified-Since"))
-
-        // Without the content the validators describe: a plain GET.
-        seen.clear()
-        val r2 = YouTubeSupplementFetcher.fetchLive(http, supplement, state, conditional = false)
-        assertTrue(r2 is YouTubeSupplementFetcher.LiveResult.Entries)
-        assertNull(seen[0].header("If-None-Match"))
+        val r = fetch(http)
+        assertEquals(listOf("Ll1Ll1Ll1Ll"), r.entries.map { it.videoId })
+        assertTrue(channelFeed !in seen.urls())
     }
 
     @Test
-    fun validatorsGoOnlyToTheUrlThatIssuedThem() = runBlocking {
-        val seen = ArrayList<Request>()
+    fun rememberedChannelFeedNoLongerSticks() {
+        // The state the old fallback left behind after one transient miss on
+        // the playlist: the channel feed remembered, with validators. The
+        // playlists are still asked first; the channel's validators wait for
+        // a refresh that actually needs the channel.
+        val seen = seenList()
         val http = client(seen) { req ->
-            if (req.url.toString() == channelFeed) Triple(404, "", emptyMap()) else Triple(200, atom("Qq1Qq1Qq1Qq"), emptyMap())
+            when {
+                req.header("If-None-Match") != null -> Reply(304)
+                req.url.toString() == channelFeed -> Reply(200, atom("Ss1Ss1Ss1Ss"))
+                else -> Reply(200, atom("Pp1Pp1Pp1Pp"))
+            }
         }
-        val state = YouTubeSupplementFetcher.FeedState(feedUrl = channelFeed, etag = "\"e1\"")
-        YouTubeSupplementFetcher.fetchLive(http, supplement, state, conditional = true)
-        assertEquals(listOf(channelFeed, playlistFeed), seen.map { it.url.toString() })
-        assertEquals("\"e1\"", seen[0].header("If-None-Match"))
-        assertNull(seen[1].header("If-None-Match"))
+        val state = YouTubeSupplementFetcher.FeedState(mapOf(
+            channelFeed to YouTubeSupplementFetcher.Remembered(etag = "\"e1\"", entriesHash = "h"),
+        ))
+        val r = fetch(http, state)
+        assertEquals(listOf("Pp1Pp1Pp1Pp"), r.entries.map { it.videoId })
+        assertTrue(channelFeed !in seen.urls())
+        seen.urls().forEach { u -> assertNull(seen.forUrl(u).header("If-None-Match")) }
     }
 
     @Test
-    fun serverErrorsPropagate() = runBlocking {
-        val http = client(ArrayList()) { Triple(503, "", emptyMap()) }
+    fun validatorsGoOnlyToTheUrlThatIssuedThem() {
+        val seen = seenList()
+        val http = client(seen) { req ->
+            if (req.header("If-None-Match") == "\"lf\"") Reply(304) else Reply(200, atom("Qq1Qq1Qq1Qq"))
+        }
+        val state = YouTubeSupplementFetcher.FeedState(mapOf(
+            playlistFeed to YouTubeSupplementFetcher.Remembered(
+                etag = "\"lf\"", lastModified = "Sat, 12 Dec 2026 10:00:00 GMT", entriesHash = "h"),
+        ))
+        val r = fetch(http, state)
+        assertEquals("\"lf\"", seen.forUrl(playlistFeed).header("If-None-Match"))
+        assertEquals("Sat, 12 Dec 2026 10:00:00 GMT", seen.forUrl(playlistFeed).header("If-Modified-Since"))
+        assertNull(seen.forUrl(liveFeed).header("If-None-Match"))
+        assertTrue(r.reads.first { it.url == playlistFeed }.answer is YouTubeSupplementFetcher.Answer.NotModified)
+        assertEquals(listOf("Qq1Qq1Qq1Qq"), r.entries.map { it.videoId })
+
+        // Without the content the validators describe: plain GETs.
+        val seen2 = seenList()
+        fetch(client(seen2) { Reply(200, atom("Qq1Qq1Qq1Qq")) }, state, conditional = false)
+        assertNull(seen2.forUrl(playlistFeed).header("If-None-Match"))
+    }
+
+    @Test
+    fun bothPlaylistsUnchangedIsAllNotModified() {
+        val seen = seenList()
+        val http = client(seen) { req -> if (req.header("If-None-Match") != null) Reply(304) else Reply(500) }
+        val state = YouTubeSupplementFetcher.FeedState(mapOf(
+            playlistFeed to YouTubeSupplementFetcher.Remembered(etag = "\"a\"", entriesHash = "h1"),
+            liveFeed to YouTubeSupplementFetcher.Remembered(etag = "\"b\"", entriesHash = "h2"),
+        ))
+        val r = fetch(http, state)
+        assertTrue(r.entries.isEmpty())
+        assertTrue(r.failures.isEmpty())
+        assertEquals(2, seen.size)
+        val update = YouTubeSupplementFetcher.nextState(state, r, candidates, nowMs = t0)
+        assertEquals(state, update.state)
+        assertFalse(update.persist)
+    }
+
+    @Test
+    fun serverErrorsPropagate() {
         try {
-            YouTubeSupplementFetcher.fetchLive(http, supplement, YouTubeSupplementFetcher.FeedState(), conditional = false)
+            fetch(client(seenList()) { Reply(503) }, conditional = false)
             fail("expected the 503 to propagate")
         } catch (e: IllegalStateException) {
             assertTrue(e.message!!.contains("503"))
         }
-        // Every candidate missing: reported, not an empty success.
-        val http404 = client(ArrayList()) { Triple(404, "", emptyMap()) }
+        // One playlist failing, the other missing: not proof the playlists
+        // are gone, so no channel fallback — the error propagates.
+        val seen = seenList()
         try {
-            YouTubeSupplementFetcher.fetchLive(http404, supplement, YouTubeSupplementFetcher.FeedState(), conditional = false)
+            fetch(client(seen) { req -> if (req.url.toString() == playlistFeed) Reply(503) else Reply(404) })
+            fail("expected the 503 to propagate")
+        } catch (e: IllegalStateException) {
+            assertTrue(e.message!!.contains("503"))
+        }
+        assertTrue(channelFeed !in seen.urls())
+        // Every candidate missing: reported, not an empty success.
+        try {
+            fetch(client(seenList()) { Reply(404) }, conditional = false)
             fail("expected FeedMissing")
         } catch (e: YouTubeSupplementFetcher.FeedMissing) {
             assertTrue(e.message!!.contains("404"))
         }
+    }
+
+    @Test
+    fun onePlaylistFailingWhileTheOtherAnswersIsReportedNotFatal() {
+        val http = client(seenList()) { req ->
+            if (req.url.toString() == liveFeed) Reply(502) else Reply(200, atom("Aa1Aa1Aa1Aa"))
+        }
+        val r = fetch(http)
+        assertEquals(listOf("Aa1Aa1Aa1Aa"), r.entries.map { it.videoId })
+        assertEquals(listOf(liveFeed), r.failures.map { it.url })
+    }
+
+    // ---- State after a refresh --------------------------------------------
+
+    private fun entry(id: String, title: String = "T $id", published: Long? = t0, description: String? = null) =
+        YouTubeAtomParser.Entry(id, title, published, description, thumbnailUrl = "https://i1.ytimg.com/vi/$id/hqdefault.jpg")
+
+    private fun listing(vararg e: YouTubeAtomParser.Entry, etag: String? = null, lastModified: String? = null) =
+        YouTubeSupplementFetcher.Answer.Listing(e.toList(), etag, lastModified)
+
+    private fun result(vararg reads: Pair<String, YouTubeSupplementFetcher.Answer>) =
+        YouTubeSupplementFetcher.LiveResult(reads.map { YouTubeSupplementFetcher.FeedRead(it.first, it.second) })
+
+    @Test
+    fun aListingSavesItsValidatorsAndHash() {
+        val e = entry("Aa1Aa1Aa1Aa")
+        val update = YouTubeSupplementFetcher.nextState(
+            YouTubeSupplementFetcher.FeedState(),
+            result(playlistFeed to listing(e, etag = "\"e1\"", lastModified = "lm"), liveFeed to YouTubeSupplementFetcher.Answer.Missing(404)),
+            candidates, nowMs = t0,
+        )
+        assertEquals(
+            mapOf(playlistFeed to YouTubeSupplementFetcher.Remembered("\"e1\"", "lm", YouTubeSupplementFetcher.entriesHash(listOf(e)))),
+            update.state.feeds,
+        )
+        assertTrue(update.persist)
+    }
+
+    @Test
+    fun emptyMissingAndHeldBackListingsSaveNothing() {
+        val prev = YouTubeSupplementFetcher.FeedState(mapOf(
+            playlistFeed to YouTubeSupplementFetcher.Remembered(etag = "\"old\"", entriesHash = "h1"),
+            liveFeed to YouTubeSupplementFetcher.Remembered(etag = "\"old2\"", entriesHash = "h2"),
+            channelFeed to YouTubeSupplementFetcher.Remembered(etag = "\"old3\"", entriesHash = "h3"),
+        ))
+        val update = YouTubeSupplementFetcher.nextState(
+            prev,
+            result(
+                // A premiere half an hour away: held back by planLive, so the
+                // next refresh must get the whole feed again, not a 304.
+                playlistFeed to listing(entry("Aa1Aa1Aa1Aa"), entry("Pp1Pp1Pp1Pp", published = t0 + 1_800_000),
+                    etag = "\"new\""),
+                liveFeed to listing(etag = "\"empty\""),
+                channelFeed to YouTubeSupplementFetcher.Answer.Missing(404),
+            ),
+            candidates, nowMs = t0,
+        )
+        assertTrue(update.state.isEmpty)
+        assertTrue(update.persist)
+    }
+
+    @Test
+    fun notModifiedFailedAndUnaskedFeedsKeepTheirState() {
+        val kept = YouTubeSupplementFetcher.Remembered(etag = "\"a\"", entriesHash = "h1")
+        val channel = YouTubeSupplementFetcher.Remembered(etag = "\"c\"", entriesHash = "h3")
+        val prev = YouTubeSupplementFetcher.FeedState(mapOf(
+            playlistFeed to kept,
+            liveFeed to kept,
+            channelFeed to channel,
+            // A feed URL from an older configuration: dropped.
+            "https://www.youtube.com/feeds/videos.xml?playlist_id=UUold" to kept,
+        ))
+        val update = YouTubeSupplementFetcher.nextState(
+            prev,
+            result(
+                playlistFeed to YouTubeSupplementFetcher.Answer.NotModified,
+                liveFeed to YouTubeSupplementFetcher.Answer.Failed(IllegalStateException("HTTP 502")),
+            ),
+            candidates, nowMs = t0,
+        )
+        assertEquals(mapOf(playlistFeed to kept, liveFeed to kept, channelFeed to channel), update.state.feeds)
+        assertTrue(update.persist)   // the stale URL left
+    }
+
+    @Test
+    fun sameListingWithNewValidatorsStaysInMemory() {
+        val e = listOf(entry("Aa1Aa1Aa1Aa", description = "d"), entry("Bb2Bb2Bb2Bb"))
+        val hash = YouTubeSupplementFetcher.entriesHash(e)
+        val prev = YouTubeSupplementFetcher.FeedState(mapOf(
+            playlistFeed to YouTubeSupplementFetcher.Remembered(etag = "\"v1\"", entriesHash = hash),
+        ))
+        // YouTube re-stamped the feed (view counts moved); entries are the same.
+        val restamped = YouTubeSupplementFetcher.nextState(
+            prev, result(playlistFeed to listing(*e.reversed().toTypedArray(), etag = "\"v2\"")), candidates, nowMs = t0)
+        assertEquals("\"v2\"", restamped.state.feeds[playlistFeed]?.etag)
+        assertFalse(restamped.persist)
+        // No validators at all, same entries: nothing changes, nothing to write.
+        val bare = YouTubeSupplementFetcher.FeedState(mapOf(playlistFeed to YouTubeSupplementFetcher.Remembered(entriesHash = hash)))
+        val again = YouTubeSupplementFetcher.nextState(bare, result(playlistFeed to listing(*e.toTypedArray())), candidates, nowMs = t0)
+        assertEquals(bare, again.state)
+        assertFalse(again.persist)
+        // A changed entry is a real change.
+        val changed = YouTubeSupplementFetcher.nextState(
+            prev, result(playlistFeed to listing(entry("Aa1Aa1Aa1Aa", description = "d2"), e[1], etag = "\"v2\"")),
+            candidates, nowMs = t0)
+        assertTrue(changed.persist)
+        // A feed that had no hash yet (first refresh) is written.
+        val first = YouTubeSupplementFetcher.nextState(
+            YouTubeSupplementFetcher.FeedState(mapOf(playlistFeed to YouTubeSupplementFetcher.Remembered(etag = "\"v1\""))),
+            result(playlistFeed to listing(*e.toTypedArray(), etag = "\"v2\"")), candidates, nowMs = t0)
+        assertTrue(first.persist)
+    }
+
+    @Test
+    fun entriesHashCoversWhatTheMapperReads() {
+        val a = entry("Aa1Aa1Aa1Aa", title = "Love One Another", description = "is based on 1 Peter 1")
+        val base = YouTubeSupplementFetcher.entriesHash(listOf(a))
+        // Thumbnail host rotation is not a change.
+        assertEquals(base, YouTubeSupplementFetcher.entriesHash(listOf(a.copy(thumbnailUrl = "https://i4.ytimg.com/x.jpg"))))
+        assertTrue(base != YouTubeSupplementFetcher.entriesHash(listOf(a.copy(title = "Love One Another!"))))
+        assertTrue(base != YouTubeSupplementFetcher.entriesHash(listOf(a.copy(description = "is based on 1 Peter 2"))))
+        assertTrue(base != YouTubeSupplementFetcher.entriesHash(listOf(a.copy(publishedMillis = t0 + 1))))
+        assertTrue(base != YouTubeSupplementFetcher.entriesHash(listOf(a, entry("Bb2Bb2Bb2Bb"))))
+        // Field boundaries are kept: moving text between fields changes it.
+        assertTrue(
+            YouTubeSupplementFetcher.entriesHash(listOf(entry("Aa1Aa1Aa1Aa", title = "ab", description = "c"))) !=
+                YouTubeSupplementFetcher.entriesHash(listOf(entry("Aa1Aa1Aa1Aa", title = "a", description = "bc"))),
+        )
+    }
+
+    @Test
+    fun fetchedListingFeedsStraightIntoNextState() {
+        // End to end: a first refresh saves both playlists; the same bytes
+        // with a new ETag the next time stay in memory.
+        val etag = java.util.concurrent.atomic.AtomicInteger(1)
+        val http = client(seenList()) { req ->
+            when (req.url.toString()) {
+                playlistFeed -> Reply(200, atom("Aa1Aa1Aa1Aa"), mapOf("ETag" to "\"v${etag.get()}\""))
+                liveFeed -> Reply(200, atom("Ll1Ll1Ll1Ll"))
+                else -> Reply(404)
+            }
+        }
+        val now = Instant.parse("2027-02-01T00:00:00Z").toEpochMilli()
+        val first = YouTubeSupplementFetcher.nextState(YouTubeSupplementFetcher.FeedState(), fetch(http), candidates, now)
+        assertEquals(setOf(playlistFeed, liveFeed), first.state.feeds.keys)
+        assertTrue(first.persist)
+        etag.set(2)
+        val second = YouTubeSupplementFetcher.nextState(first.state, fetch(http, first.state), candidates, now)
+        assertEquals("\"v2\"", second.state.feeds[playlistFeed]?.etag)
+        assertFalse(second.persist)
+        // Published in the feed's future relative to a clock running behind:
+        // nothing saved for either feed.
+        val behind = Instant.parse("2026-12-01T00:00:00Z").toEpochMilli()
+        val third = YouTubeSupplementFetcher.nextState(second.state, fetch(http, second.state), candidates, behind)
+        assertTrue(third.state.isEmpty)
     }
 }

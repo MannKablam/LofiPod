@@ -606,7 +606,7 @@ class PodcastRepository(
             mergeYouTubeLive(
                 src = src,
                 supplement = yt,
-                backlogIds = backlog.mapNotNullTo(HashSet()) { YtUri.videoIdOf(it.audioUrl) },
+                backlog = backlog,
                 // No archive read yet = this is effectively the feed's first
                 // fetch: like any first fetch, nothing is badged "new".
                 historical = !hasArchive,
@@ -622,18 +622,24 @@ class PodcastRepository(
     }
 
     /**
-     * The live step of a YouTube supplement: conditional GET of the
-     * channel's Atom feed (own short timeout inside the source's budget),
-     * then one commit that adds new live sermons and prunes live ones the
-     * archive now carries ([YouTubeSupplementFetcher.planLive]). A feed
-     * failure is logged and skipped — pruning still runs against the
-     * fresh archive. Only the outer cancellation (the source's timeout)
-     * propagates.
+     * The live step of a YouTube supplement: conditional GETs of the
+     * channel's Atom feeds ([YouTubeSupplementFetcher.fetchLive]; own short
+     * timeout inside the source's budget), then one commit that adds new
+     * live sermons and prunes live ones the archive now carries
+     * ([YouTubeSupplementFetcher.planLive]). A feed failure is logged and
+     * skipped — pruning still runs against the fresh archive. Only the
+     * outer cancellation (the source's timeout) propagates.
+     *
+     * Disk writes follow [YouTubeSupplementFetcher.nextState]: a refresh
+     * whose listings hash the same as last time keeps any new validators
+     * in memory only (the same-hash path of [fetchRss]), so the steady
+     * state never rewrites the cache file, whatever YouTube does with its
+     * ETags.
      */
     private suspend fun mergeYouTubeLive(
         src: SourceEntry,
         supplement: YouTubeSupplement,
-        backlogIds: Set<String>,
+        backlog: List<Episode>,
         historical: Boolean,
     ) {
         val url = src.feedUrl
@@ -641,12 +647,13 @@ class PodcastRepository(
         // Validators only mean something alongside the content they validate.
         val v = if (current != null) validators[url] else null
         val ytState = YouTubeSupplementFetcher.decodeState(v?.fetcherState)
+        val candidates = YouTubeSupplementFetcher.feedUrls(supplement)
         val live: YouTubeSupplementFetcher.LiveResult? = try {
             withTimeoutOrNull(YOUTUBE_FEED_TIMEOUT_MS) {
                 YouTubeSupplementFetcher.fetchLive(http, supplement, ytState, conditional = current != null)
             } ?: run {
                 AppDiagnostics.recordFeedFailure(
-                    YouTubeSupplementFetcher.feedUrls(supplement).first(),
+                    candidates.first(),
                     "YouTube feed timed out after ${YOUTUBE_FEED_TIMEOUT_MS / 1000}s",
                 )
                 null
@@ -656,37 +663,53 @@ class PodcastRepository(
         } catch (e: Exception) {
             System.err.println("YouTube feed failed for $url -> ${e.message}")
             AppDiagnostics.recordFeedFailure(
-                YouTubeSupplementFetcher.feedUrls(supplement).first(),
+                candidates.first(),
                 "YouTube feed: ${e.message ?: e.javaClass.simpleName}",
             )
             null
         }
-        val entries = live as? YouTubeSupplementFetcher.LiveResult.Entries
-        val mapped = entries?.entries?.map { YouTubeSermonMapper.fromFeedEntry(url, it) }.orEmpty()
+        // One playlist failing while another answered: noted, not fatal.
+        live?.failures?.forEach { r ->
+            val e = (r.answer as YouTubeSupplementFetcher.Answer.Failed).error
+            val msg = e.message ?: e.javaClass.simpleName
+            System.err.println("YouTube feed failed: ${r.url} -> $msg")
+            AppDiagnostics.recordFeedFailure(r.url, "YouTube feed: $msg")
+        }
+        val nowMs = System.currentTimeMillis()
+        val mapped = live?.entries?.map { YouTubeSermonMapper.fromFeedEntry(url, it) }.orEmpty()
         val plan = YouTubeSupplementFetcher.planLive(
             current = current?.episodes.orEmpty(),
             live = mapped,
-            backlogIds = backlogIds,
-            nowMs = System.currentTimeMillis(),
+            backlogIds = backlog.mapNotNullTo(HashSet()) { YtUri.videoIdOf(it.audioUrl) },
+            nowMs = nowMs,
+            curatedUntilMs = backlog.mapNotNull { it.pubDateMillis }.maxOrNull(),
         )
-        val newYt = entries?.let {
-            YouTubeSupplementFetcher.FeedState(feedUrl = it.feedUrl, etag = it.etag, lastModified = it.lastModified)
-        } ?: ytState
+        val update = live?.let { YouTubeSupplementFetcher.nextState(ytState, it, candidates, nowMs) }
         val base = validators[url] ?: FeedDiskCache.Validators()
-        val newV = base.copy(
+        val memV = base.copy(
             fetcherState = YouTubeSupplementFetcher.encodeState(
                 SquarespaceBlogFetcher.WalkState.decode(base.fetcherState),
-                newYt,
+                update?.state ?: ytState,
             ),
         )
-        if (plan.add.isEmpty() && plan.drop.isEmpty() && (current == null || newV == validators[url])) return
+        // Same listings, new validators: memory only, unless the commit
+        // below rewrites the file anyway for a prune.
+        val diskV = if (update?.persist == false && plan.drop.isEmpty()) base else memV
+        if (plan.add.isEmpty() && plan.drop.isEmpty()) {
+            if (current == null) return
+            if (diskV == validators[url]) {
+                if (memV != diskV) validators[url] = memV
+                return
+            }
+        }
         commit(
             fresh = youTubeFresh(src, current, plan.add),
             previous = current,
-            newV = newV,
+            newV = diskV,
             historical = historical,
             dropGuids = plan.drop,
         )
+        if (memV != diskV) validators[url] = memV
     }
 
     /**
