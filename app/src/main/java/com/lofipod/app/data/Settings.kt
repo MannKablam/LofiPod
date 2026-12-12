@@ -214,6 +214,26 @@ class Settings(private val context: Context) {
         }
     }
 
+    /**
+     * The guid and feed of the most recently STARTED play (v0.11.8), written
+     * by every PlayerController.playEpisode. A sermon cross-listed in a
+     * church feed and a kabod pack shares one guid (spec amendment A1), and
+     * its episode_state.feedUrl stays whichever feed created the row, so the
+     * cold-start restore reads the played-from feed here when the restored
+     * guid matches. One entry, not a map: only the last play is restored.
+     * Encoded by [PreacherFilter.encodePlayedFrom].
+     */
+    val lastPlayFeed: Flow<PreacherFilter.PlayedFrom?> =
+        context.dataStore.data.map { PreacherFilter.decodePlayedFrom(it[KEY_LAST_PLAY_FEED]) }
+
+    suspend fun setLastPlayFeed(guid: String, feedUrl: String) {
+        if (guid.isEmpty() || feedUrl.isEmpty()) return
+        val encoded = PreacherFilter.encodePlayedFrom(PreacherFilter.PlayedFrom(guid, feedUrl))
+        context.dataStore.edit { prefs ->
+            if (prefs[KEY_LAST_PLAY_FEED] != encoded) prefs[KEY_LAST_PLAY_FEED] = encoded
+        }
+    }
+
     private fun decodeHiddenSpeakers(raw: String?): Map<String, Set<String>> {
         if (raw.isNullOrBlank()) return emptyMap()
         return try {
@@ -830,6 +850,8 @@ class Settings(private val context: Context) {
             androidx.datastore.preferences.core.stringPreferencesKey("episode_sort_json")
         private val KEY_HIDDEN_SPEAKERS =
             androidx.datastore.preferences.core.stringPreferencesKey("hidden_speakers_json")
+        private val KEY_LAST_PLAY_FEED =
+            androidx.datastore.preferences.core.stringPreferencesKey("last_play_feed")
 
         /** Episode-list sort values for [episodeSortOrders]. Ints rather
          *  than an enum for the same round-trip reason as the phase-mode

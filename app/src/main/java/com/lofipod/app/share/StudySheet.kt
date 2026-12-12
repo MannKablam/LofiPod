@@ -84,8 +84,16 @@ object StudySheet {
                 ?: if (state.feedUrl == "device://files") "Device file" else null,
             // ep.speaker: per-sermon speaker from fetchers that know it
             // (Agape's archive) — a guest sermon must not be credited to
-            // the channel author.
-            speaker = kabod?.speaker ?: pack?.speaker ?: ep?.speaker ?: pod?.author,
+            // the channel author. A YouTube upload with no named speaker
+            // gets none: the church channel doesn't say who preached, so
+            // the channel author would be a guess (spec W3).
+            speaker = com.lofipod.app.data.PreacherFilter.creditedSpeaker(
+                kabodSpeaker = kabod?.speaker,
+                packSpeaker = pack?.speaker,
+                episodeSpeaker = ep?.speaker,
+                channelAuthor = pod?.author,
+                isYouTube = com.lofipod.app.youtube.YtUri.isYouTube(ep?.audioUrl ?: state.audioUrl),
+            ),
             pubDateMillis = ep?.pubDateMillis,
             scripture = kabod?.scripture,
             partNumber = kabod?.partNumber,
