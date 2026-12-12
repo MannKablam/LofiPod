@@ -56,8 +56,11 @@ def attr(s: str) -> str:
 
 
 def rfc822(date: str) -> str:
+    # Noon UTC, not midnight: the app shows dates in the device's zone, and
+    # midnight UTC is the previous evening anywhere in the Americas. Noon
+    # keeps the preaching date from UTC-11 to UTC+11.
     d = datetime.date.fromisoformat(date)
-    return d.strftime("%a, %d %b %Y 00:00:00 GMT")
+    return d.strftime("%a, %d %b %Y 12:00:00 GMT")
 
 
 def hms(seconds: int) -> str:
