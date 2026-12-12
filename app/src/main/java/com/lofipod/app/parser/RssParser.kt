@@ -204,6 +204,17 @@ object RssParser {
             }
         }
         if (audioUrl.isNullOrBlank()) return null
+        // Ingestion rule (v0.11.8): a third-party feed's enclosure must be a
+        // plain http(s) URL. Anything else is either app-private
+        // (lofipod-yt:// episodes come only from bundled packs and built-in
+        // sources) or a local scheme (file:, content:) a feed has no
+        // business pointing the player at — drop the item.
+        // (Checked on the trimmed value: OkHttp tolerates surrounding
+        // whitespace, so such feeds always played and must keep doing so.)
+        val enclosure = (audioUrl ?: return null).trim()
+        if (!enclosure.startsWith("http://", ignoreCase = true) &&
+            !enclosure.startsWith("https://", ignoreCase = true)
+        ) return null
 
         return Episode(
             guid = guid ?: audioUrl!!,        // fallback: enclosure URL is unique enough

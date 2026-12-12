@@ -108,6 +108,14 @@ class EpisodeSizeProber(
      */
     fun probe(audioUrl: String) {
         if (audioUrl.isBlank()) return
+        // Only http(s) enclosures can be probed. A YouTube episode
+        // (lofipod-yt://, size known only after a resolve) or a device file
+        // (content://) used to reach Request.Builder.url(), which throws
+        // IllegalArgumentException for those schemes — uncaught inside this
+        // SupervisorJob scope, so listing such a row crashed the process.
+        if (!audioUrl.startsWith("http://", ignoreCase = true) &&
+            !audioUrl.startsWith("https://", ignoreCase = true)
+        ) return
         if (!attempted.add(audioUrl)) return  // already probed/probing this session
         if (_sizes.value.containsKey(audioUrl)) return  // already cached from disk
 
@@ -122,8 +130,10 @@ class EpisodeSizeProber(
     /** HTTP HEAD probe. Returns Content-Length when present and > 0,
      *  null otherwise. */
     private suspend fun headProbe(url: String): Long? = withContext(Dispatchers.IO) {
-        val req = Request.Builder().url(url).head().build()
         try {
+            // Built inside the try: url() throws on a malformed URL, and an
+            // exception escaping here would kill the process (see probe()).
+            val req = Request.Builder().url(url).head().build()
             httpClient.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) return@use null
                 resp.header("Content-Length")?.toLongOrNull()?.takeIf { it > 0L }
@@ -139,11 +149,11 @@ class EpisodeSizeProber(
      *  didn't honor Range; if the file is small enough it might have
      *  served the whole body, which we close immediately via .use). */
     private suspend fun rangeProbe(url: String): Long? = withContext(Dispatchers.IO) {
-        val req = Request.Builder()
-            .url(url)
-            .header("Range", "bytes=0-0")
-            .build()
         try {
+            val req = Request.Builder()
+                .url(url)
+                .header("Range", "bytes=0-0")
+                .build()
             httpClient.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful && resp.code != 206) return@use null
                 val cr = resp.header("Content-Range")

@@ -219,6 +219,11 @@ dependencies {
     // --- Local JVM unit tests (app/src/test) ---
     // Plain JUnit 4 for pure-Kotlin logic (parsers). Android classes in
     // these tests resolve to AGP's throwing stubs, so keep tests to code
-    // that doesn't touch the framework (org.json included).
+    // that doesn't touch the framework.
     testImplementation("junit:junit:4.13.2")
+    // The reference org.json for JVM tests (v0.11.8): Android's org.json is
+    // part of the framework, so on the local JVM it is a throwing stub. The
+    // Innertube player-response fixtures need the real parser. Test-only —
+    // the app keeps using the platform's org.json.
+    testImplementation("org.json:json:20240303")
 }

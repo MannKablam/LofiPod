@@ -1,0 +1,113 @@
+{
+  "responseContext": {
+    "visitorData": "SYNTHETIC_VISITOR",
+    "serviceTrackingParams": []
+  },
+  "playabilityStatus": {
+    "status": "OK",
+    "playableInEmbed": true,
+    "contextParams": "SYNTHETIC"
+  },
+  "streamingData": {
+    "expiresInSeconds": "21540",
+    "adaptiveFormats": [
+      {
+        "itag": 137,
+        "url": "https://rr1---sn-synth1.googlevideo.com/videoplayback?expire=1765600000&ei=SYN&ip=203.0.113.7&id=o-SYN&itag=137&source=youtube&mime=video%2Fmp4&clen=99999999&dur=2700.000&lmt=1&sparams=expire%2Cei%2Cip%2Cid%2Citag%2Csource%2Cmime%2Cclen%2Cdur%2Clmt&sig=SYNSIG",
+        "mimeType": "video/mp4; codecs=\"avc1.640028\"",
+        "bitrate": 4000000,
+        "width": 1920,
+        "height": 1080,
+        "contentLength": "99999999",
+        "quality": "hd1080",
+        "approxDurationMs": "2700000"
+      },
+      {
+        "itag": 140,
+        "url": "https://rr1---sn-synth1.googlevideo.com/videoplayback?expire=1765600000&ei=SYN&ip=203.0.113.7&id=o-SYN&itag=140&source=youtube&mime=audio%2Fmp4&clen=43000001&dur=2700.000&lmt=1&xtags=acont%3Ddubbed%3Alang%3Des&sparams=expire%2Cei%2Cip%2Cid%2Citag%2Csource%2Cmime%2Cclen%2Cdur%2Clmt%2Cxtags&sig=SYNSIG",
+        "mimeType": "audio/mp4; codecs=\"mp4a.40.2\"",
+        "bitrate": 130000,
+        "averageBitrate": 129000,
+        "contentLength": "43000001",
+        "quality": "tiny",
+        "audioQuality": "AUDIO_QUALITY_MEDIUM",
+        "approxDurationMs": "2700000",
+        "audioTrack": {
+          "displayName": "Spanish",
+          "id": "es.3",
+          "audioIsDefault": false
+        }
+      },
+      {
+        "itag": 140,
+        "url": "https://rr1---sn-synth1.googlevideo.com/videoplayback?expire=1765600000&ei=SYN&ip=203.0.113.7&id=o-SYN&itag=140&source=youtube&mime=audio%2Fmp4&clen=43000002&dur=2700.000&lmt=1&xtags=acont%3Doriginal%3Adrc%3D1%3Alang%3Den&sparams=expire%2Cei%2Cip%2Cid%2Citag%2Csource%2Cmime%2Cclen%2Cdur%2Clmt%2Cxtags&sig=SYNSIG",
+        "mimeType": "audio/mp4; codecs=\"mp4a.40.2\"",
+        "bitrate": 130000,
+        "averageBitrate": 129000,
+        "contentLength": "43000002",
+        "audioQuality": "AUDIO_QUALITY_MEDIUM",
+        "approxDurationMs": "2700000",
+        "isDrc": true,
+        "audioTrack": {
+          "displayName": "English original",
+          "id": "en.4",
+          "audioIsDefault": true
+        }
+      },
+      {
+        "itag": 251,
+        "url": "https://rr1---sn-synth1.googlevideo.com/videoplayback?expire=1765600000&ei=SYN&ip=203.0.113.7&id=o-SYN&itag=251&source=youtube&mime=audio%2Fwebm&clen=39000000&dur=2700.000&lmt=1&sparams=expire%2Cei%2Cip%2Cid%2Citag%2Csource%2Cmime%2Cclen%2Cdur%2Clmt&sig=SYNSIG",
+        "mimeType": "audio/webm; codecs=\"opus\"",
+        "bitrate": 150000,
+        "averageBitrate": 120000,
+        "contentLength": "39000000",
+        "audioQuality": "AUDIO_QUALITY_MEDIUM",
+        "approxDurationMs": "2700001",
+        "audioTrack": {
+          "displayName": "English original",
+          "id": "en.4",
+          "audioIsDefault": true
+        }
+      },
+      {
+        "itag": 140,
+        "url": "https://rr1---sn-synth1.googlevideo.com/videoplayback?expire=1765600000&ei=SYN&ip=203.0.113.7&id=o-SYN&itag=140&source=youtube&mime=audio%2Fmp4&clen=43000000&dur=2700.000&lmt=1&sparams=expire%2Cei%2Cip%2Cid%2Citag%2Csource%2Cmime%2Cclen%2Cdur%2Clmt&sig=SYNSIG",
+        "mimeType": "audio/mp4; codecs=\"mp4a.40.2\"",
+        "bitrate": 130000,
+        "averageBitrate": 129000,
+        "contentLength": "43000000",
+        "audioQuality": "AUDIO_QUALITY_MEDIUM",
+        "approxDurationMs": "2700000",
+        "audioTrack": {
+          "displayName": "English original",
+          "id": "en.4",
+          "audioIsDefault": true
+        }
+      },
+      {
+        "itag": 249,
+        "url": "https://rr1---sn-synth1.googlevideo.com/videoplayback?expire=1765600000&ei=SYN&ip=203.0.113.7&id=o-SYN&itag=249&source=youtube&mime=audio%2Fwebm&clen=15000000&sig=SYNSIG",
+        "mimeType": "audio/webm; codecs=\"opus\"",
+        "bitrate": 55000,
+        "averageBitrate": 48000,
+        "contentLength": "15000000",
+        "audioQuality": "AUDIO_QUALITY_LOW",
+        "approxDurationMs": "2700001",
+        "audioTrack": {
+          "displayName": "English original",
+          "id": "en.4",
+          "audioIsDefault": true
+        }
+      }
+    ]
+  },
+  "videoDetails": {
+    "videoId": "SynthVid001",
+    "title": "Synthetic Sermon Title",
+    "lengthSeconds": "2700",
+    "channelId": "UCsynthetic000000000000",
+    "isLiveContent": true,
+    "isPrivate": false,
+    "author": "Synthetic Church"
+  }
+}

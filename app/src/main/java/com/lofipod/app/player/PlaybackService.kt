@@ -225,8 +225,21 @@ class PlaybackService : MediaSessionService() {
         // (SimpleCache + CacheDataSource) along with the rest of Media3's
         // offline framework — re-streaming on scrub is a tolerable trade
         // for a downloader we can actually trust.
-        val dataSourceFactory = (application as LofiPodApp).downloads.dataSourceFactory
-        val mediaSourceFactory = DefaultMediaSourceFactory(this).setDataSourceFactory(dataSourceFactory)
+        val app = application as LofiPodApp
+        val dataSourceFactory = app.downloads.dataSourceFactory
+        // YouTube-aware load-error policy (v0.11.8): a googlevideo 403/410
+        // drops the cached stream URL and retries soon (the retry resolves
+        // afresh); terminal YouTube answers (age gate, removed, refused...)
+        // stop at once instead of burning the default four attempts.
+        // Everything that isn't a YouTube item gets Media3's default policy.
+        val mediaSourceFactory = DefaultMediaSourceFactory(this)
+            .setDataSourceFactory(dataSourceFactory)
+            .setLoadErrorHandlingPolicy(
+                com.lofipod.app.youtube.YtLoadErrorHandlingPolicy(
+                    resolver = { app.ytResolver },
+                    health = { app.ytHealth },
+                )
+            )
 
         // Audio buffer sizes. The previous v0.6.x→v0.8.0 config (min=180s,
         // max=600s, prioritize-time=true) was sized to survive ~5 min of
