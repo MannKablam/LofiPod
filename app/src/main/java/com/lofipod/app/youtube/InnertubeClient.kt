@@ -30,12 +30,16 @@ import java.util.concurrent.TimeUnit
 class InnertubeClient(
     baseClient: OkHttpClient,
     private val clock: () -> Long = System::currentTimeMillis,
+    /** Backoff between 5xx retries. Injectable so tests don't wait;
+     *  throws InterruptedException like [Thread.sleep]. */
+    private val sleeper: (Long) -> Unit = { Thread.sleep(it) },
 ) {
     private val http: OkHttpClient = baseClient.newBuilder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
         // Bounds one request end to end (connect + upload + headers +
-        // body); the fallback can at most double it.
+        // body). 5xx retries and the fallback multiply it, but a 5xx
+        // answer is normally quick; a timeout is never retried here.
         .callTimeout(40, TimeUnit.SECONDS)
         .build()
 
@@ -74,9 +78,18 @@ class InnertubeClient(
                         YtError.Refused("player HTTP 429", client.key, 429),
                         fallbackEligible = false,
                     )
-                    // yt-dlp retries intermittent 5xx from the API; one
-                    // quick retry here, then it's a broken answer.
-                    code in 500..599 && attempt == 1 -> Unit
+                    // yt-dlp's RetryManager keeps retrying 5xx from the
+                    // API (extractor_retries); a couple of backed-off
+                    // retries here, then Media3's own ladder takes over.
+                    code in 500..599 && attempt <= RETRY_5XX_DELAYS_MS.size -> Unit
+                    // Still 5xx: a YouTube-side incident. Transient, so
+                    // not a verdict to negative-cache or count toward the
+                    // breaker. No fallback either: both clients POST to
+                    // the same host.
+                    code in 500..599 -> return PlayerOutcome.Fail(
+                        YtError.ServerError("player HTTP $code on $attempt tries", client.key, code),
+                        fallbackEligible = false,
+                    )
                     !resp.isSuccessful -> return PlayerOutcome.Fail(
                         YtError.ExtractionBroken("player HTTP $code", client.key, code),
                         // A 4xx is this client's request being rejected
@@ -105,7 +118,7 @@ class InnertubeClient(
                 }
             }
             try {
-                Thread.sleep(RETRY_5XX_DELAY_MS)
+                sleeper(RETRY_5XX_DELAYS_MS[attempt - 1])
             } catch (e: InterruptedException) {
                 return PlayerOutcome.Fail(YtError.Network("interrupted", client.key, e), fallbackEligible = false)
             }
@@ -123,19 +136,29 @@ class InnertubeClient(
     }
 
     /**
-     * Both clients failed: report the fallback's verdict unless it is less
-     * informative (a network blip or its own contract trouble), in which
-     * case the primary's. Either way the diagnostics detail names both.
+     * Both clients failed. Either way the diagnostics detail names both.
+     *   - The fallback never answered (a network blip, or 5xx through its
+     *     retries): the only client that might serve this video was never
+     *     heard from, so the real answer is unknown. Report the fallback's
+     *     transient error, which keeps it retryable — no negative cache,
+     *     no 12 h "unavailable" or 1 h "refused" cooldown from a primary
+     *     verdict that only meant "try the other client" (an unplayable,
+     *     sign-in or contract answer, or the per-client bot wall).
+     *   - The fallback answered with its own contract trouble: the
+     *     primary's verdict is the more informative one.
+     *   - Otherwise the fallback's verdict.
      */
     private fun combine(primary: YtError, fallback: YtError): YtError {
-        val useFallback = fallback !is YtError.Network && fallback !is YtError.ExtractionBroken
+        if (!fallback.isTerminal) return fallback.withDetail("${primary.client}: ${primary.message}")
+        val useFallback = fallback !is YtError.ExtractionBroken
         val chosen = if (useFallback) fallback else primary
         val other = if (useFallback) primary else fallback
         return chosen.withDetail("${other.client}: ${other.message}")
     }
 
-    private companion object {
+    internal companion object {
         val JSON = "application/json".toMediaType()
-        const val RETRY_5XX_DELAY_MS = 600L
+        /** Backoff before each 5xx retry: two retries, three tries in all. */
+        val RETRY_5XX_DELAYS_MS = longArrayOf(600L, 1_500L)
     }
 }

@@ -80,4 +80,44 @@ class ChunkMathTest {
         assertFalse(ChunkMath.isGooglevideoHost("audio.desiringgod.org"))
         assertFalse(ChunkMath.isGooglevideoHost(null))
     }
+    // --- resume offset ---------------------------------------------------
+
+    private val buf = 64L * 1024
+    private val clen = 115_000_000L
+
+    private fun resume(rowBytes: Long, fileLength: Long, rowTotal: Long = clen, freshTotal: Long = clen) =
+        ChunkMath.resumeOffset(rowBytes, rowTotal, fileLength, freshTotal, buf)
+
+    @Test fun resumeFollowsTheFileWhenTheRowLagsIt() {
+        // The row's last progress tick said 89.9 MB; the file holds 90 MB.
+        val file = 90_000_000L
+        val expected = file - file % buf
+        assertEquals(expected, resume(rowBytes = 89_900_000L, fileLength = file))
+        assertEquals(0L, expected % buf)
+        assertTrue(expected <= file)
+        // Equal counts still resume (aligned down).
+        assertEquals(expected, resume(rowBytes = file, fileLength = file))
+        // A row that never ticked, with a matching size, resumes too.
+        assertEquals(expected, resume(rowBytes = 0L, fileLength = file))
+        // Already on a boundary: nothing re-fetched.
+        assertEquals(10 * buf, resume(rowBytes = 3 * buf, fileLength = 10 * buf))
+    }
+
+    @Test fun resumeStartsOverWhenThePartialIsNotTrustworthy() {
+        // File shorter than the row vouched for: bytes went missing.
+        assertEquals(0L, resume(rowBytes = 50_000_000L, fileLength = 40_000_000L))
+        // Different file (clen changed) or unknown size.
+        assertEquals(0L, resume(rowBytes = 1_000L, fileLength = 5_000_000L, freshTotal = clen + 1))
+        assertEquals(0L, resume(rowBytes = 1_000L, fileLength = 5_000_000L, rowTotal = -1L))
+        assertEquals(0L, resume(rowBytes = 1_000L, fileLength = 5_000_000L, rowTotal = -1L, freshTotal = -1L))
+        // No row at all.
+        assertEquals(0L, resume(rowBytes = -1L, fileLength = 5_000_000L))
+        // Whole (or longer than the whole) but never marked complete.
+        assertEquals(0L, resume(rowBytes = clen, fileLength = clen))
+        assertEquals(0L, resume(rowBytes = 1_000L, fileLength = clen + 10))
+        // No file: nothing to continue (aligned 0).
+        assertEquals(0L, resume(rowBytes = 0L, fileLength = 0L))
+        // Under one buffer: aligns to 0, i.e. a restart.
+        assertEquals(0L, resume(rowBytes = 10L, fileLength = buf - 1))
+    }
 }

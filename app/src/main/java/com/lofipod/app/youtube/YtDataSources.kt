@@ -27,13 +27,76 @@ import java.io.IOException
  *
  * Non-YouTube DataSpecs (http(s) podcasts, file://, content://) pass
  * through untouched.
+ *
+ * The outermost layer ([DeliveryReportingDataSource]) tells the resolver
+ * when googlevideo actually delivered bytes after a YouTube open — the
+ * player's half of the signal that clears stream-level refusal evidence in
+ * [YouTubeHealth].
  */
 class YtResolvingDataSourceFactory(
     private val upstream: DataSource.Factory,
     private val resolver: () -> YtAudioResolver,
 ) : DataSource.Factory {
     override fun createDataSource(): DataSource =
-        ResolvingDataSource(upstream.createDataSource(), PerSourceResolver(resolver))
+        DeliveryReportingDataSource(
+            ResolvingDataSource(upstream.createDataSource(), PerSourceResolver(resolver)),
+            resolver,
+        )
+}
+
+/**
+ * Reports [YtAudioResolver.reportDelivered] once per YouTube open, on the
+ * first read that returns bytes: proof that googlevideo accepted this
+ * client's URL (a refused URL fails `open()` with a 403 and never gets
+ * here). Once per open rather than per chunk is enough — every 403 retry
+ * re-opens, so each recovery reports again.
+ *
+ * Cost for everything else: a scheme comparison per `open()` and a null
+ * check per `read()`. Confined to the Loader thread that owns the source,
+ * like any DataSource; the resolver/health side is thread-safe.
+ */
+private class DeliveryReportingDataSource(
+    private val inner: DataSource,
+    private val resolver: () -> YtAudioResolver,
+) : DataSource {
+
+    /** Video id of the current YouTube open until its first byte; else null. */
+    private var pendingVideoId: String? = null
+
+    override fun addTransferListener(transferListener: TransferListener) {
+        inner.addTransferListener(transferListener)
+    }
+
+    override fun open(dataSpec: DataSpec): Long {
+        pendingVideoId = null
+        val length = inner.open(dataSpec)
+        if (YtUri.SCHEME.equals(dataSpec.uri.scheme, ignoreCase = true)) {
+            pendingVideoId = YtUri.videoIdOf(dataSpec.uri.toString())
+        }
+        return length
+    }
+
+    override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+        val n = inner.read(buffer, offset, length)
+        if (n > 0) {
+            val id = pendingVideoId
+            if (id != null) {
+                pendingVideoId = null
+                // Bookkeeping only: never let it fail a read.
+                runCatching { resolver().reportDelivered(id) }
+            }
+        }
+        return n
+    }
+
+    override fun getUri(): Uri? = inner.uri
+
+    override fun getResponseHeaders(): Map<String, List<String>> = inner.responseHeaders
+
+    override fun close() {
+        pendingVideoId = null
+        inner.close()
+    }
 }
 
 private class PerSourceResolver(
@@ -250,9 +313,12 @@ class ChunkingHttpDataSource(
  *   - googlevideo 403/410: the URL went stale (expiry, IP change, or the
  *     "403 after some time" enforcement). Drop it and retry soon, up to
  *     [MAX_REFRESH_RETRIES] times; the retry's `open()` resolves afresh.
- *   - a [YtError]: only [YtError.Network] gets the default retry ladder;
- *     every other kind is terminal — retrying an age gate or a removed
- *     video would just repeat the same Innertube POST four times.
+ *   - a [YtError]: only the transient kinds ([YtError.Network],
+ *     [YtError.ServerError]) get the default retry ladder; every other
+ *     kind is terminal — retrying an age gate or a removed video would
+ *     just repeat the same Innertube POST four times.
+ *   - googlevideo 429: recorded as a stream-level rate limit (holds
+ *     automatic downloads off); the retry itself is left to the default.
  * Everything else, and every non-YouTube item, defers to Media3's default.
  */
 class YtLoadErrorHandlingPolicy(
@@ -284,6 +350,10 @@ class YtLoadErrorHandlingPolicy(
                     health().recordStreamRefused(videoId, "play", e.responseCode)
                     C.TIME_UNSET
                 }
+            }
+            e is HttpDataSource.InvalidResponseCodeException && e.responseCode == 429 -> {
+                health().recordStreamRateLimited(videoId, "play")
+                delegate.getRetryDelayMsFor(loadErrorInfo)
             }
             else -> delegate.getRetryDelayMsFor(loadErrorInfo)
         }

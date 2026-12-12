@@ -555,10 +555,23 @@ class LofiPodDownloader(
      *   - googlevideo 403/410 (URL expired, IP changed, or enforcement):
      *     invalidate + re-resolve, then continue from the current offset if
      *     the fresh URL is the same encoding (itag) of the same file (clen);
-     *     otherwise truncate and restart from 0. Three consecutive attempts
-     *     without progress give up with the [YtError]'s sentence.
-     *   - Resume across attempts only when the row's total equals the fresh
-     *     `clen` (and, this process, the itag matches); else restart.
+     *     otherwise truncate and restart from 0. A transient failure of that
+     *     re-resolve (network, YouTube 5xx) is retried with the same backoff
+     *     as a failed chunk; a terminal one fails at once. Three consecutive
+     *     attempts without progress give up with the [YtError]'s sentence.
+     *   - googlevideo 429: this IP is rate-limited on the media host — fail
+     *     at once as Refused and record it in [ytHealth], which holds
+     *     automatic starts off.
+     *   - googlevideo disagreeing with what we know (a 416 inside a known
+     *     size, an answer for another offset, a different total): one
+     *     invalidate + re-resolve, then fail as ExtractionBroken — retrying
+     *     the same URL would only repeat it, and it isn't the connection.
+     *   - Every chunk that makes progress tells [ytHealth] googlevideo
+     *     delivered bytes (the only signal that clears stream refusals).
+     *   - Resume across attempts from the partial file's own length when
+     *     the row's total equals the fresh `clen` (and, this process, the
+     *     itag matches) — see [ChunkMath.resumeOffset]. A failure leaves the
+     *     real offset in both the row and the in-memory entry.
      *   - Complete only when the file length equals `clen` exactly.
      */
     private suspend fun runYouTubeDownload(ep: Episode, videoId: String, filePath: String) {
@@ -570,113 +583,57 @@ class LofiPodDownloader(
 
         val priorRow = downloadDao.get(ep.guid)
         val priorItag = ytPartialItag[ep.guid]
-        val resumable = priorRow != null && priorRow.bytesDownloaded > 0L &&
-            total > 0L && priorRow.contentLength == total &&
-            priorRow.bytesDownloaded < total &&
-            target.exists() && target.length() == priorRow.bytesDownloaded &&
-            (priorItag == null || priorItag == audio.itag)
-        var position = if (resumable) {
+        val fileLength = target.length() // 0 when missing
+        val resumeFrom = if (priorItag != null && priorItag != audio.itag) {
+            0L
+        } else {
+            ChunkMath.resumeOffset(
+                rowBytes = priorRow?.bytesDownloaded ?: -1L,
+                rowTotal = priorRow?.contentLength ?: -1L,
+                fileLength = fileLength,
+                freshTotal = total,
+                alignment = BUFFER_SIZE.toLong(),
+            )
+        }
+        var position = if (resumeFrom > 0L) {
             // Same 64 KB alignment rule as the http path (see runDownload).
-            val done = priorRow!!.bytesDownloaded
-            val aligned = done - (done % BUFFER_SIZE)
-            if (aligned < done) RandomAccessFile(target, "rw").use { it.setLength(aligned) }
-            aligned
+            if (resumeFrom < fileLength) RandomAccessFile(target, "rw").use { it.setLength(resumeFrom) }
+            resumeFrom
         } else {
             if (target.exists()) target.delete()
             0L
         }
         ytPartialItag[ep.guid] = audio.itag
+        // Row and in-memory entry both start from the real offset.
         flipToDownloading(ep.guid, position, total)
 
         var failures = 0
-        RandomAccessFile(target, "rw").use { raf ->
-            val buf = ByteArray(BUFFER_SIZE)
-            var lastTickAt = System.currentTimeMillis()
-            while (total < 0L || position < total) {
-                coroutineContext.ensureActive()
-                val len = ChunkMath.chunkLength(
-                    position,
-                    if (total > 0L) total else ChunkMath.UNKNOWN,
-                    ChunkMath.DOWNLOAD_CHUNK_BYTES,
-                )
-                val request = Request.Builder()
-                    .url(audio.url)
-                    .header("User-Agent", audio.userAgent)
-                    .header("Range", ChunkMath.rangeHeader(position, len))
-                    .build()
-                val chunkStart = position
-                var forbiddenCode = 0
-                var endOfFile = false
-                var failure: IOException? = null
-                try {
-                    httpClient.newCall(request).execute().use { resp ->
-                        val code = resp.code
-                        when {
-                            code == 403 || code == 410 -> forbiddenCode = code
-                            // Past the end of a file whose size we never learned.
-                            code == 416 && total < 0L -> endOfFile = true
-                            code != 206 && !(code == 200 && position == 0L) ->
-                                throw IOException("googlevideo HTTP $code")
-                            else -> {
-                                val range = ChunkMath.parseContentRange(resp.header("Content-Range"))
-                                if (code == 206 && range != null && range.start != position) {
-                                    throw IOException("googlevideo answered offset ${range.start} for $position")
-                                }
-                                val reported = if (code == 206) {
-                                    range?.total?.takeIf { it > 0L }
-                                } else {
-                                    resp.header("Content-Length")?.toLongOrNull()?.takeIf { it > 0L }
-                                }
-                                if (reported != null) {
-                                    if (total < 0L) {
-                                        total = reported
-                                    } else if (reported != total) {
-                                        throw IOException("googlevideo size changed ($reported != $total)")
-                                    }
-                                }
-                                val body = resp.body ?: throw IOException("googlevideo sent no body")
-                                val source = body.byteStream()
-                                raf.seek(position)
-                                while (true) {
-                                    // Cancellation (remove()) propagates as
-                                    // CancellationException, not a failure.
-                                    coroutineContext.ensureActive()
-                                    val n = source.read(buf)
-                                    if (n < 0) break
-                                    raf.write(buf, 0, n)
-                                    position += n
-                                    val now = System.currentTimeMillis()
-                                    if (now - lastTickAt >= PROGRESS_TICK_MS) {
-                                        emitProgress(ep.guid, position, total)
-                                        lastTickAt = now
-                                    }
-                                }
-                            }
-                        }
-                        Unit
-                    }
-                } catch (e: IOException) {
+        // Set after a 403/410 or a mismatch: the next pass resolves first,
+        // retrying the resolve itself (not a GET on the dead URL) when it
+        // fails transiently.
+        var needsResolve = false
+        // A size/offset disagreement gets one fresh resolve, then fails.
+        var mismatchReresolved = false
+        try {
+            RandomAccessFile(target, "rw").use { raf ->
+                val buf = ByteArray(BUFFER_SIZE)
+                var lastTickAt = System.currentTimeMillis()
+                while (total < 0L || position < total) {
                     coroutineContext.ensureActive()
-                    failure = e
-                }
-
-                val progressed = position > chunkStart
-                if (progressed) failures = 0
-                when {
-                    endOfFile -> break
-                    forbiddenCode != 0 -> {
-                        failures++
-                        ytHealth.recordReresolve(videoId, "download", forbiddenCode, failures)
-                        if (failures >= MAX_YT_CHUNK_FAILURES) {
-                            ytHealth.recordStreamRefused(videoId, "download", forbiddenCode)
-                            throw YtError.ExtractionBroken(
-                                "googlevideo HTTP $forbiddenCode on $failures consecutive tries",
-                                audio.client,
-                                forbiddenCode,
-                            )
+                    if (needsResolve) {
+                        val fresh = try {
+                            resolveYouTube(videoId)
+                        } catch (e: YtError) {
+                            // Refused, removed, broken contract: retrying won't change it.
+                            if (e.isTerminal) throw e
+                            failures++
+                            if (failures >= MAX_YT_CHUNK_FAILURES) {
+                                throw e.withDetail("re-resolve failed; $failures consecutive failures")
+                            }
+                            delay(YT_CHUNK_RETRY_BACKOFF_MS * failures)
+                            continue
                         }
-                        ytResolver.invalidate(videoId, failedUrl = audio.url)
-                        val fresh = resolveYouTube(videoId)
+                        needsResolve = false
                         val sameFile = fresh.itag == audio.itag &&
                             (total < 0L || fresh.contentLength < 0L || fresh.contentLength == total)
                         if (!sameFile) {
@@ -688,31 +645,147 @@ class LofiPodDownloader(
                         }
                         audio = fresh
                     }
-                    failure != null -> {
-                        failures++
-                        if (failures >= MAX_YT_CHUNK_FAILURES) {
-                            throw YtError.Network(
-                                "download failed $failures times: ${failure.javaClass.simpleName}: " +
-                                    YtError.sanitize(failure.message),
-                                audio.client,
-                                failure,
-                            )
+                    val len = ChunkMath.chunkLength(
+                        position,
+                        if (total > 0L) total else ChunkMath.UNKNOWN,
+                        ChunkMath.DOWNLOAD_CHUNK_BYTES,
+                    )
+                    val request = Request.Builder()
+                        .url(audio.url)
+                        .header("User-Agent", audio.userAgent)
+                        .header("Range", ChunkMath.rangeHeader(position, len))
+                        .build()
+                    val chunkStart = position
+                    var forbiddenCode = 0
+                    var rateLimited = false
+                    var endOfFile = false
+                    var mismatch: String? = null
+                    var badStatus = 0
+                    var failure: IOException? = null
+                    try {
+                        httpClient.newCall(request).execute().use { resp ->
+                            val code = resp.code
+                            val range = if (code == 206) ChunkMath.parseContentRange(resp.header("Content-Range")) else null
+                            val reported = when (code) {
+                                206 -> range?.total?.takeIf { it > 0L }
+                                200 -> resp.header("Content-Length")?.toLongOrNull()?.takeIf { it > 0L }
+                                else -> null
+                            }
+                            when {
+                                code == 403 || code == 410 -> forbiddenCode = code
+                                code == 429 -> rateLimited = true
+                                // Past the end of a file whose size we never learned.
+                                code == 416 && total < 0L -> endOfFile = true
+                                // Inside a size we were told: clen and the file disagree.
+                                code == 416 -> mismatch = "googlevideo HTTP 416 at $position of $total"
+                                code != 206 && !(code == 200 && position == 0L) -> {
+                                    badStatus = code
+                                    throw IOException("googlevideo HTTP $code")
+                                }
+                                range != null && range.start != position ->
+                                    mismatch = "googlevideo answered offset ${range.start} for $position"
+                                reported != null && total >= 0L && reported != total ->
+                                    mismatch = "googlevideo size changed ($reported != $total)"
+                                else -> {
+                                    if (reported != null && total < 0L) total = reported
+                                    val body = resp.body ?: throw IOException("googlevideo sent no body")
+                                    val source = body.byteStream()
+                                    raf.seek(position)
+                                    while (true) {
+                                        // Cancellation (remove()) propagates as
+                                        // CancellationException, not a failure.
+                                        coroutineContext.ensureActive()
+                                        val n = source.read(buf)
+                                        if (n < 0) break
+                                        raf.write(buf, 0, n)
+                                        position += n
+                                        val now = System.currentTimeMillis()
+                                        if (now - lastTickAt >= PROGRESS_TICK_MS) {
+                                            emitProgress(ep.guid, position, total)
+                                            lastTickAt = now
+                                        }
+                                    }
+                                }
+                            }
+                            Unit
                         }
-                        delay(YT_CHUNK_RETRY_BACKOFF_MS * failures)
+                    } catch (e: IOException) {
+                        coroutineContext.ensureActive()
+                        failure = e
                     }
-                    !progressed -> {
-                        // A 206 with an empty body: no progress, no error.
-                        failures++
-                        if (failures >= MAX_YT_CHUNK_FAILURES) {
-                            throw YtError.ExtractionBroken("googlevideo returned empty ranges", audio.client)
+
+                    val progressed = position > chunkStart
+                    if (progressed) {
+                        failures = 0
+                        // googlevideo served this client's URL: the signal
+                        // that clears stream-level refusal evidence.
+                        ytHealth.recordBytesDelivered(videoId)
+                    }
+                    when {
+                        endOfFile -> break
+                        rateLimited -> {
+                            // Retrying into a rate limit only extends it.
+                            ytHealth.recordStreamRateLimited(videoId, "download")
+                            throw YtError.Refused("googlevideo HTTP 429", audio.client, 429)
                         }
+                        forbiddenCode != 0 -> {
+                            failures++
+                            ytHealth.recordReresolve(videoId, "download", forbiddenCode, failures)
+                            if (failures >= MAX_YT_CHUNK_FAILURES) {
+                                ytHealth.recordStreamRefused(videoId, "download", forbiddenCode)
+                                throw YtError.ExtractionBroken(
+                                    "googlevideo HTTP $forbiddenCode on $failures consecutive tries",
+                                    audio.client,
+                                    forbiddenCode,
+                                )
+                            }
+                            ytResolver.invalidate(videoId, failedUrl = audio.url)
+                            needsResolve = true
+                        }
+                        mismatch != null -> {
+                            if (mismatchReresolved) {
+                                throw YtError.ExtractionBroken("$mismatch, again after a fresh resolve", audio.client)
+                            }
+                            mismatchReresolved = true
+                            ytResolver.invalidate(videoId, failedUrl = audio.url)
+                            needsResolve = true
+                        }
+                        failure != null -> {
+                            failures++
+                            if (failures >= MAX_YT_CHUNK_FAILURES) {
+                                val detail = "download failed $failures times: ${failure.javaClass.simpleName}: " +
+                                    YtError.sanitize(failure.message)
+                                // Still 5xx: YouTube's trouble, not the connection's.
+                                throw if (badStatus in 500..599) {
+                                    YtError.ServerError(detail, audio.client, badStatus)
+                                } else {
+                                    YtError.Network(detail, audio.client, failure)
+                                }
+                            }
+                            delay(YT_CHUNK_RETRY_BACKOFF_MS * failures)
+                        }
+                        !progressed -> {
+                            // A 206 with an empty body: no progress, no error.
+                            failures++
+                            if (failures >= MAX_YT_CHUNK_FAILURES) {
+                                throw YtError.ExtractionBroken("googlevideo returned empty ranges", audio.client)
+                            }
+                        }
+                        else -> Unit
                     }
-                    else -> Unit
                 }
+                emitProgress(ep.guid, position, total)
+                // Durable before COMPLETED, as in runDownload.
+                runCatching { raf.fd.sync() }
             }
-            emitProgress(ep.guid, position, total)
-            // Durable before COMPLETED, as in runDownload.
-            runCatching { raf.fd.sync() }
+        } catch (t: Throwable) {
+            // Leave the real offset in the row AND the in-memory entry
+            // (markFailed copies both) so the UI shows what is on disk.
+            // Not on cancellation: remove() is about to drop the row.
+            if (t !is kotlinx.coroutines.CancellationException) {
+                runCatching { emitProgress(ep.guid, position, total) }
+            }
+            throw t
         }
 
         val finalLen = target.length()
