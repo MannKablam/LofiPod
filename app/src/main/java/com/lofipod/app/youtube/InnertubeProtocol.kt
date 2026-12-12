@@ -204,7 +204,11 @@ object InnertubeProtocol {
 
         // --- Refused: this network, not this video ---
         if ("not a bot" in text || hasPath(ps, "errorScreen", "playerCaptchaViewModel")) {
-            return fail(YtError.Refused("bot check ($detail)", client.key), false)
+            // Fallback-eligible: YouTube applies its bot wall per client
+            // (seen on-device 2026-12-12: VISIONOS walled from a home
+            // network), and yt-dlp likewise tries every client before
+            // giving up. If the fallback is walled too, its verdict wins.
+            return fail(YtError.Refused("bot check ($detail)", client.key), true)
         }
         if ("content isn't available, try again later" in text) {
             return fail(YtError.Refused("rate limited ($detail)", client.key), false)

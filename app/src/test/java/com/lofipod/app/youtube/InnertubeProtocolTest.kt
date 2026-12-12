@@ -172,10 +172,10 @@ class InnertubeProtocolTest {
 
     // --- playability classification -------------------------------------
 
-    @Test fun botWallIsRefusedWithoutFallback() {
+    @Test fun botWallIsRefusedAndTriesTheOtherClient() {
         val f = failed(fixture("player_login_bot.json"))
         assertTrue(f.error is YtError.Refused)
-        assertFalse(f.fallbackEligible)
+        assertTrue(f.fallbackEligible)
         assertTrue(f.error.isTerminal)
     }
 
