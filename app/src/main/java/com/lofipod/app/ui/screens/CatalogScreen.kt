@@ -1093,8 +1093,18 @@ internal fun KabodPackRow(
                         style = MaterialTheme.typography.titleMedium,
                         maxLines = 2
                     )
-                    val subtitle = pod.author?.let { "$it  ·  ${pod.episodes.size} items" }
-                        ?: "${pod.episodes.size} items"
+                    // A multi-preacher pack's channel author is only a
+                    // placeholder ("Various preachers"); the count of
+                    // distinct preachers says more about what's inside.
+                    val preacherCount = remember(pod) {
+                        com.lofipod.app.data.PreacherFilter
+                            .preachersOf(pod.episodes.map { it.speaker }).size
+                    }
+                    val subtitle = when {
+                        preacherCount > 1 -> "$preacherCount preachers  ·  ${pod.episodes.size} items"
+                        pod.author != null -> "${pod.author}  ·  ${pod.episodes.size} items"
+                        else -> "${pod.episodes.size} items"
+                    }
                     Text(
                         subtitle,
                         style = MaterialTheme.typography.bodySmall,

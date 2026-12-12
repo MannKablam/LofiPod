@@ -379,7 +379,13 @@ private fun SermonsForChapter(
                 val podcast: Podcast? = app.repo.cached(state.feedUrl)
                 val ep = podcast?.episodes?.firstOrNull { it.guid == m.guid }
                 if (ep != null) {
-                    out.add(EnrichedSermon(ep, podcast.title, m))
+                    // Credit the preacher when the row's own speaker isn't
+                    // just the feed's author: multi-preacher kabod packs
+                    // ("Various preachers") and guest preachers in a church
+                    // feed. Single-voice packs/feeds stay "ref · podcast".
+                    val speaker = com.lofipod.app.data.PreacherFilter.normalize(ep.speaker)
+                        ?.takeIf { !it.equals(podcast.author?.trim(), ignoreCase = true) }
+                    out.add(EnrichedSermon(ep, podcast.title, m, speaker))
                 }
             }
             out.sortedWith(compareBy(
@@ -416,6 +422,9 @@ private data class EnrichedSermon(
     val episode: Episode,
     val podcastTitle: String,
     val scripture: EpisodeScriptureEntity,
+    /** The episode's own speaker when it differs from the podcast author;
+     *  null when the feed/pack has one voice (nothing to add). */
+    val speakerCredit: String? = null,
 )
 
 @Composable
@@ -446,10 +455,13 @@ private fun SermonRow(
             Text(row.episode.title, style = MaterialTheme.typography.titleSmall, maxLines = 2)
             Spacer(Modifier.height(2.dp))
             Text(
-                "$ref · ${row.podcastTitle}",
+                listOfNotNull(ref, row.podcastTitle, row.speakerCredit).joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
+                // The speaker credit makes this line long enough to run off
+                // a narrow card ("John 3:16-21 · The Gospel of John · ...").
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

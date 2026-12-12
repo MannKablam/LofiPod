@@ -1751,13 +1751,17 @@ private fun DetailsTab(episodeGuid: String?, controller: PlayerController) {
         val state = withContext(Dispatchers.IO) { app.db.episodeStateDao().get(episodeGuid) }
         val pod = state?.let { app.repo.cached(it.feedUrl) }
         val ep = pod?.episodes?.find { it.guid == episodeGuid }
-        kabodMeta = withContext(Dispatchers.IO) { app.db.episodeKabodDao().get(episodeGuid) }
+        val km = withContext(Dispatchers.IO) { app.db.episodeKabodDao().get(episodeGuid) }
+        kabodMeta = km
         details = EpisodeDetails(
             episode = ep,
             podcastTitle = pod?.title,
-            // Per-episode speaker when the source knows it (Agape's guest
-            // preachers), else the channel author.
-            podcastAuthor = ep?.speaker ?: pod?.author,
+            // Per-episode speaker when the source knows it: the kabod item's
+            // speaker first (a multi-preacher pack's channel author is just
+            // "Various preachers"; the DB row also answers when the pack
+            // isn't in the repo cache and `ep` is null), then the feed's
+            // own (Agape's guest preachers), else the channel author.
+            podcastAuthor = km?.speaker?.takeIf { it.isNotBlank() } ?: ep?.speaker ?: pod?.author,
             durationMs = state?.durationMs ?: 0L,
         )
     }

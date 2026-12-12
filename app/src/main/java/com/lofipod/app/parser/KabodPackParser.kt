@@ -106,14 +106,20 @@ object KabodPackParser {
 
         require(packId != null) { "Kabod Pack is missing required <kabod:packId> tag" }
 
+        // Per-episode speaker post-pass. Runs after the whole channel is
+        // read because channel-level tags may FOLLOW the items in document
+        // order, so the channel <kabod:speaker> isn't known yet while
+        // readItem runs.
+        val withSpeakers = applyChannelSpeaker(episodes, speaker)
+
         val podcast = Podcast(
             feedUrl = feedUrl,
             title = channelTitle.ifBlank { feedUrl },
             author = channelAuthor ?: speaker,
             description = channelDesc,
             artworkUrl = channelArt
-                ?: episodes.firstOrNull { !it.episodeArtworkUrl.isNullOrBlank() }?.episodeArtworkUrl,
-            episodes = episodes
+                ?: withSpeakers.firstOrNull { !it.episodeArtworkUrl.isNullOrBlank() }?.episodeArtworkUrl,
+            episodes = withSpeakers
         )
 
         val packMeta = KabodPackMeta(
@@ -229,6 +235,11 @@ object KabodPackParser {
             durationSeconds = XmlUtils.parseDuration(duration),
             episodeArtworkUrl = epArt,
             audioByteSize = audioLength,
+            // Item-level speaker only here; the channel fallback is applied
+            // by [applyChannelSpeaker] once the whole channel is read.
+            // byline stays null — the Episodes row builds its own
+            // "Part N · scripture · speaker" line from episode_kabod.
+            speaker = itemSpeaker?.takeIf { it.isNotBlank() },
         )
         val meta = KabodEpisodeMeta(
             partNumber = partNumber,
@@ -244,6 +255,22 @@ object KabodPackParser {
             itunesTrackId = itunesTrackId,
         )
         return episode to meta
+    }
+
+    /**
+     * `Episode.speaker` = the item's own `kabod:speaker`, else the channel's
+     * — the same rule [com.lofipod.app.data.KabodAssetLoader] applies to
+     * `episode_kabod.speaker`, so the in-memory pack and the DB row always
+     * agree on who preached a part. Multi-preacher packs (v0.11.8, the
+     * Gospel of John pack) depend on it: the preacher filter chips, the
+     * Episodes row credit and the hidden-preacher autoplay skip all read
+     * this field. Blank values count as absent.
+     */
+    internal fun applyChannelSpeaker(episodes: List<Episode>, channelSpeaker: String?): List<Episode> {
+        val fallback = channelSpeaker?.trim()?.takeIf { it.isNotEmpty() } ?: return episodes
+        return episodes.map { ep ->
+            if (ep.speaker.isNullOrBlank()) ep.copy(speaker = fallback) else ep
+        }
     }
 
     private fun readChannelImage(parser: XmlPullParser): String? {
