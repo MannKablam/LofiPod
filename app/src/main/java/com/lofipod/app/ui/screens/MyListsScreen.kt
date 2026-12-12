@@ -187,7 +187,7 @@ private fun QueueTab(
     if (queue.isEmpty()) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(
-                "Queue is empty. Add episodes from a feed.",
+                "Queue is empty. Add episodes from a feed or from Search.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
