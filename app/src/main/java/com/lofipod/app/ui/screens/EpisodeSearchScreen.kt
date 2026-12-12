@@ -2,7 +2,8 @@
 
 package com.lofipod.app.ui.screens
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -11,7 +12,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -25,6 +28,8 @@ import com.lofipod.app.data.model.Episode
 import com.lofipod.app.data.model.Podcast
 import com.lofipod.app.player.PlayerController
 import com.lofipod.app.util.stripHtmlToPlainText
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * Live search across all cached episode titles. Results show podcast title +
@@ -35,6 +40,15 @@ import com.lofipod.app.util.stripHtmlToPlainText
  * "Cached" here means "fetched in the current Catalog load." Feeds the user
  * hasn't loaded since opening the app aren't searchable yet — the empty-
  * state nudges them to open Catalog to populate the cache.
+ *
+ * Search → queue (v0.11.6): every result carries a queue toggle
+ * (playlist_add / playlist_add_check, the Episodes-row glyphs), and a
+ * long-press opens a menu with "Play next" (front of the queue —
+ * [PlayerController.enqueueNext]'s first UI caller) and "Add to queue" /
+ * "Remove from queue". Adds confirm with an Undo snackbar. Transcript
+ * matches get the same controls whenever the guid resolves to something
+ * playable (a cached feed's Episode, or the episode_state snapshot of an
+ * episode that has since left its feed).
  */
 @Composable
 fun EpisodeSearchScreen(
@@ -45,6 +59,102 @@ fun EpisodeSearchScreen(
 ) {
     val app = LocalContext.current.applicationContext as LofiPodApp
     var query by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    // Live queue membership, for the per-result toggle. The Flow is
+    // remembered: Room hands out a NEW Flow per observeAll() call, and
+    // collectAsState restarts its collection (a fresh query) whenever the
+    // flow instance changes — i.e. on every recomposition otherwise.
+    val queueFlow = remember { app.db.queueEntryDao().observeAll() }
+    val queue by queueFlow.collectAsState(initial = emptyList())
+    val queueSet = remember(queue) { queue.mapTo(HashSet(queue.size)) { it.guid } }
+
+    // Optimistic membership: guid -> the queued-state a tap just asked
+    // for, until the Room echo agrees (or a timeout gives up on it). Two
+    // jobs. (1) The icon flips on the tap's frame instead of a DB round
+    // trip later. (2) While an entry is pending, further taps on that guid
+    // are ignored. That is the real guard: the controller launches
+    // enqueue and removeFromQueue as separate coroutines that are NOT
+    // ordered against each other, so a fast add→remove double tap could
+    // otherwise land remove-then-add and leave the episode queued behind
+    // a "not queued" icon. It also keeps a double tap from enqueueing an
+    // already-queued guid — the queue upsert is REPLACE at maxPos+STEP,
+    // which would silently move the episode to the end.
+    val pendingQueued = remember { mutableStateMapOf<String, Boolean>() }
+    LaunchedEffect(queueSet) {
+        pendingQueued.keys.toList().forEach { g ->
+            if ((g in queueSet) == pendingQueued[g]) pendingQueued.remove(g)
+        }
+    }
+    fun isQueued(guid: String): Boolean = pendingQueued[guid] ?: (guid in queueSet)
+    fun markPending(guid: String, queued: Boolean) {
+        // Already true in the DB: nothing to wait for (and an entry that no
+        // Room emission would ever clear would lock the toggle until the
+        // timeout).
+        if ((guid in queueSet) == queued) {
+            pendingQueued.remove(guid)
+            return
+        }
+        pendingQueued[guid] = queued
+        scope.launch {
+            delay(PENDING_QUEUE_ECHO_TIMEOUT_MS)
+            if (pendingQueued[guid] == queued) pendingQueued.remove(guid)
+        }
+    }
+    fun showUndo(message: String, onUndo: () -> Unit) {
+        scope.launch {
+            // One snackbar at a time: SnackbarHostState queues calls, so a
+            // run of quick adds would otherwise play their snackbars back
+            // to back for many seconds after the user stopped tapping. A
+            // replaced snackbar resolves as Dismissed, so its Undo is
+            // simply forfeited (the add it offered to undo stays).
+            snackbarHostState.currentSnackbarData?.dismiss()
+            val result = snackbarHostState.showSnackbar(
+                message,
+                actionLabel = "Undo",
+                duration = SnackbarDuration.Short,
+            )
+            if (result == SnackbarResult.ActionPerformed) onUndo()
+        }
+    }
+    fun toggleQueue(target: QueueTarget) {
+        val guid = target.episode.guid
+        if (guid in pendingQueued) return
+        if (isQueued(guid)) {
+            // No snackbar on remove — same as the Episodes-row toggle; the
+            // icon flipping back is the confirmation.
+            markPending(guid, false)
+            controller.removeFromQueue(guid)
+        } else {
+            markPending(guid, true)
+            controller.enqueue(target.episode, target.podcastTitle, target.podcastArt)
+            showUndo("Queued") {
+                markPending(guid, false)
+                controller.removeFromQueue(guid)
+            }
+        }
+    }
+    fun playNext(target: QueueTarget) {
+        val guid = target.episode.guid
+        if (guid in pendingQueued) return
+        // Moving an already-queued episode to the front is the point of
+        // "Play next", so unlike the toggle this may hit a queued guid.
+        // Undo must then restore where it WAS, not drop it from the queue:
+        // replay the queue order from just before the move.
+        val wasQueued = isQueued(guid)
+        val previousOrder = queue.map { it.guid }
+        markPending(guid, true)
+        controller.enqueueNext(target.episode, target.podcastTitle, target.podcastArt)
+        showUndo("Next in queue") {
+            if (wasQueued) {
+                controller.reorderQueue(previousOrder)
+            } else {
+                markPending(guid, false)
+                controller.removeFromQueue(guid)
+            }
+        }
+    }
 
     // Snapshot the cache once on entry. Re-snapping on every search keystroke
     // would be wasteful — the cache only changes when Catalog refreshes,
@@ -114,6 +224,7 @@ fun EpisodeSearchScreen(
             for (pod in allPods) for (ep in pod.episodes) put(ep.guid, Match(pod, ep))
         }
     }
+    val podsByFeed = remember(allPods) { allPods.associateBy { it.feedUrl } }
     var transcriptHits by remember { mutableStateOf<List<TranscriptHit>>(emptyList()) }
     LaunchedEffect(query) {
         val needle = query.trim()
@@ -126,20 +237,51 @@ fun EpisodeSearchScreen(
             app.db.episodeTranscriptDao().search(needle, limit = 40).mapNotNull { row ->
                 val snippet = transcriptSnippet(row.paragraphsJson, needle) ?: return@mapNotNull null
                 val match = epByGuid[row.guid]
+                val stateRow = if (match == null) app.db.episodeStateDao().get(row.guid) else null
                 val title = match?.episode?.title
-                    ?: app.db.episodeStateDao().get(row.guid)?.title
+                    ?: stateRow?.title
                     ?: return@mapNotNull null
+                // Queue target, when the hit resolves to something playable.
+                // A cached feed's Episode is the full record. Otherwise the
+                // episode_state row (written at first play) carries exactly
+                // the fields a queue row snapshots — guid, feed, title,
+                // enclosure, art — the same reconstruction MainActivity's
+                // playEntity uses for history rows. No enclosure, no target.
+                val target = when {
+                    match != null -> match.target
+                    stateRow != null && stateRow.audioUrl.isNotBlank() -> {
+                        val pod = podsByFeed[stateRow.feedUrl]
+                        QueueTarget(
+                            episode = Episode(
+                                guid = stateRow.guid,
+                                feedUrl = stateRow.feedUrl,
+                                title = stateRow.title,
+                                description = null,
+                                pubDateMillis = null,
+                                audioUrl = stateRow.audioUrl,
+                                audioMimeType = null,
+                                durationSeconds = null,
+                                episodeArtworkUrl = stateRow.artworkUrl,
+                            ),
+                            podcastTitle = pod?.title ?: "",
+                            podcastArt = pod?.artworkUrl ?: stateRow.artworkUrl,
+                        )
+                    }
+                    else -> null
+                }
                 TranscriptHit(
                     guid = row.guid,
                     episodeTitle = title,
                     podcastTitle = match?.podcast?.title,
                     snippet = snippet,
+                    target = target,
                 )
             }
         }
     }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text("Search episodes") },
@@ -210,6 +352,7 @@ fun EpisodeSearchScreen(
                                 highlighted = highlightedTitle(
                                     match.episode.title, query, highlightBg, highlightFg
                                 ),
+                                isQueued = isQueued(match.episode.guid),
                                 onPlay = {
                                     controller.playEpisode(
                                         match.episode,
@@ -217,7 +360,9 @@ fun EpisodeSearchScreen(
                                         match.podcast.artworkUrl
                                     )
                                     onOpenPlayer()
-                                }
+                                },
+                                onToggleQueue = { toggleQueue(match.target) },
+                                onPlayNext = { playNext(match.target) },
                             )
                         }
                         if (transcriptHits.isNotEmpty()) {
@@ -230,6 +375,7 @@ fun EpisodeSearchScreen(
                                 )
                             }
                             items(transcriptHits, key = { "t:" + it.guid }) { hit ->
+                                val target = hit.target
                                 TranscriptHitCard(
                                     hit = hit,
                                     // Trimmed needle — the DB search trims, so a
@@ -238,7 +384,13 @@ fun EpisodeSearchScreen(
                                     highlighted = highlightedTitle(
                                         hit.snippet, query.trim(), highlightBg, highlightFg
                                     ),
+                                    isQueued = isQueued(hit.guid),
                                     onOpen = { onOpenTranscript(hit.guid) },
+                                    // Null = unresolvable: the card renders
+                                    // without queue controls rather than
+                                    // offering one that can't work.
+                                    onToggleQueue = target?.let { t -> { toggleQueue(t) } },
+                                    onPlayNext = target?.let { t -> { playNext(t) } },
                                 )
                             }
                         }
@@ -249,46 +401,127 @@ fun EpisodeSearchScreen(
     }
 }
 
+/**
+ * One title/description match. Tap = play now (unchanged since v0.10).
+ * Long-press = the queue menu (same gesture + haptic as the Catalog cards'
+ * context menu). The trailing queue toggle is its own touch target, so it
+ * never doubles as a play tap.
+ */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ResultCard(
     match: Match,
     highlighted: AnnotatedString,
+    isQueued: Boolean,
     onPlay: () -> Unit,
+    onToggleQueue: () -> Unit,
+    onPlayNext: () -> Unit,
 ) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onPlay),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-    ) {
-        Row(
-            modifier = Modifier.padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically
+    var menuOpen by remember { mutableStateOf(false) }
+    val haptics = LocalHapticFeedback.current
+    // The Box is the menu's anchor (a DropdownMenu positions against its
+    // parent's bounds).
+    Box(Modifier.fillMaxWidth()) {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .combinedClickable(
+                    onClick = onPlay,
+                    onLongClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        menuOpen = true
+                    },
+                ),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
         ) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    match.podcast.title,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1
-                )
-                Text(highlighted, style = MaterialTheme.typography.titleSmall, maxLines = 3)
-                if (match.inDescription) {
+            Row(
+                // Tighter end padding: the IconButton's 48dp touch target
+                // already carries its own inset around the glyph.
+                modifier = Modifier.padding(start = 12.dp, top = 12.dp, bottom = 12.dp, end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
                     Text(
-                        "in description",
-                        style = MaterialTheme.typography.labelSmall,
+                        match.podcast.title,
+                        style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
                     )
+                    Text(highlighted, style = MaterialTheme.typography.titleSmall, maxLines = 3)
+                    if (match.inDescription) {
+                        Text(
+                            "in description",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
+                Spacer(Modifier.width(4.dp))
+                QueueToggleButton(isQueued = isQueued, onClick = onToggleQueue)
+                // Decorative: the whole card is the play target.
+                Icon(
+                    painterResource(R.drawable.play_circle_24),
+                    contentDescription = "Play",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(28.dp)
+                )
             }
-            Spacer(Modifier.width(8.dp))
-            Icon(
-                painterResource(R.drawable.play_circle_24),
-                contentDescription = "Play",
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(28.dp)
-            )
         }
+        QueueMenu(
+            expanded = menuOpen,
+            isQueued = isQueued,
+            onDismiss = { menuOpen = false },
+            onPlayNext = onPlayNext,
+            onToggleQueue = onToggleQueue,
+        )
+    }
+}
+
+/**
+ * The Episodes row's queue glyphs (playlist_add / playlist_add_check,
+ * primary-tinted when queued), so the control reads the same on both
+ * surfaces.
+ */
+@Composable
+private fun QueueToggleButton(isQueued: Boolean, onClick: () -> Unit) {
+    IconButton(onClick = onClick) {
+        Icon(
+            if (isQueued) painterResource(R.drawable.playlist_add_check_24)
+            else painterResource(R.drawable.playlist_add_24),
+            contentDescription = if (isQueued) "Remove from queue" else "Add to queue",
+            tint = if (isQueued) MaterialTheme.colorScheme.primary else LocalContentColor.current
+        )
+    }
+}
+
+/** Long-press menu shared by title and transcript results. */
+@Composable
+private fun QueueMenu(
+    expanded: Boolean,
+    isQueued: Boolean,
+    onDismiss: () -> Unit,
+    onPlayNext: () -> Unit,
+    onToggleQueue: () -> Unit,
+) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        DropdownMenuItem(
+            text = { Text("Play next") },
+            // "To the top of the queue" — no dedicated play-next glyph is
+            // vendored, and the up-arrow already means "move up" elsewhere.
+            leadingIcon = { Icon(painterResource(R.drawable.arrow_upward_24), null) },
+            onClick = { onDismiss(); onPlayNext() },
+        )
+        DropdownMenuItem(
+            text = { Text(if (isQueued) "Remove from queue" else "Add to queue") },
+            leadingIcon = {
+                Icon(
+                    if (isQueued) painterResource(R.drawable.playlist_add_check_24)
+                    else painterResource(R.drawable.playlist_add_24),
+                    null,
+                )
+            },
+            onClick = { onDismiss(); onToggleQueue() },
+        )
     }
 }
 
@@ -336,40 +569,107 @@ private fun highlightedTitle(
     }
 }
 
+/**
+ * How long a tap's optimistic queue state waits for Room to echo it
+ * before giving up and falling back to the DB's word. The echo normally
+ * lands within a frame or two; this only bounds the pathological case
+ * (a write that never landed), so the toggle can't stay locked.
+ */
+private const val PENDING_QUEUE_ECHO_TIMEOUT_MS = 3_000L
+
+/**
+ * Everything [PlayerController.enqueue] / [PlayerController.enqueueNext]
+ * need, resolved once per result: the episode plus the podcast title and
+ * art its queue row and later playback use.
+ */
+private data class QueueTarget(
+    val episode: Episode,
+    val podcastTitle: String,
+    val podcastArt: String?,
+)
+
 private data class Match(
     val podcast: Podcast,
     val episode: Episode,
     val inDescription: Boolean = false,
-)
+) {
+    /** A cached feed's match is always queueable — exactly what EpisodesScreen passes. */
+    val target: QueueTarget get() = QueueTarget(episode, podcast.title, podcast.artworkUrl)
+}
 
 private data class TranscriptHit(
     val guid: String,
     val episodeTitle: String,
     val podcastTitle: String?,
     val snippet: String,
+    /** Null when the guid resolves to nothing playable (no queue controls then). */
+    val target: QueueTarget? = null,
 )
 
+/**
+ * A transcript match. Tap opens the transcript at the hit (unchanged).
+ * When the hit is queueable ([onToggleQueue] non-null) it also gets the
+ * queue toggle and the long-press queue menu, same as a title result.
+ */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TranscriptHitCard(
     hit: TranscriptHit,
     highlighted: AnnotatedString,
+    isQueued: Boolean,
     onOpen: () -> Unit,
+    onToggleQueue: (() -> Unit)?,
+    onPlayNext: (() -> Unit)?,
 ) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onOpen),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-    ) {
-        Column(Modifier.padding(12.dp)) {
-            Text(
-                hit.podcastTitle?.let { "$it  ·  ${hit.episodeTitle}" } ?: hit.episodeTitle,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
+    var menuOpen by remember { mutableStateOf(false) }
+    val haptics = LocalHapticFeedback.current
+    val queueable = onToggleQueue != null && onPlayNext != null
+    Box(Modifier.fillMaxWidth()) {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .combinedClickable(
+                    onClick = onOpen,
+                    onLongClick = if (queueable) {
+                        {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            menuOpen = true
+                        }
+                    } else null,
+                ),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        ) {
+            Row(
+                modifier = Modifier.padding(
+                    start = 12.dp, top = 12.dp, bottom = 12.dp,
+                    end = if (queueable) 4.dp else 12.dp,
+                ),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        hit.podcastTitle?.let { "$it  ·  ${hit.episodeTitle}" } ?: hit.episodeTitle,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(highlighted, style = MaterialTheme.typography.bodyMedium, maxLines = 4)
+                }
+                if (onToggleQueue != null) {
+                    Spacer(Modifier.width(4.dp))
+                    QueueToggleButton(isQueued = isQueued, onClick = onToggleQueue)
+                }
+            }
+        }
+        if (onToggleQueue != null && onPlayNext != null) {
+            QueueMenu(
+                expanded = menuOpen,
+                isQueued = isQueued,
+                onDismiss = { menuOpen = false },
+                onPlayNext = onPlayNext,
+                onToggleQueue = onToggleQueue,
             )
-            Spacer(Modifier.height(4.dp))
-            Text(highlighted, style = MaterialTheme.typography.bodyMedium, maxLines = 4)
         }
     }
 }

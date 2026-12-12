@@ -402,6 +402,16 @@ fun PlayerScreen(
     // feed-aware back-to-episodes navigation silently breaks.
     BackHandler(enabled = waveformExpanded) { waveformExpanded = false }
 
+    // Immersive play (v0.11.6, ImmersivePlayer.kt): tap the artwork for a
+    // true-black stage. Same gating rule as the waveform handler above —
+    // Back plays the exit only while the overlay is actually up, so the
+    // feed-aware back-to-episodes navigation is untouched otherwise. The
+    // two never compete: the artwork (the only way in) isn't composed
+    // while the waveform panel is open, and the overlay eats every touch
+    // (so the panel can't be opened) while immersive is up.
+    val immersive = rememberImmersivePlayerState()
+    BackHandler(enabled = immersive.isShowing) { immersive.exit() }
+
     // Diagnostics-tab toggle from Settings. When false (default) the player
     // tab strip is Notes / Details / Transcript only. When true, a 4th
     // "Diagnostics" tab joins for in-player live audio-chain health.
@@ -427,6 +437,13 @@ fun PlayerScreen(
         }
     }
 
+    // Host for the immersive overlay, drawn over the whole Scaffold as its
+    // last sibling. An overlay rather than an if/else swap so the tabs'
+    // selection and scroll, the waveform state and the polls above all
+    // survive underneath (see ImmersivePlayerHost). (The Scaffold below is
+    // deliberately NOT re-indented into this block: a whole-screen indent
+    // shift would collide with every concurrent edit inside it.)
+    ImmersivePlayerHost(state = immersive, controller = controller) {
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
@@ -757,10 +774,19 @@ fun PlayerScreen(
                     ThemedArtwork(
                         artworkUrl = displayedArtwork,
                         size = 260.dp,
-                        modifier = Modifier.border(
-                            width = 3.dp,
-                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)
-                        )
+                        // Tap = immersive play (v0.11.6). Live only: a
+                        // preview has no playback for the stage to show.
+                        // Ahead of the border so the stand-in hide during
+                        // the flight covers the border too.
+                        modifier = Modifier
+                            .immersiveArtworkSource(
+                                immersive,
+                                enabled = !isPreview && state.currentEpisodeGuid != null,
+                            )
+                            .border(
+                                width = 3.dp,
+                                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)
+                            )
                     )
                 }
                 Spacer(Modifier.height(12.dp))
@@ -1174,6 +1200,7 @@ fun PlayerScreen(
             )
         }
     }
+    } // end ImmersivePlayerHost
 
     if (sleepDialogOpen) {
         AlertDialog(
