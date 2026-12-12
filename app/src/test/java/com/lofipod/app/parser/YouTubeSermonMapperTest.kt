@@ -143,11 +143,26 @@ class YouTubeSermonMapperTest {
         val file = File("src/main/assets/youtube/agape-youtube.json")
         assertTrue("run from the app module: ${file.absolutePath}", file.isFile)
         val items = YouTubeSermonMapper.parseBacklog(file.readText())
-        assertEquals(40, items.size)
-        assertEquals(40, items.map { it.videoId }.toSet().size)
+        assertEquals(41, items.size)
+        assertEquals(41, items.map { it.videoId }.toSet().size)
         val eps = items.map { YouTubeSermonMapper.fromBacklog(feedUrl, it) }
-        eps.forEach { e ->
+        // The one sermon whose archive post names the preacher (its post has
+        // no audio; the Gospel of John pack shares the same guid).
+        val temple = eps.single { it.guid == "yt:2mmt7aMXqOg" }
+        assertEquals("Mike Morrison", temple.speaker)
+        assertEquals("Mike Morrison · John 2:13-25", temple.byline)
+        assertEquals(Instant.parse("2021-04-11T20:00:00Z").toEpochMilli(), temple.pubDateMillis)
+        assertTrue(temple.description!!.startsWith("Mike Morrison\nJohn 2:13-25\n13th in the series on The Life of Christ"))
+        eps.filter { it !== temple }.forEach { e ->
             assertNull(e.speaker)
+        }
+        // Each numbered series walks in sermon order by date (the March 2026
+        // batch's upload times are handed out in seriesIndex order).
+        items.filter { it.series != null && it.seriesIndex != null }.groupBy { it.series }.forEach { (series, group) ->
+            val byIndex = group.sortedBy { it.seriesIndex }.map { it.publishedMillis!! }
+            assertEquals("$series out of order", byIndex.sorted(), byIndex)
+        }
+        eps.forEach { e ->
             assertNotNull(e.pubDateMillis)
             assertNotNull(e.durationSeconds)
             assertFalse("prefix left in ${e.title}", e.title.contains(":  "))

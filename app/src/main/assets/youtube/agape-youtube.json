@@ -203,22 +203,22 @@
    "seriesIndex": 16
   },
   {
+   "id": "wB31GhJ0S-E",
+   "title": "The Life of David:  David's Flee of Insanity",
+   "publishDate": "2026-03-09T22:30:03Z",
+   "lengthSeconds": 2250,
+   "scripture": "1 Samuel 21",
+   "series": "The Life of David",
+   "seriesIndex": 15
+  },
+  {
    "id": "VtrOKCKs2_A",
    "title": "The Life of David:  Saul's Wrath",
-   "publishDate": "2026-03-09T22:30:03Z",
+   "publishDate": "2026-03-09T21:24:42Z",
    "lengthSeconds": 2198,
    "scripture": "1 Samuel 20:30-42",
    "series": "The Life of David",
    "seriesIndex": 14
-  },
-  {
-   "id": "dFTqoihJy9o",
-   "title": "The Life of David:  David's Plan Put into Motion",
-   "publishDate": "2026-03-09T21:24:42Z",
-   "lengthSeconds": 2332,
-   "scripture": "1 Samuel 20:18-29",
-   "series": "The Life of David",
-   "seriesIndex": 13
   },
   {
    "id": "HRuptM4_DGc",
@@ -230,13 +230,13 @@
    "seriesIndex": 1
   },
   {
-   "id": "wB31GhJ0S-E",
-   "title": "The Life of David:  David's Flee of Insanity",
+   "id": "dFTqoihJy9o",
+   "title": "The Life of David:  David's Plan Put into Motion",
    "publishDate": "2026-03-09T21:24:14Z",
-   "lengthSeconds": 2250,
-   "scripture": "1 Samuel 21",
+   "lengthSeconds": 2332,
+   "scripture": "1 Samuel 20:18-29",
    "series": "The Life of David",
-   "seriesIndex": 15
+   "seriesIndex": 13
   },
   {
    "id": "TOPlyP8BIUY",
@@ -354,6 +354,16 @@
    "scripture": "Judges",
    "series": "Judges",
    "seriesIndex": null
+  },
+  {
+   "id": "2mmt7aMXqOg",
+   "title": "Christ Cleanses the Temple",
+   "publishDate": "2021-04-11T20:00:00Z",
+   "lengthSeconds": 2280,
+   "scripture": "John 2:13-25",
+   "series": "The Life of Christ",
+   "seriesIndex": 13,
+   "speaker": "Mike Morrison"
   },
   {
    "id": "Tmltojyc9xM",

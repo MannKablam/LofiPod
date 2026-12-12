@@ -29,12 +29,26 @@ Selection:
     with a description — uJaxJWtYixE, 1 s longer, has no publish date)
     and "Visitors of the Newborn King";
   - never the 2020 piano recital or the "Broyles - Brazil" missionary
-    update (kind != sermon).
+    update (kind != sermon);
+  - archive posts that carry NO audio but whose sermon is on YouTube
+    (ARCHIVE_POSTS_WITHOUT_AUDIO): the inventory matches them to their post,
+    so the "no archive match" rule alone would drop them. Their date,
+    passage, series and speaker come from the post (the speaker IS known
+    there), and the date follows the archive's own service-date rule (PM
+    service = 16:00 America/New_York) so they sort with the archive.
+
+Series order: the after-archive sermons were uploaded in one March 2026
+catch-up batch, not always in sermon order (Life of David #15 went up
+before #13). Within each numbered series the batch's real upload times are
+re-assigned in seriesIndex order, so date-ordered lists and autoplay walk
+a series 1, 2, 3... The set of timestamps is unchanged; only which sermon
+carries which one.
 
 Output fields per item: id, title (as published, series prefix and double
 spaces kept — the app tidies), publishDate (UTC, ISO-8601), lengthSeconds,
 scripture (chapter.verse turned into chapter:verse; non-passages such as
-"the Gospels" become null), series, seriesIndex. Items are newest first.
+"the Gospels" become null), series, seriesIndex, and speaker only when a
+source actually names the preacher. Items are newest first.
 
 Deterministic: same input, same bytes (no timestamps of its own; LF line
 endings; fixed key order). Fails loudly when the inventory no longer looks
@@ -64,7 +78,21 @@ EXPECTED_OLDER = {"NBe8AHlNxYo", "Tmltojyc9xM"}
 NEAR_DUPLICATE_PAIRS = [("MRe2OzOjq28", "MhCVozMKW9k"), ("VFF5oJD_sKs", "A17pN3NMc1M")]
 # Books the descriptions cite; anything else is reported so a new book is
 # a deliberate addition, not a silent pass-through.
-KNOWN_BOOKS = {"1 Samuel", "1 Peter", "Judges"}
+KNOWN_BOOKS = {"1 Samuel", "1 Peter", "Judges", "John"}
+# Archive posts with no audio whose sermon exists only on YouTube. Values come
+# from the post (speaker, series line) and the preaching date (PM = 16:00
+# America/New_York, the archive's rule); the Gospel of John kabod pack lists
+# the same video under the same guid (yt:<id>), so progress is shared.
+ARCHIVE_POSTS_WITHOUT_AUDIO = {
+    "2mmt7aMXqOg": {
+        "title": "Christ Cleanses the Temple",
+        "publishDate": "2021-04-11T20:00:00Z",
+        "scripture": "John 2:13-25",
+        "series": "The Life of Christ",
+        "seriesIndex": 13,
+        "speaker": "Mike Morrison",
+    },
+}
 
 ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
 CHAPTER_DOT_VERSE = re.compile(r"(\d)\.(\d)")
@@ -108,7 +136,7 @@ def item_out(it: dict) -> dict:
     if date is None:
         fail(f"{vid}: no publishDate")
     series = it.get("descSeries") or it.get("seriesFromTitle")
-    return {
+    out = {
         "id": vid,
         "title": it["title"],
         "publishDate": date,
@@ -117,6 +145,44 @@ def item_out(it: dict) -> dict:
         "series": series,
         "seriesIndex": it.get("descSeriesIndex"),
     }
+    if it.get("speaker"):
+        out["speaker"] = it["speaker"]
+    return out
+
+
+def audio_less_post_item(vid: str, inv_item: dict) -> dict:
+    """An archive post without audio, completed from ARCHIVE_POSTS_WITHOUT_AUDIO."""
+    meta = ARCHIVE_POSTS_WITHOUT_AUDIO[vid]
+    sq = inv_item.get("squarespace") or {}
+    if inv_item.get("kind") != "sermon" or sq.get("title") != meta["title"]:
+        fail(f"{vid}: no longer matches its audio-less archive post {meta['title']!r}")
+    if sq.get("audioLengthSec"):
+        fail(f"{vid}: its archive post now has audio; drop it from ARCHIVE_POSTS_WITHOUT_AUDIO")
+    merged = dict(inv_item)
+    merged.update({
+        "title": meta["title"],
+        "publishDate": meta["publishDate"].replace("Z", "+00:00"),
+        "descScripture": meta["scripture"],
+        "descSeries": meta["series"],
+        "descSeriesIndex": meta["seriesIndex"],
+        "speaker": meta["speaker"],
+    })
+    return item_out(merged)
+
+
+def sequence_series(selected: list[dict]) -> None:
+    """Within each numbered series, hand the real upload times out in seriesIndex order."""
+    by_series: dict[str, list[dict]] = {}
+    for s in selected:
+        if s.get("series") and s.get("seriesIndex"):
+            by_series.setdefault(s["series"], []).append(s)
+    for series, group in by_series.items():
+        indices = [s["seriesIndex"] for s in group]
+        if len(set(indices)) != len(indices):
+            fail(f"series {series!r} has repeated seriesIndex values")
+        dates = sorted(s["publishDate"] for s in group)
+        for s, d in zip(sorted(group, key=lambda s: s["seriesIndex"]), dates):
+            s["publishDate"] = d
 
 
 def main(argv: list[str]) -> None:
@@ -154,6 +220,11 @@ def main(argv: list[str]) -> None:
             fail(f"duplicate pair {dropped}/{kept} not in inventory")
 
     selected = [item_out(it) for it in after + older]
+    for vid in ARCHIVE_POSTS_WITHOUT_AUDIO:
+        if vid not in by_id:
+            fail(f"{vid} missing from the inventory")
+        selected.append(audio_less_post_item(vid, by_id[vid]))
+    sequence_series(selected)
     ids = [s["id"] for s in selected]
     if len(set(ids)) != len(ids):
         fail("duplicate ids in selection")

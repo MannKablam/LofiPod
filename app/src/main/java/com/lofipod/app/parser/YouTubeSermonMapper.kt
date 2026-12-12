@@ -48,6 +48,9 @@ object YouTubeSermonMapper {
      */
     internal const val SOURCE_LINE = "From the church's YouTube channel, which does not name the preacher."
 
+    /** Provenance line when the preacher IS known (from the church's own post). */
+    internal const val SOURCE_LINE_NAMED = "From the church's YouTube channel."
+
     /** One item of a bundled backlog asset (see tools/build-agape-youtube.py). */
     data class BacklogItem(
         val videoId: String,
@@ -59,6 +62,11 @@ object YouTubeSermonMapper {
         val scripture: String?,
         val series: String?,
         val seriesIndex: Int?,
+        /**
+         * The preacher, only when a source names one (an archive post that
+         * lost its audio but kept its text). YouTube itself never does.
+         */
+        val speaker: String? = null,
     )
 
     /**
@@ -85,6 +93,7 @@ object YouTubeSermonMapper {
                 seriesIndex = if (o.has("seriesIndex") && !o.isNull("seriesIndex")) {
                     o.optInt("seriesIndex", 0).takeIf { it > 0 }
                 } else null,
+                speaker = o.str("speaker"),
             )
         }
         return out
@@ -102,6 +111,7 @@ object YouTubeSermonMapper {
             scripture = normalizeScripture(item.scripture),
             series = item.series ?: titleSeries,
             seriesIndex = item.seriesIndex,
+            speaker = item.speaker,
         )
     }
 
@@ -138,6 +148,7 @@ object YouTubeSermonMapper {
         scripture: String?,
         series: String?,
         seriesIndex: Int?,
+        speaker: String? = null,
     ): Episode {
         val seriesLine = when {
             series == null -> null
@@ -150,17 +161,24 @@ object YouTubeSermonMapper {
             guid = YtUri.guid(videoId),
             feedUrl = feedUrl,
             title = title,
-            description = listOfNotNull(scripture, seriesLine, SOURCE_LINE).joinToString("\n"),
+            // Lead with the person when known, then the passage — the same
+            // order the archive's descriptions use, so ScriptureIndexer and
+            // the study sheet read both feeds alike.
+            description = listOfNotNull(
+                speaker, scripture, seriesLine,
+                if (speaker != null) SOURCE_LINE_NAMED else SOURCE_LINE,
+            ).joinToString("\n"),
             pubDateMillis = publishedMillis,
             audioUrl = YtUri.audioUrl(videoId),
             audioMimeType = AUDIO_MIME,
             durationSeconds = durationSeconds?.takeIf { it > 0 },
             episodeArtworkUrl = YtUri.thumbnailUrl(videoId),
             audioByteSize = null,
-            // Scripture only: unlike the archive's "speaker · passage", there
-            // is no speaker to put first.
-            byline = scripture,
-            speaker = null,
+            // "speaker · passage" like the archive when a source names the
+            // preacher; otherwise the passage alone (YouTube names nobody,
+            // and guessing would mislabel guest sermons).
+            byline = listOfNotNull(speaker, scripture).joinToString(" · ").ifEmpty { null },
+            speaker = speaker,
         )
     }
 
