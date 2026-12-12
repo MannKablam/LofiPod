@@ -2,6 +2,113 @@
 
 Running notes on what's changed and why. Newest at top.
 
+## v0.11.6-dev — Durable progress, car-PLAY guard, audio stability, live feeds, Agape (2026-12-12)
+
+Answers the "it never seems like it finishes" report and the bug list
+that followed it (car replays a finished episode, crackles/dropouts
+that worsen over time, notes stuck at 25, slow refresh, new episodes
+not showing) plus search-to-queue, immersive play and the Agape Baptist
+Church archive. Four parallel workstreams, an adversarial review
+(16 confirmed findings fixed), then an emulator pass on a real v22
+install.
+
+**Durable progress (DB v23)**
+- `episode_state.furthestMs` (furthest point genuinely reached) and
+  `completedAt` (durable played flag). "Played" is stored, not guessed
+  from an overwritable playhead: a replay, cold-start restore, car
+  reconnect or stray seek no longer un-finishes an episode. Every
+  surface reads it (list, hide-played, Metrics, auto-archive,
+  auto-download expiry, kabod order, feed-next, canon order).
+- Migration backfills from the old 5 s rule, the playhead and the
+  playback checkpoints; it also RESTORES completions the old model had
+  already erased (a session checkpoint inside the old end window), and
+  a one-time pass raises furthest from the replay heatmap.
+- FurthestTracker counts continuous listening only: rewinds never lower
+  the mark; a forward jump counts after 30 s of listening where it
+  landed.
+- Episodes rows update live: "Reached 56:29 of 1:02:50" + hairline,
+  "Finished", "Finished · now at 5:31" (a replay in progress, which
+  resumes instead of restarting), parked finished = check + "Replay".
+  Rows read by guid, so older feedUrl rows keep their state.
+- Player: furthest notch + faint fill, "Return to 4:44" chip (> 60 s
+  behind), Details shows furthest / finished date and the episode's own
+  speaker.
+- Mini player bar is drag-only (a tap no longer seeks).
+- Mark unplayed on the loaded finished episode rewinds it (and sticks
+  through swipe-away); bulk Undo restores the live player.
+- Backup schema 9 (furthest, completion, one-off EQ) with merge-on-import.
+- REPLACE races removed (heart/archive/mark writes no longer clobber
+  position saves).
+
+**Car / Bluetooth PLAY on a finished episode**
+- Media3 rewinds an ENDED player on PLAY (`seekToDefaultPosition`) —
+  that was the car replay. A FinishedEndGuard ForwardingPlayer +
+  `onMediaButtonEvent` route external PLAY at a parked finished end to
+  the advance chain (canon -> queue -> kabod -> feed-next, as an
+  autoplay); nothing next = stay quiet. PAUSE never intercepted; in-app
+  and notification play replay from 0 whatever the player state.
+- Cold start restores a finished episode parked 1.5 s before its end.
+- Forced end (arm E) keeps the sleep timer; expiry during a rebuffer
+  fires instead of standing down; the end-wedge ladder resets on a
+  replay of the same episode.
+- Every attempt logged as `remote_play_at_end` with the caller.
+
+**Audio stability**
+- Downloader state writes atomic (a parallel progress tick could erase
+  a COMPLETED, so playback never switched to the file); one download
+  observer per process (it leaked one per controller rebuild — the
+  "worse the longer it runs" duplicate handoffs).
+- Stream->file handoff single-flight and deferred to a natural boundary
+  (rebuffer / seek / settled pause / reload); file->stream only when
+  the file is really gone; cold-start restore loads the downloaded file
+  directly. The sweep never deletes the episode being started.
+- DSP: format switches in onFlush, serialized conflated FIR synthesis
+  (no concurrent native transforms, buffers freed), 8 ms raised-cosine
+  fades at silence-skip splices.
+- Watchdog acts only when decoded audio stopped flowing; network
+  rebuffering on streams is no longer "recovered" by seeking.
+- Analyzer paced to 20x realtime while playing; ad matcher on the
+  lowest-priority thread with bounded memory. Video tracks disabled.
+- Diagnostics persist across restarts; underrun windows flush on a real
+  stop; AudioTrack init entries deduped; health snapshot on audio /
+  stall / handoff entries.
+
+**Feeds**
+- One live feed store: each feed publishes the moment it lands (refresh
+  AND cold-start hydration — the catalog no longer sits on "Loading
+  feeds 0 / N" until the slowest cache file decodes; ~16-23 s -> cards
+  at first paint on the emulator).
+- Conditional GET (ETag / Last-Modified / body SHA-256); single-flight
+  refresh; foreground refresh when > 30 min stale; FeedRefreshWorker
+  every 6 h; failed feeds keep their card with a chip.
+- "N new" badge counts first-seen time, not pubDate; autoplay no longer
+  clears it. Scripture tagging only on new/changed episodes, pending
+  flag durable before the cache write.
+
+**Notes, search, immersive**
+- Notes browser: all notes load (collectLatest cancelled the page load
+  and left `loading` stuck) with keyset paging.
+- Search results: queue toggle with "Queued" + Undo, long-press Play next.
+- Tap the Player artwork for a true-black immersive stage (kntx Mass
+  Share style): status bar hidden, ghost controls, big thin clock,
+  furthest tick for the live episode, 60 min keep-awake cap.
+
+**Agape Baptist Church (Mebane NC)**
+- New source read on-device from the church's Squarespace sermon
+  archive: 394 sermons, 2019-11-17 (Mike Morrison's first) to
+  2024-11-03, guests labeled ("Jake Rivers · Psalm 1"), exact lengths,
+  resumable first walk that never badges backfill. Later sermons exist
+  only on YouTube and can't be played.
+
+**Verified on the emulator (API 35, upgraded from a real v22 install)**:
+migration (completions restored, one backfill entry), car PLAY at a
+parked end (session command, MEDIA_PLAY, PLAY_PAUSE: stays put / advances
+to the queued episode), cold restore + car PLAY, in-app replay from 0,
+mini bar tap vs drag, row states, Return chip, notes 120/120, search
+queue + Undo, immersive enter/exit, Agape list + guest labels, deferred
+stream->file handoff. Not verifiable here: audio quality by ear, the
+real car's caller identity (diagnostics will show it), FeedRefreshWorker.
+
 ## v0.11.5-dev — End-wedge watchdog arm: episodes END even when the pipeline won't say so (2026-07-23)
 
 Third strike on the field report that outlived two fixes: on the real
