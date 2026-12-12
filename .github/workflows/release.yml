@@ -39,6 +39,11 @@ jobs:
           java-version: '17'
 
       - uses: android-actions/setup-android@v3
+        # v3 installs the legacy `tools` package by default, which Google
+        # stopped serving in 2026 ("Failed to find package 'tools'"), so
+        # the whole step failed. platform-tools is all this build needs.
+        with:
+          packages: 'platform-tools'
 
       - uses: gradle/actions/setup-gradle@v4
 
