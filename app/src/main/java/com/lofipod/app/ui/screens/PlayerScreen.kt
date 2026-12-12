@@ -1747,12 +1747,25 @@ private fun DetailsTab(episodeGuid: String?, controller: PlayerController) {
         app.db.episodeStateDao().observe(episodeGuid).collect { progressRow = it }
     }
 
-    LaunchedEffect(episodeGuid) {
+    // The feed the shown episode is PLAYING from, when it is the loaded
+    // item (its MediaItem feed extra). A sermon cross-listed in a church
+    // feed and a kabod pack shares one guid (spec amendment A1) and its
+    // state row keeps whichever feed created it, so the row can't say
+    // which context the listener is in. Null for a preview or a legacy
+    // item; the state row's feed answers then.
+    val liveState by controller.state.collectAsState()
+    val playedFromFeedUrl = liveState.currentFeedUrl
+        ?.takeIf { liveState.currentEpisodeGuid == episodeGuid && it.isNotBlank() }
+    var contextFeedUrl by remember(episodeGuid) { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(episodeGuid, playedFromFeedUrl) {
         val state = withContext(Dispatchers.IO) { app.db.episodeStateDao().get(episodeGuid) }
-        val pod = state?.let { app.repo.cached(it.feedUrl) }
+        val feedUrl = playedFromFeedUrl ?: state?.feedUrl
+        val pod = feedUrl?.let { app.repo.cached(it) }
         val ep = pod?.episodes?.find { it.guid == episodeGuid }
         val km = withContext(Dispatchers.IO) { app.db.episodeKabodDao().get(episodeGuid) }
         kabodMeta = km
+        contextFeedUrl = feedUrl
         details = EpisodeDetails(
             episode = ep,
             podcastTitle = pod?.title,
@@ -1760,8 +1773,16 @@ private fun DetailsTab(episodeGuid: String?, controller: PlayerController) {
             // speaker first (a multi-preacher pack's channel author is just
             // "Various preachers"; the DB row also answers when the pack
             // isn't in the repo cache and `ep` is null), then the feed's
-            // own (Agape's guest preachers), else the channel author.
-            podcastAuthor = km?.speaker?.takeIf { it.isNotBlank() } ?: ep?.speaker ?: pod?.author,
+            // own (Agape's guest preachers), else the channel author —
+            // never for a YouTube upload, whose channel doesn't say who
+            // preached (spec W3: no speaker rather than a guess).
+            podcastAuthor = com.lofipod.app.data.PreacherFilter.creditedSpeaker(
+                kabodSpeaker = km?.speaker,
+                packSpeaker = null,
+                episodeSpeaker = ep?.speaker,
+                channelAuthor = pod?.author,
+                isYouTube = com.lofipod.app.youtube.YtUri.isYouTube(ep?.audioUrl ?: state?.audioUrl),
+            ),
             durationMs = state?.durationMs ?: 0L,
         )
     }
@@ -1799,9 +1820,13 @@ private fun DetailsTab(episodeGuid: String?, controller: PlayerController) {
         // Kabod metadata: scripture passage + part number, when present.
         // Surfaced here (rather than only in the Transcript tab) so users
         // browsing the Details tab see the sermon's scripture at a glance.
+        // "Part N" only in the pack's own context (spec A1): the same
+        // sermon played from its church feed isn't part N of anything
+        // there, so it shows just the scripture.
         kabodMeta?.let { km ->
+            val inPack = com.lofipod.app.data.PreacherFilter.isPackContext(contextFeedUrl, km.packId)
             val parts = listOfNotNull(
-                km.partNumber?.let { "Part $it" },
+                km.partNumber?.takeIf { inPack }?.let { "Part $it" },
                 km.scripture,
             )
             if (parts.isNotEmpty()) {
@@ -1843,7 +1868,6 @@ private fun DetailsTab(episodeGuid: String?, controller: PlayerController) {
         // Embedded ID3 chapters (v0.11), when the CURRENT item carries
         // them and this Details tab is showing that item. Tap to seek —
         // controller.seekTo is latency-compensated.
-        val liveState by controller.state.collectAsState()
         if (liveState.currentEpisodeGuid == episodeGuid && liveState.chapters.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
             Text("Chapters", style = MaterialTheme.typography.titleSmall)

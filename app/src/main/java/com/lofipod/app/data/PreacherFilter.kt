@@ -111,6 +111,79 @@ object PreacherFilter {
     fun isPackContext(playedFromFeedUrl: String?, packId: String): Boolean =
         playedFromFeedUrl == null || playedFromFeedUrl == packFeedUrl(packId)
 
+    /**
+     * The feed the most recently STARTED play ran under (Settings key
+     * `last_play_feed`, written by every PlayerController.playEpisode). A
+     * cross-listed sermon's episode_state.feedUrl keeps whichever feed
+     * created the row (A1) and is deliberately never rewritten — feed
+     * lists, auto-archive and Metrics group on it — so this one record is
+     * what lets a cold-start restore come back in the context the listener
+     * was actually in.
+     */
+    data class PlayedFrom(val guid: String, val feedUrl: String)
+
+    /**
+     * `<guid length>:<guid><feedUrl>` — length-prefixed so no character a
+     * guid or URL may contain can break the split.
+     */
+    fun encodePlayedFrom(p: PlayedFrom): String = "${p.guid.length}:${p.guid}${p.feedUrl}"
+
+    /** Inverse of [encodePlayedFrom]; null for absent or malformed values. */
+    fun decodePlayedFrom(raw: String?): PlayedFrom? {
+        if (raw.isNullOrEmpty()) return null
+        val colon = raw.indexOf(':')
+        if (colon <= 0) return null
+        val len = raw.substring(0, colon).toIntOrNull() ?: return null
+        val start = colon + 1
+        // A non-empty guid AND a non-empty feed after it.
+        if (len <= 0 || start + len >= raw.length) return null
+        return PlayedFrom(raw.substring(start, start + len), raw.substring(start + len))
+    }
+
+    /**
+     * Which feed [guid] is being played under, for the play paths that
+     * rebuild an episode from its state row (retry chip, note / history
+     * jumps, "Return to", cold-start restore). In order: the live
+     * MediaItem's feed extra when [guid] is the loaded item ([liveGuid] /
+     * [liveFeedUrl]) — what the listener actually tapped; then the
+     * last-started play's record when it names [guid]; then the state
+     * row's feedUrl ([stateFeedUrl], may be null).
+     */
+    fun playedFromFeedUrl(
+        guid: String,
+        liveGuid: String?,
+        liveFeedUrl: String?,
+        lastPlay: PlayedFrom?,
+        stateFeedUrl: String?,
+    ): String? {
+        if (liveGuid == guid && !liveFeedUrl.isNullOrBlank()) return liveFeedUrl
+        if (lastPlay != null && lastPlay.guid == guid && lastPlay.feedUrl.isNotBlank()) {
+            return lastPlay.feedUrl
+        }
+        return stateFeedUrl
+    }
+
+    /**
+     * Speaker credit for the study sheet and the player's Details tab:
+     * the pack item's speaker, then the pack's, then the episode's own,
+     * then the channel author — except for a YouTube episode
+     * ([isYouTube]) with no named speaker: a church channel's uploads
+     * don't say who preached, so crediting the channel author would be a
+     * guess (spec W3: "speaker = null, do not guess"). Blank values never
+     * count as a credit.
+     */
+    fun creditedSpeaker(
+        kabodSpeaker: String?,
+        packSpeaker: String?,
+        episodeSpeaker: String?,
+        channelAuthor: String?,
+        isYouTube: Boolean,
+    ): String? =
+        kabodSpeaker?.takeIf { it.isNotBlank() }
+            ?: packSpeaker?.takeIf { it.isNotBlank() }
+            ?: episodeSpeaker?.takeIf { it.isNotBlank() }
+            ?: channelAuthor?.takeIf { it.isNotBlank() && !isYouTube }
+
     /** A pack part as the part-order walk sees it (episode_kabod row). */
     data class PartCandidate(val guid: String, val partNumber: Int?, val speaker: String?)
 
@@ -143,7 +216,8 @@ object PreacherFilter {
      * One canon-order autoplay candidate. [packId]/[speaker] come from its
      * episode_kabod row (null for plain feed episodes); [playFeedUrl] is
      * the feed it would play under (episode_state.feedUrl, null when the
-     * episode has no state row yet).
+     * episode has no state row yet — a pack item is then built from its
+     * pack and plays as the pack's part, so the pack's rules apply).
      */
     data class CanonCandidate(
         val guid: String,
@@ -162,9 +236,39 @@ object PreacherFilter {
     fun firstVisibleCanonCandidate(
         candidates: List<CanonCandidate>,
         hiddenForPack: (packId: String) -> Set<String>,
-    ): CanonCandidate? = candidates.firstOrNull { c ->
-        val packId = c.packId ?: return@firstOrNull true
-        if (!isPackContext(c.playFeedUrl, packId)) return@firstOrNull true
-        isVisible(c.speaker, hiddenForPack(packId))
+    ): CanonCandidate? = candidates.firstOrNull { isVisibleCanonCandidate(it, hiddenForPack) }
+
+    /** [firstVisibleCanonCandidate]'s rule for one candidate. */
+    fun isVisibleCanonCandidate(
+        c: CanonCandidate,
+        hiddenForPack: (packId: String) -> Set<String>,
+    ): Boolean {
+        val packId = c.packId ?: return true
+        if (!isPackContext(c.playFeedUrl, packId)) return true
+        return isVisible(c.speaker, hiddenForPack(packId))
+    }
+
+    /**
+     * First candidate (already in canon order) that is visible AND
+     * playable, with what [resolve] built for it. [resolve] returns null
+     * when nothing can be played for a candidate (no state row, not in its
+     * pack or any loaded feed); such a candidate is handed to
+     * [onUnplayable] and passed over for the next one instead of ending
+     * the advance. Hidden-preacher candidates are skipped without being
+     * resolved. Null when no candidate qualifies.
+     */
+    inline fun <T : Any> firstPlayableCanonCandidate(
+        candidates: List<CanonCandidate>,
+        noinline hiddenForPack: (packId: String) -> Set<String>,
+        onUnplayable: (CanonCandidate) -> Unit,
+        resolve: (CanonCandidate) -> T?,
+    ): Pair<CanonCandidate, T>? {
+        for (c in candidates) {
+            if (!isVisibleCanonCandidate(c, hiddenForPack)) continue
+            val playable = resolve(c)
+            if (playable != null) return c to playable
+            onUnplayable(c)
+        }
+        return null
     }
 }

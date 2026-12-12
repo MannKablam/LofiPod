@@ -83,10 +83,34 @@ class PlayerController(private val context: Context) {
     private var pausedGuid: String? = null
     @Volatile private var smartResumeEnabled = true
 
+    /**
+     * This process's most recently started play (guid + the feed it was
+     * started from), set synchronously by [playEpisode] and persisted to
+     * [com.lofipod.app.data.Settings.lastPlayFeed] by the one collector in
+     * init — one writer, so two quick plays can't land out of order. Read
+     * through [lastPlayFeedRecord], which prefers this over the store.
+     */
+    private val lastPlayFeed =
+        kotlinx.coroutines.flow.MutableStateFlow<com.lofipod.app.data.PreacherFilter.PlayedFrom?>(null)
+
     init {
         scope.launch {
             com.lofipod.app.data.Settings(context.applicationContext)
                 .smartResumeEnabled.collect { smartResumeEnabled = it }
+        }
+        scope.launch(Dispatchers.IO) {
+            val settings = com.lofipod.app.data.Settings(context.applicationContext)
+            lastPlayFeed.collect { p ->
+                if (p == null) return@collect
+                try {
+                    settings.setLastPlayFeed(p.guid, p.feedUrl)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // Best effort: a lost write only costs the restore its
+                    // played-from context (it falls back to the state row).
+                }
+            }
         }
         // Chapters arrive from the service side whenever tracks change;
         // re-push so late-arriving chapters refresh PlayerState.
@@ -503,13 +527,28 @@ class PlayerController(private val context: Context) {
             // A play that started while the row was being read owns the
             // player now; restoring over it would also park the wrong item.
             if (c.currentMediaItem != null) return@launch
+            // The feed the listener last played this guid FROM (spec A1): a
+            // cross-listed sermon's state row keeps whichever feed created
+            // it, so restoring with state.feedUrl could flip a pack part
+            // into its church feed's context (or back) — wrong autoplay
+            // order, wrong back-nav. The last-play record answers when it
+            // names this guid; otherwise the row's feed, as before.
+            val lastPlay = lastPlayFeedRecord()
+            if (controller == null || c.currentMediaItem != null) return@launch
+            val playedFrom = com.lofipod.app.data.PreacherFilter.playedFromFeedUrl(
+                guid = state.guid,
+                liveGuid = null,
+                liveFeedUrl = null,
+                lastPlay = lastPlay,
+                stateFeedUrl = state.feedUrl,
+            ) ?: state.feedUrl
             // Reuse the episode_state row to reconstruct the Episode (same
             // pattern as [episodeFromState]). Description / pubDate / mime
             // / duration aren't persisted there but Player only needs the
             // identity + uri + display metadata to render correctly.
             val ep = Episode(
                 guid = state.guid,
-                feedUrl = state.feedUrl,
+                feedUrl = playedFrom,
                 title = state.title,
                 description = null,
                 pubDateMillis = null,
@@ -547,7 +586,7 @@ class PlayerController(private val context: Context) {
             // refreshed, the stored value can be stale or null. Refresh
             // against the live podcast cache (cheap — in-memory lookup,
             // already hydrated by repo.hydrateFromDisk on startup).
-            val livePod = app.repo.cached(state.feedUrl)
+            val livePod = app.repo.cached(playedFrom)
             val livePodArt = livePod?.artworkUrl
             val liveEpArt = livePod?.episodes?.find { it.guid == state.guid }?.episodeArtworkUrl
             val art = liveEpArt ?: livePodArt ?: state.artworkUrl
@@ -607,11 +646,51 @@ class PlayerController(private val context: Context) {
             // it — so resuming via the restored mini-player ran at 1.0× until
             // the user manually re-set the speed.
             val speedOverride = withContext(Dispatchers.IO) {
-                podcastStateDao.get(state.feedUrl)?.defaultSpeed
+                podcastStateDao.get(playedFrom)?.defaultSpeed
             }
             applyFeedSpeedOverride(c, speedOverride)
         }
     }
+
+    /**
+     * The last-started play's (guid, feed): this process's own record when
+     * it has started anything, else the persisted one from an earlier
+     * process ([com.lofipod.app.data.Settings.lastPlayFeed]); null if none
+     * or unreadable.
+     */
+    private suspend fun lastPlayFeedRecord(): com.lofipod.app.data.PreacherFilter.PlayedFrom? {
+        lastPlayFeed.value?.let { return it }
+        return withContext(Dispatchers.IO) {
+            try {
+                com.lofipod.app.data.Settings(context.applicationContext).lastPlayFeed.first()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+        }
+    }
+
+    /**
+     * The feed [guid] is being played under for a play path that rebuilds
+     * the episode from its state row (retry chip, jumps, "Return to"):
+     * [com.lofipod.app.data.PreacherFilter.playedFromFeedUrl] over the live
+     * item, the last-play record and [stateFeedUrl]. [liveGuid] /
+     * [liveFeedUrl] are the loaded item as the caller saw it when the
+     * action was taken.
+     */
+    private suspend fun playedFromFeedUrlFor(
+        guid: String,
+        liveGuid: String?,
+        liveFeedUrl: String?,
+        stateFeedUrl: String,
+    ): String = com.lofipod.app.data.PreacherFilter.playedFromFeedUrl(
+        guid = guid,
+        liveGuid = liveGuid,
+        liveFeedUrl = liveFeedUrl,
+        lastPlay = if (liveGuid == guid && !liveFeedUrl.isNullOrBlank()) null else lastPlayFeedRecord(),
+        stateFeedUrl = stateFeedUrl,
+    ) ?: stateFeedUrl
 
     /**
      * Apply a per-podcast default-speed override to the live player,
@@ -997,6 +1076,13 @@ class PlayerController(private val context: Context) {
         // rewritten on the way out (below).
         val outgoingWasParked = AutoplayConfirmBridge.isParkedFinished(outgoingForLog)
         AutoplayConfirmBridge.clearParkedFinished()
+        // Played-from record (spec A1): which feed this guid is being
+        // played FROM, for the cold-start restore and the rebuild-from-
+        // state play paths. episode_state.feedUrl is left alone on purpose
+        // (feed lists, auto-archive and Metrics group on it).
+        if (ep.guid.isNotEmpty() && ep.feedUrl.isNotEmpty()) {
+            lastPlayFeed.value = com.lofipod.app.data.PreacherFilter.PlayedFrom(ep.guid, ep.feedUrl)
+        }
         scope.launch {
             // 1. Outgoing item: persist position + (optionally) record session_end checkpoint.
             val outgoingId = c.currentMediaItem?.mediaId
@@ -1527,10 +1613,19 @@ class PlayerController(private val context: Context) {
      */
     fun retryCurrentEpisode() {
         val c = controller ?: return
-        val guid = c.currentMediaItem?.mediaId ?: return
+        val item = c.currentMediaItem ?: return
+        val guid = item.mediaId
+        // The feed the failing item is being played FROM (its extra), not
+        // the state row's: a cross-listed sermon (spec A1) retried from
+        // the pack must stay a pack part, and vice versa.
+        val liveFeed = item.mediaMetadata.extras?.getString(EXTRA_FEED_URL)
+        val liveArtist = item.mediaMetadata.artist?.toString()
         scope.launch {
-            val ep = episodeFromState(guid) ?: return@launch
-            playEpisode(ep, podcastTitle = podcastTitleFor(ep.feedUrl), podcastArt = ep.episodeArtworkUrl)
+            val fromState = episodeFromState(guid) ?: return@launch
+            val feed = playedFromFeedUrlFor(guid, guid, liveFeed, fromState.feedUrl)
+            val ep = if (feed == fromState.feedUrl) fromState else fromState.copy(feedUrl = feed)
+            val title = podcastTitleFor(feed).ifEmpty { liveArtist.orEmpty() }
+            playEpisode(ep, podcastTitle = title, podcastArt = ep.episodeArtworkUrl)
         }
     }
 
@@ -2761,15 +2856,29 @@ class PlayerController(private val context: Context) {
      */
     private fun surfaceYouTubeFailure(guid: String, uri: android.net.Uri) {
         // Called after a suspension: the user may have moved on already.
-        if (controller?.currentMediaItem?.mediaId != guid) return
+        val c = controller ?: return
+        if (c.currentMediaItem?.mediaId != guid) return
         val failure = youTubeFailureFor(uri) ?: return
         val key = "$guid|${failure.kind}"
         val now = System.currentTimeMillis()
+        // The chip always carries the reason.
         lastError = failure.userMessage
-        if (key != lastYtSnackKey || now - lastYtSnackAtMs > YT_SNACK_REPEAT_MS) {
+        // The snackbar only for a play somebody asked for (a tap, an
+        // autoplay, a car PLAY — Media3 keeps playWhenReady true through
+        // the fatal error). The cold-start restore only prepares the last
+        // episode, and a passive load failing there is not news. The
+        // dedupe stamp moves only when a message actually went out (a
+        // player screen is collecting — replay is 0, so with nobody
+        // collecting the emit is dropped): stamping a dropped or
+        // unrequested one would swallow the snackbar of the user's own
+        // failing play of this item for the next [YT_SNACK_REPEAT_MS].
+        if (c.playWhenReady &&
+            (key != lastYtSnackKey || now - lastYtSnackAtMs > YT_SNACK_REPEAT_MS) &&
+            _transientMessages.subscriptionCount.value > 0 &&
+            _transientMessages.tryEmit(failure.userMessage)
+        ) {
             lastYtSnackKey = key
             lastYtSnackAtMs = now
-            _transientMessages.tryEmit(failure.userMessage)
         }
         pushState()
     }
@@ -3346,9 +3455,21 @@ class PlayerController(private val context: Context) {
      * one-tap return.
      */
     fun jumpToPosition(targetGuid: String, targetPositionMs: Long) {
+        jumpToPosition(targetGuid, targetPositionMs, targetPlayedFrom = null)
+    }
+
+    /**
+     * [jumpToPosition] with the feed [targetGuid] should play under when
+     * the caller knows it ([consumePendingReturn]: the feed the "Return
+     * to" episode was playing from when the jump left it). Null resolves
+     * it like the other rebuild-from-state paths ([playedFromFeedUrlFor]).
+     */
+    private fun jumpToPosition(targetGuid: String, targetPositionMs: Long, targetPlayedFrom: String?) {
         val c = controller ?: return
         AutoplayConfirmBridge.clearParkedFinished()
-        val currentGuid = c.currentMediaItem?.mediaId
+        val currentItem = c.currentMediaItem
+        val currentGuid = currentItem?.mediaId
+        val currentFeed = currentItem?.mediaMetadata?.extras?.getString(EXTRA_FEED_URL)
         val currentPos = if (currentGuid != null) c.currentPosition else 0L
 
         if (currentGuid != null && currentPos > 0) {
@@ -3366,7 +3487,8 @@ class PlayerController(private val context: Context) {
             _pendingReturn.value = PendingReturn(
                 guid = currentGuid,
                 positionMs = currentPos,
-                createdAt = System.currentTimeMillis()
+                createdAt = System.currentTimeMillis(),
+                feedUrl = currentFeed,
             )
         }
 
@@ -3376,9 +3498,11 @@ class PlayerController(private val context: Context) {
         } else {
             scope.launch {
                 val state = withContext(Dispatchers.IO) { dao.get(targetGuid) } ?: return@launch
+                val feed = targetPlayedFrom?.takeIf { it.isNotBlank() }
+                    ?: playedFromFeedUrlFor(targetGuid, currentGuid, currentFeed, state.feedUrl)
                 val ep = Episode(
                     guid = state.guid,
-                    feedUrl = state.feedUrl,
+                    feedUrl = feed,
                     title = state.title,
                     description = null,
                     pubDateMillis = null,
@@ -3389,7 +3513,7 @@ class PlayerController(private val context: Context) {
                 )
                 playEpisode(
                     ep,
-                    podcastTitle = podcastTitleFor(state.feedUrl),
+                    podcastTitle = podcastTitleFor(feed),
                     podcastArt = state.artworkUrl,
                     forcedStartMs = targetPositionMs
                 )
@@ -3411,7 +3535,9 @@ class PlayerController(private val context: Context) {
     fun consumePendingReturn() {
         val pr = _pendingReturn.value ?: return
         _pendingReturn.value = null
-        jumpToPosition(pr.guid, pr.positionMs)
+        // Back under the feed it was playing from when the jump left it
+        // (spec A1: a pack part must come back as a pack part).
+        jumpToPosition(pr.guid, pr.positionMs, targetPlayedFrom = pr.feedUrl)
     }
 
     fun dismissPendingReturn() { _pendingReturn.value = null }
@@ -3707,7 +3833,7 @@ class PlayerController(private val context: Context) {
         // missing.
         val ch = current.endCh ?: current.startCh ?: return false
         val v = current.endV ?: current.startV ?: 0
-        val next = nextVisibleInCanon(
+        val next = nextPlayableInCanon(
             book = current.book,
             ch = ch,
             v = v,
@@ -3720,37 +3846,52 @@ class PlayerController(private val context: Context) {
             withContext(Dispatchers.IO) { settings.setCanonAutoplayEnabled(false) }
             return false
         }
-        val ep = episodeFromState(next.guid) ?: return false
         // Canon advance is autoplay-induced — without this flag the play
         // skips the autoplay-confirmation window + the delayed auto-download
         // path, both of which exist precisely for unattended advances.
         lastPlayWasAutoplay = true
-        playEpisode(ep = ep, podcastTitle = podcastTitleFor(ep.feedUrl), podcastArt = ep.episodeArtworkUrl)
+        playEpisode(ep = next.episode, podcastTitle = next.podcastTitle, podcastArt = next.podcastArt)
         return true
     }
 
+    /** A canon-order successor, resolved into something [playEpisode] can play. */
+    private class CanonNext(val episode: Episode, val podcastTitle: String, val podcastArt: String?)
+
     /**
      * Canon-order successor of (book, [ch]:[v]) that isn't a hidden-
-     * preacher pack item, or null at the end of the book. Walks
+     * preacher pack item and can actually be played, or null at the end of
+     * the book. Walks
      * [com.lofipod.app.data.db.EpisodeScriptureDao.nextInCanonPage] page by
      * page so a run of hidden candidates (a preacher with dozens of
      * sermons hidden) can't be mistaken for the end of the book — which
      * would also switch canon autoplay off. With nothing hidden anywhere
-     * this is one LIMIT-page query and the first row, i.e. the old
+     * the first playable row of the first page wins, i.e. the old
      * nextInCanon result (now with a guid tiebreak between sermons that
      * start on the same verse).
+     *
+     * Playable ([canonCandidateEpisode]): episode_scripture rows exist for
+     * episodes nobody has touched — every kabod pack item, and RSS
+     * episodes the scripture tagger indexed — so a candidate often has no
+     * episode_state row to rebuild from. It is then built from its pack
+     * (by its episode_kabod row) or from the cached feed that lists it.
+     * One that can't be built at all is passed over for the next
+     * candidate, with a diagnostics breadcrumb; it used to end the canon
+     * advance silently and drop the listener into a date walk of the
+     * finished episode's feed.
      */
-    private suspend fun nextVisibleInCanon(
+    private suspend fun nextPlayableInCanon(
         book: String,
         ch: Int,
         v: Int,
         excludeGuid: String,
         settings: com.lofipod.app.data.Settings,
-    ): com.lofipod.app.data.db.EpisodeScriptureEntity? {
+    ): CanonNext? {
         val app = context.applicationContext as LofiPodApp
         val scriptureDao = app.db.episodeScriptureDao()
         val stored = withContext(Dispatchers.IO) { settings.hiddenSpeakers.first() }
         val hiddenByPack = HashMap<String, Set<String>>()
+        val feedIndex = CanonFeedIndex(app)
+        val unplayable = ArrayList<String>()
         var cursorCh = ch
         var cursorV = v
         var afterGuid: String? = null
@@ -3761,32 +3902,52 @@ class PlayerController(private val context: Context) {
                     excludeGuid = excludeGuid, limit = CANON_SCAN_PAGE,
                 )
             }
-            if (page.isEmpty()) return null
-            // Fast path: nobody hidden in any pack -> plain canon order.
-            if (stored.isEmpty()) return page.first()
-            val guids = page.map { it.guid }
-            val (kabodRows, playFeeds) = withContext(Dispatchers.IO) {
-                app.db.episodeKabodDao().getByGuids(guids).associateBy { it.guid } to
-                    dao.getByGuids(guids).associate { it.guid to it.feedUrl }
+            if (page.isEmpty()) {
+                recordCanonUnplayableEnd(book, unplayable)
+                return null
             }
-            for (packId in kabodRows.values.map { it.packId }.distinct()) {
-                if (packId !in hiddenByPack) {
-                    hiddenByPack[packId] = hiddenPreachersForPack(packId, stored)
+            val guids = page.map { it.guid }
+            val (kabodRows, stateRows) = withContext(Dispatchers.IO) {
+                app.db.episodeKabodDao().getByGuids(guids).associateBy { it.guid } to
+                    dao.getByGuids(guids).associateBy { it.guid }
+            }
+            // Nobody hidden in any pack -> no pack needs loading for it.
+            if (stored.isNotEmpty()) {
+                for (packId in kabodRows.values.map { it.packId }.distinct()) {
+                    if (packId !in hiddenByPack) {
+                        hiddenByPack[packId] = hiddenPreachersForPack(packId, stored)
+                    }
                 }
             }
-            val pick = com.lofipod.app.data.PreacherFilter.firstVisibleCanonCandidate(
-                page.map { s ->
+            val pick = com.lofipod.app.data.PreacherFilter.firstPlayableCanonCandidate(
+                candidates = page.map { s ->
                     val k = kabodRows[s.guid]
                     com.lofipod.app.data.PreacherFilter.CanonCandidate(
                         guid = s.guid,
                         packId = k?.packId,
                         speaker = k?.speaker,
-                        playFeedUrl = playFeeds[s.guid],
+                        playFeedUrl = stateRows[s.guid]?.feedUrl,
+                    )
+                },
+                hiddenForPack = { packId -> hiddenByPack[packId].orEmpty() },
+                onUnplayable = { unplayable.add(it.guid) },
+            ) { cand ->
+                canonCandidateEpisode(cand.guid, stateRows[cand.guid], kabodRows[cand.guid], feedIndex)
+            }
+            if (pick != null) {
+                if (unplayable.isNotEmpty()) {
+                    com.lofipod.app.diagnostics.AppDiagnostics.recordPlayback(
+                        "canon_skip",
+                        "passed over ${unplayable.size} unplayable canon candidate(s) in $book " +
+                            "(${unplayable.take(3).joinToString()}) for ${pick.first.guid}",
                     )
                 }
-            ) { packId -> hiddenByPack[packId].orEmpty() }
-            if (pick != null) return page.first { it.guid == pick.guid }
-            if (page.size < CANON_SCAN_PAGE) return null
+                return pick.second
+            }
+            if (page.size < CANON_SCAN_PAGE) {
+                recordCanonUnplayableEnd(book, unplayable)
+                return null
+            }
             val last = page.last()
             cursorCh = last.startCh ?: return null
             cursorV = last.startV ?: 0
@@ -3794,9 +3955,90 @@ class PlayerController(private val context: Context) {
         }
         recordAutoplayStop(
             "canon scan gave up after ${CANON_SCAN_MAX_PAGES * CANON_SCAN_PAGE} " +
-                "hidden-preacher candidates in $book"
+                "hidden-preacher or unplayable candidates in $book " +
+                "(${unplayable.size} unplayable)"
         )
         return null
+    }
+
+    /**
+     * The canon scan reached the end of [book] having passed over
+     * [unplayable] candidates: leave the dead end readable in diagnostics
+     * (the caller then switches canon autoplay off, as at any end of book).
+     */
+    private fun recordCanonUnplayableEnd(book: String, unplayable: List<String>) {
+        if (unplayable.isEmpty()) return
+        recordAutoplayStop(
+            "canon: no playable episode left in $book; ${unplayable.size} candidate(s) " +
+                "had no state row and were in no loaded pack or feed " +
+                "(${unplayable.take(3).joinToString()})"
+        )
+    }
+
+    /**
+     * Something to play for canon candidate [guid], or null when there is
+     * no way to build one:
+     *  1. its episode_state row ([state]) — the feed it was played under
+     *     before, exactly as the canon advance always did;
+     *  2. else its pack, by its episode_kabod row ([kabod]) — the bundled
+     *     pack lists it, and the play runs in pack context (spec A1: a
+     *     cross-listed sermon reached this way is the pack's part);
+     *  3. else whichever hydrated feed lists the guid ([feedIndex]).
+     */
+    private suspend fun canonCandidateEpisode(
+        guid: String,
+        state: EpisodeStateEntity?,
+        kabod: com.lofipod.app.data.db.EpisodeKabodEntity?,
+        feedIndex: CanonFeedIndex,
+    ): CanonNext? {
+        if (state != null) {
+            val ep = Episode(
+                guid = state.guid,
+                feedUrl = state.feedUrl,
+                title = state.title,
+                description = null,
+                pubDateMillis = null,
+                audioUrl = state.audioUrl,
+                audioMimeType = null,
+                durationSeconds = null,
+                episodeArtworkUrl = state.artworkUrl,
+            )
+            return CanonNext(ep, podcastTitleFor(ep.feedUrl), ep.episodeArtworkUrl)
+        }
+        val app = context.applicationContext as LofiPodApp
+        if (kabod != null) {
+            val packFeedUrl = com.lofipod.app.data.PreacherFilter.packFeedUrl(kabod.packId)
+            val pack = app.repo.cached(packFeedUrl)
+                ?: app.kabodLoader.loadIntoCache(packFeedUrl)
+            pack?.episodes?.find { it.guid == guid }?.let {
+                return CanonNext(it, pack.title, pack.artworkUrl)
+            }
+        }
+        val (pod, ep) = feedIndex.find(guid) ?: return null
+        return CanonNext(ep, pod.title, pod.artworkUrl)
+    }
+
+    /**
+     * guid -> (podcast, episode) over every cached feed, built once per
+     * canon scan and only if a candidate needs it (after disk hydration,
+     * so a cold-start advance sees the feeds too). First feed wins for a
+     * guid listed twice.
+     */
+    private class CanonFeedIndex(private val app: LofiPodApp) {
+        private var index: Map<String, Pair<Podcast, Episode>>? = null
+
+        suspend fun find(guid: String): Pair<Podcast, Episode>? {
+            val idx = index ?: run {
+                app.repo.hydrateFromDisk()
+                val pods = app.repo.allCached()
+                withContext(Dispatchers.Default) {
+                    val out = HashMap<String, Pair<Podcast, Episode>>()
+                    for (pod in pods) for (ep in pod.episodes) out.putIfAbsent(ep.guid, pod to ep)
+                    out
+                }
+            }.also { index = it }
+            return idx[guid]
+        }
     }
 
     /**
@@ -3826,16 +4068,23 @@ class PlayerController(private val context: Context) {
     /**
      * The feed [guid] is playing (or last played) under: the loaded
      * MediaItem's feed extra when [guid] is the current item — what the
-     * listener actually tapped — else its episode_state row. A sermon
-     * cross-listed in a church feed and a kabod pack shares one guid (spec
-     * amendment A1) and its state row keeps whichever feedUrl created it,
-     * so the row alone can't say which context the listener is in.
+     * listener actually tapped — then the last-started play's record when
+     * it names [guid], else its episode_state row. A sermon cross-listed
+     * in a church feed and a kabod pack shares one guid (spec amendment
+     * A1) and its state row keeps whichever feedUrl created it, so the row
+     * alone can't say which context the listener is in.
      */
     private suspend fun playbackFeedUrlOf(guid: String): String? {
         val item = controller?.currentMediaItem
-        if (item?.mediaId == guid) {
-            item.mediaMetadata.extras?.getString(EXTRA_FEED_URL)?.let { return it }
-        }
+        val liveFeed = item?.mediaMetadata?.extras?.getString(EXTRA_FEED_URL)
+        val liveAnswers = item?.mediaId == guid && !liveFeed.isNullOrBlank()
+        com.lofipod.app.data.PreacherFilter.playedFromFeedUrl(
+            guid = guid,
+            liveGuid = item?.mediaId,
+            liveFeedUrl = liveFeed,
+            lastPlay = if (liveAnswers) null else lastPlayFeedRecord(),
+            stateFeedUrl = null,
+        )?.let { return it }
         return withContext(Dispatchers.IO) { dao.get(guid)?.feedUrl }
     }
 
@@ -4485,7 +4734,10 @@ data class PlayerState(
 data class PendingReturn(
     val guid: String,
     val positionMs: Long,
-    val createdAt: Long
+    val createdAt: Long,
+    /** The feed [guid] was playing from when the jump left it (the
+     *  MediaItem's feed extra); null for a legacy item without one. */
+    val feedUrl: String? = null,
 )
 
 private data class PendingPlay(
