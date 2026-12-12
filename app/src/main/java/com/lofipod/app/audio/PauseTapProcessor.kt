@@ -48,6 +48,9 @@ class PauseTapProcessor : BaseAudioProcessor() {
 
     private var minSilenceFrames = 0
     private var threshold = 0
+    /** Sensitivity [minSilenceFrames] / [threshold] were derived for, at
+     *  the active rate; -1 forces a re-derive. Audio thread only. */
+    private var appliedSensitivity = -1
 
     // --- audio-thread state ---
     private var framesSinceFlush = 0L
@@ -85,12 +88,11 @@ class PauseTapProcessor : BaseAudioProcessor() {
     fun snapshotPauses(): List<PauseSpan> =
         synchronized(lock) { pauses.map { PauseSpan(it.startMs, it.endMs) } }
 
+    /** UI thread. Only the volatile is written here; queueInput notices
+     *  the change and re-derives the frame params on the audio thread
+     *  (the old setter rewrote them under the running detector). */
     fun setSensitivity(s: Int) {
-        val clamped = s.coerceIn(1, 5)
-        if (clamped != sensitivity) {
-            sensitivity = clamped
-            if (sampleRate > 0) recomputeParams()
-        }
+        sensitivity = s.coerceIn(1, 5)
     }
 
     fun currentSensitivity(): Int = sensitivity
@@ -118,18 +120,33 @@ class PauseTapProcessor : BaseAudioProcessor() {
     // which runs on the SELECTED breaks so the button lands only on the
     // marks the scrubber draws.
 
+    /**
+     * Validation only. Per the BaseAudioProcessor contract the configured
+     * format becomes active at the next flush — Media3 still pushes the
+     * old format's remaining audio through this instance first — so the
+     * frame geometry switches in [onFlush], where frame counting restarts
+     * anyway. Switching it here (pre-v0.11.6) mis-counted, and on a
+     * channel change mis-framed, the in-flight old-format buffers.
+     */
     override fun onConfigure(inputAudioFormat: AudioFormat): AudioFormat {
         if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT) {
             throw UnhandledAudioFormatException(inputAudioFormat)
         }
-        sampleRate = inputAudioFormat.sampleRate
-        channelCount = inputAudioFormat.channelCount
-        bytesPerFrame = 2 * channelCount
-        recomputeParams()
         return inputAudioFormat
     }
 
     override fun onFlush() {
+        val fmt = inputAudioFormat
+        if (fmt.sampleRate > 0 && fmt.channelCount > 0) {
+            sampleRate = fmt.sampleRate
+            channelCount = fmt.channelCount
+            bytesPerFrame = 2 * channelCount
+        } else {
+            sampleRate = 0
+            channelCount = 0
+            bytesPerFrame = 0
+        }
+        appliedSensitivity = -1
         framesSinceFlush = 0L
         quietRunFrames = 0L
         anchored = false
@@ -164,6 +181,11 @@ class PauseTapProcessor : BaseAudioProcessor() {
             return
         }
         if (frameScratch.size < channelCount) frameScratch = ShortArray(channelCount)
+        val sens = sensitivity
+        if (sens != appliedSensitivity) {
+            recomputeParams(sens)
+            appliedSensitivity = sens
+        }
 
         val totalFrames = src.remaining() / bytesPerFrame
         for (frame in 0 until totalFrames) {
@@ -210,9 +232,16 @@ class PauseTapProcessor : BaseAudioProcessor() {
         }
     }
 
-    private fun recomputeParams() {
-        minSilenceFrames = sampleRate * minSilenceMsFor(sensitivity) / 1000
-        threshold = thresholdFor(sensitivity)
+    private fun recomputeParams(sens: Int) {
+        minSilenceFrames = sampleRate * minSilenceMsFor(sens) / 1000
+        threshold = thresholdFor(sens)
+    }
+
+    override fun onReset() {
+        sampleRate = 0
+        channelCount = 0
+        bytesPerFrame = 0
+        appliedSensitivity = -1
     }
 
     companion object {

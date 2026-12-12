@@ -70,6 +70,19 @@ class EpisodeAnalysis(
  * decode is in flight no matter how many episodes ask, and a 2-hour
  * sermon queued behind another simply waits its turn.
  *
+ * **Paced while anything plays (v0.11.6).** Thread priority alone did not
+ * keep the scan out of the way: the MediaCodec decode itself runs in the
+ * platform's codec service at that process's normal priority, not on our
+ * LOWEST thread, and a full-speed decode (an hour of audio in well under
+ * a minute) also spends the shared memory bandwidth and the SoC's thermal
+ * budget the realtime chain needs — the classic result is a playing
+ * episode that crackles right after its download lands, which is exactly
+ * when the scan starts. So while [analyze]'s `paceWhile` says audio is
+ * playing, decoding is held to at most [PACED_REALTIME_MULTIPLE]× real
+ * time (an hour of audio still scans in about three minutes); paused or
+ * idle, it runs flat out. The pacing sleeps the scan thread in short
+ * slices and re-checks cancellation between them.
+ *
  * **Memory stays flat regardless of file length.** PCM is consumed
  * buffer-by-buffer as the codec emits it; nothing accumulates except a
  * per-quarter-second peak table (an IntArray — about 115 KB for 2 hours,
@@ -115,9 +128,21 @@ class EpisodeAudioAnalyzer {
     suspend fun analyze(
         sensitivity: Int,
         setDataSource: (MediaExtractor) -> Unit,
+        paceWhile: () -> Boolean = { false },
+        onFormatChange: (String) -> Unit = {},
     ): EpisodeAnalysis = withContext(scanDispatcher) {
         val extractor = MediaExtractor()
         var codec: MediaCodec? = null
+        // The pacer baseline: (wall-clock, decoded media time) when pacing
+        // last engaged. Reset on every disengaged -> engaged edge so time
+        // spent paused (decoding flat out) earns no "credit" afterwards.
+        var paceWallStartNs = 0L
+        var paceMediaStartUs = 0L
+        var pacing = false
+        // Set and cleared on the scan thread itself, inside the serialized
+        // block, so overlapping analyze() callers queued behind each other
+        // can't clear it under a running decode.
+        com.lofipod.app.diagnostics.AudioHealth.analyzerScanning = true
         try {
             setDataSource(extractor)
 
@@ -135,6 +160,10 @@ class EpisodeAudioAnalyzer {
             var sampleRate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
             var channelCount = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
             if (sampleRate <= 0 || channelCount <= 0) error("degenerate track format")
+            // First output-format report is the decoder's normalization of
+            // the container format, not a change in the stream; only a
+            // SECOND one (a stitched segment at another rate/layout) is.
+            var outputFormatReports = 0
 
             codec = createDecoder(mime)
             codec.configure(format, /* surface = */ null, /* crypto = */ null, /* flags = */ 0)
@@ -218,6 +247,34 @@ class EpisodeAudioAnalyzer {
 
             while (!outputDone) {
                 ensureActive()
+                if (paceWhile()) {
+                    val nowNs = System.nanoTime()
+                    if (!pacing) {
+                        pacing = true
+                        paceWallStartNs = nowNs
+                        paceMediaStartUs = lastEndUs
+                    } else {
+                        // Media time decoded since the baseline may run at
+                        // most PACED_REALTIME_MULTIPLE x the wall time.
+                        val allowedUs = (nowNs - paceWallStartNs) / 1_000L * PACED_REALTIME_MULTIPLE
+                        val aheadUs = (lastEndUs - paceMediaStartUs) - allowedUs
+                        if (aheadUs > 0L) {
+                            // Sleep off the lead in short slices so a cancel
+                            // (episode deleted) lands promptly.
+                            var sleepMs = (aheadUs / PACED_REALTIME_MULTIPLE / 1_000L).coerceAtLeast(1L)
+                            while (sleepMs > 0L) {
+                                ensureActive()
+                                val slice = sleepMs.coerceAtMost(PACE_SLEEP_SLICE_MS)
+                                Thread.sleep(slice)
+                                sleepMs -= slice
+                                if (!paceWhile()) break
+                            }
+                            ensureActive()
+                        }
+                    }
+                } else {
+                    pacing = false
+                }
                 var progressed = false
 
                 if (!inputDone) {
@@ -319,9 +376,23 @@ class EpisodeAudioAnalyzer {
                     outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
                         progressed = true
                         val of = codec.outputFormat
+                        val priorRate = sampleRate
+                        val priorChannels = channelCount
                         sampleRate = of.getInteger(MediaFormat.KEY_SAMPLE_RATE)
                         channelCount = of.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
                         if (sampleRate <= 0 || channelCount <= 0) error("degenerate output format")
+                        outputFormatReports++
+                        if (outputFormatReports > 1 &&
+                            (sampleRate != priorRate || channelCount != priorChannels)
+                        ) {
+                            // A mid-file format switch: the live pipeline
+                            // will rebuild its AudioTrack at this point —
+                            // an audible gap that belongs to the FILE.
+                            onFormatChange(
+                                "$priorRate/$priorChannels -> $sampleRate/$channelCount " +
+                                    "at ${lastEndUs / 1_000_000L}s"
+                            )
+                        }
                         if (of.containsKey(MediaFormat.KEY_PCM_ENCODING) &&
                             of.getInteger(MediaFormat.KEY_PCM_ENCODING) !=
                             AudioFormat.ENCODING_PCM_16BIT
@@ -355,6 +426,7 @@ class EpisodeAudioAnalyzer {
                 fpTokens = fingerprint.tokens(),
             )
         } finally {
+            com.lofipod.app.diagnostics.AudioHealth.analyzerScanning = false
             // Release order matters: stop can throw if the codec died
             // mid-scan; swallow so release and the extractor still run.
             runCatching { codec?.stop() }
@@ -362,6 +434,16 @@ class EpisodeAudioAnalyzer {
             runCatching { extractor.release() }
         }
     }
+
+    /**
+     * Run CPU-heavy follow-up work (the ad-span matcher) on the scan
+     * thread: same LOWEST priority, and serialized with decodes, so the
+     * matcher and a scan never burn two cores at once next to the audio
+     * chain. [block] should not suspend for long — a suspension frees the
+     * thread for the next queued scan.
+     */
+    suspend fun <T> onScanThread(block: suspend () -> T): T =
+        withContext(scanDispatcher) { block() }
 
     /**
      * Max-pool the quarter-second slice table down (or replicate it up,
@@ -460,6 +542,13 @@ class EpisodeAudioAnalyzer {
         private const val LSTER_SILENT_RMS = 3.0e-5
 
         private const val DEQUEUE_TIMEOUT_US = 10_000L
+
+        /** Decode-speed cap while audio is playing (see the class KDoc):
+         *  20x real time = an hour of audio in three minutes. */
+        private const val PACED_REALTIME_MULTIPLE = 20L
+
+        /** Longest single pacing sleep; cancellation is re-checked between. */
+        private const val PACE_SLEEP_SLICE_MS = 100L
 
         /** Stall guard: ~60 s of the codec offering no input slot and no
          *  output (two 10 ms timeouts per spin) means it's wedged, not

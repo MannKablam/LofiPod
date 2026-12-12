@@ -166,15 +166,32 @@ class EpisodeAnalysisRepository(
                 else -> return
             }
 
-            val result = analyzer.analyze(sensitivity, setDataSource)
+            val result = analyzer.analyze(
+                sensitivity,
+                setDataSource,
+                // Throttle the decode while anything is audibly playing —
+                // most scans start the moment a download of the playing
+                // episode lands (see EpisodeAudioAnalyzer's pacing KDoc).
+                paceWhile = { com.lofipod.app.diagnostics.AudioHealth.livePlaybackActive },
+                onFormatChange = { change ->
+                    // Answers "is it the file or the app?" for a glitch at
+                    // a fixed spot: the file itself switches format there.
+                    com.lofipod.app.diagnostics.AppDiagnostics.recordAudio(
+                        "analyzer_format_change",
+                        "guid=$guid $change",
+                    )
+                },
+            )
             dao.upsert(encode(guid, sensitivity, result))
             // Shared-audio pass: compare this fresh scan against sibling
             // episodes of the same feed and persist any verbatim-shared
             // spans (produced ads / promos / theme) on BOTH rows. Runs
             // after the upsert so a matcher crash can never cost the
-            // scan; failures degrade to "no ad spans".
+            // scan; failures degrade to "no ad spans". Runs on the
+            // analyzer's LOWEST-priority scan thread (v0.11.6; it was on
+            // Dispatchers.IO at normal priority), serialized with decodes.
             try {
-                matchAgainstFeedSiblings(guid)
+                analyzer.onScanThread { matchAgainstFeedSiblings(guid) }
             } catch (ce: CancellationException) {
                 throw ce
             } catch (e: Exception) {
@@ -196,6 +213,7 @@ class EpisodeAnalysisRepository(
      * the sibling that was scanned FIRST could never have seen this
      * episode. Feed identity comes from episode_state — episodes whose
      * row is gone (or that never had one) simply don't participate.
+     * Called on the analyzer's scan thread (see runScan).
      */
     private suspend fun matchAgainstFeedSiblings(guid: String) {
         val mine = dao.get(guid) ?: return
@@ -213,7 +231,14 @@ class EpisodeAnalysisRepository(
             val theirs = dao.get(other) ?: continue
             if (theirs.fpTokens.size < AdSpanMatcher.SHINGLE) continue
             matched++
-            val result = AdSpanMatcher.match(mine.fpTokens, theirs.fpTokens)
+            // Flag only the CPU-bound comparison itself: it never suspends,
+            // so it runs start to finish on the scan thread.
+            com.lofipod.app.diagnostics.AudioHealth.matcherRunning = true
+            val result = try {
+                AdSpanMatcher.match(mine.fpTokens, theirs.fpTokens)
+            } finally {
+                com.lofipod.app.diagnostics.AudioHealth.matcherRunning = false
+            }
             if (result.inA.isEmpty() && result.inB.isEmpty()) continue
             mySpans = AdSpanMatcher.mergeSpans(mySpans + result.inA)
             val theirSpans = AdSpanMatcher.mergeSpans(

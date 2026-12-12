@@ -14,10 +14,12 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 import kotlin.coroutines.coroutineContext
 import okhttp3.Request
@@ -64,6 +66,27 @@ import java.security.MessageDigest
  *   3. On completion: emit COMPLETED.
  *   4. On failure: emit FAILED with the exception's message.
  *   5. On [remove]: drop the key from the map.
+ *
+ * Every mutation goes through [MutableStateFlow.update] (a CAS retry
+ * loop), never `value = value.toMutableMap()...`. The writers run on
+ * different threads — up to [MAX_PARALLEL_DOWNLOADS] workers on the IO
+ * pool, the cleanup scope, and the main thread in [start] — and a plain
+ * read-modify-write lets one writer silently discard another's change.
+ * The lost write that mattered was a COMPLETED transition clobbered by
+ * the OTHER download's progress tick: the finished episode then sat at
+ * DOWNLOADING in memory for the rest of the process, so the player never
+ * handed off to it and [completedFile] (which trusts the in-memory state
+ * once present) kept answering "no file" — the stream/file confusion the
+ * user heard as playback "losing which source it should play from".
+ *
+ * **A completed file is never re-fetched in place.** [start] is a no-op
+ * for a guid whose download is COMPLETED with its file intact (checked in
+ * memory and, for a not-yet-hydrated map, against the Room row). Before
+ * that guard, a stray start() — a deferred auto-download sweep racing
+ * cold-start hydration was the realistic trigger — took [runDownload]'s
+ * resume path against the finished file: truncate to a 64 KB boundary,
+ * Range-request the tail, or delete and refetch from byte 0 when the host
+ * ignores Range. That rewrote the very file ExoPlayer might be reading.
  *
  * **What's gone vs Media3.**
  *   - No `Requirements.NETWORK` indirection — we just check the OkHttp call
@@ -177,10 +200,21 @@ class LofiPodDownloader(
                 } else row.errorMessage,
             )
         }
-        _byId.value = map
+        // Merge, never replace: [start] can run before hydration finishes
+        // (a cold-start play or deferred auto-download), and its live
+        // QUEUED/DOWNLOADING/COMPLETED entry is fresher than the row read
+        // above. A wholesale `value = map` used to wipe it — a running
+        // download vanished from the UI, or a just-completed one reverted
+        // to the stale "Interrupted" FAILED shape read from Room.
+        _byId.update { current -> map + current }
         if (revivedCount > 0) {
             // One-shot DB update so the next hydrate matches the StateFlow.
+            // Skip guids a live start() already took over — rewriting their
+            // row to FAILED would clobber the worker's own QUEUED/DOWNLOADING
+            // persistence.
+            val live = _byId.value
             for ((guid, dl) in map) {
+                if (live[guid] !== dl) continue
                 if (dl.state == LofiDownload.State.FAILED && dl.errorMessage?.startsWith("Interrupted") == true) {
                     downloadDao.updateProgress(
                         guid = guid,
@@ -214,29 +248,63 @@ class LofiPodDownloader(
         synchronized(activeJobsLock) {
             if (activeJobs[ep.guid]?.isActive == true) return
         }
-        // Snapshot a QUEUED entry into _byId immediately so the UI flips
-        // state on the same tick. The worker will move it to DOWNLOADING
-        // once the semaphore permit is acquired.
         val filePath = fileFor(ep.guid).absolutePath
         val now = System.currentTimeMillis()
         val existing = _byId.value[ep.guid]
+        // Already downloaded and the file is still there: nothing to do.
+        // See the class KDoc — re-entering runDownload here would truncate
+        // or refetch a finished file underneath the player. Two cheap
+        // stats on the caller's thread; every caller is a user tap or an
+        // already-off-main housekeeping path.
+        if (existing?.state == LofiDownload.State.COMPLETED && isIntact(existing)) return
+        // Snapshot a QUEUED entry into _byId immediately so the UI flips
+        // state on the same tick. The worker will move it to DOWNLOADING
+        // once the semaphore permit is acquired.
         val resumedBytes = if (existing?.state == LofiDownload.State.FAILED) existing.bytesDownloaded else 0L
         val resumedTotal = if (existing?.state == LofiDownload.State.FAILED) existing.contentLength else -1L
 
-        _byId.value = _byId.value.toMutableMap().apply {
-            put(
-                ep.guid,
-                LofiDownload(
+        _byId.update { current ->
+            current + (
+                ep.guid to LofiDownload(
                     guid = ep.guid,
                     state = LofiDownload.State.QUEUED,
                     bytesDownloaded = resumedBytes,
                     contentLength = resumedTotal,
                     filePath = filePath,
                     errorMessage = null,
-                ),
+                )
             )
         }
         val job = downloadScope.launch {
+            // Second half of the completed-file guard: the in-memory map may
+            // not have hydrated yet (cold start), so the authoritative
+            // "already done" answer is the Room row plus the file itself.
+            // Re-publish COMPLETED over the provisional QUEUED snapshot and
+            // leave the file untouched.
+            val priorRow = downloadDao.get(ep.guid)
+            if (priorRow != null &&
+                priorRow.state == LofiDownload.State.COMPLETED.ordinal &&
+                priorRow.bytesDownloaded > 0L &&
+                File(priorRow.filePath).length() == priorRow.bytesDownloaded
+            ) {
+                _byId.update { current ->
+                    current + (
+                        ep.guid to LofiDownload(
+                            guid = ep.guid,
+                            state = LofiDownload.State.COMPLETED,
+                            bytesDownloaded = priorRow.bytesDownloaded,
+                            contentLength = priorRow.contentLength,
+                            filePath = priorRow.filePath,
+                            errorMessage = null,
+                        )
+                    )
+                }
+                val self = coroutineContext[Job]
+                synchronized(activeJobsLock) {
+                    if (activeJobs[ep.guid] === self) activeJobs.remove(ep.guid)
+                }
+                return@launch
+            }
             // Persist the QUEUED row before the network attempt — survives
             // app death between start() and the first byte landing.
             downloadDao.upsert(
@@ -418,18 +486,19 @@ class LofiPodDownloader(
             error = null,
             now = now,
         )
-        _byId.value = _byId.value.toMutableMap().apply {
-            val ex = get(guid)
-            put(
-                guid,
-                LofiDownload(
+        // A cancelled worker (remove() mid-download) must not resurrect
+        // the entry remove() is about to drop.
+        coroutineContext.ensureActive()
+        _byId.update { current ->
+            current + (
+                guid to LofiDownload(
                     guid = guid,
                     state = LofiDownload.State.DOWNLOADING,
                     bytesDownloaded = bytes,
                     contentLength = total,
-                    filePath = ex?.filePath,
+                    filePath = current[guid]?.filePath,
                     errorMessage = null,
-                ),
+                )
             )
         }
     }
@@ -446,18 +515,19 @@ class LofiPodDownloader(
             error = null,
             now = now,
         )
-        _byId.value = _byId.value.toMutableMap().apply {
-            val ex = get(guid)
-            put(
-                guid,
-                LofiDownload(
+        // A cancelled worker (remove() mid-download) must not resurrect
+        // the entry remove() is about to drop.
+        coroutineContext.ensureActive()
+        _byId.update { current ->
+            current + (
+                guid to LofiDownload(
                     guid = guid,
                     state = LofiDownload.State.DOWNLOADING,
                     bytesDownloaded = bytes,
                     contentLength = total,
-                    filePath = ex?.filePath,
+                    filePath = current[guid]?.filePath,
                     errorMessage = null,
-                ),
+                )
             )
         }
     }
@@ -471,17 +541,16 @@ class LofiPodDownloader(
             error = null,
             now = System.currentTimeMillis(),
         )
-        _byId.value = _byId.value.toMutableMap().apply {
-            put(
-                guid,
-                LofiDownload(
+        _byId.update { current ->
+            current + (
+                guid to LofiDownload(
                     guid = guid,
                     state = LofiDownload.State.COMPLETED,
                     bytesDownloaded = finalBytes,
                     contentLength = finalBytes,
                     filePath = filePath,
                     errorMessage = null,
-                ),
+                )
             )
         }
     }
@@ -496,18 +565,17 @@ class LofiPodDownloader(
             error = message,
             now = System.currentTimeMillis(),
         )
-        _byId.value = _byId.value.toMutableMap().apply {
-            val ex = get(guid)
-            put(
-                guid,
-                LofiDownload(
+        _byId.update { current ->
+            val ex = current[guid]
+            current + (
+                guid to LofiDownload(
                     guid = guid,
                     state = LofiDownload.State.FAILED,
                     bytesDownloaded = ex?.bytesDownloaded ?: 0L,
                     contentLength = ex?.contentLength ?: -1L,
                     filePath = ex?.filePath,
                     errorMessage = message,
-                ),
+                )
             )
         }
         AppDiagnostics.recordDownloadFailure(guid, message)
@@ -523,15 +591,21 @@ class LofiPodDownloader(
         }
         toCancel?.cancel()
         cleanupScope.launch {
+            // Let the cancelled worker actually stop before deleting: it
+            // may be mid-write (or mid progress-publish), and finishing
+            // either after the delete would leave a ghost DOWNLOADING
+            // entry for a download the user just removed. Bounded, because
+            // a worker parked inside a blocking socket read only notices
+            // cancellation when the read returns; past the bound we delete
+            // anyway and its progress publish is fenced by ensureActive.
+            if (toCancel != null) withTimeoutOrNull(REMOVE_JOIN_TIMEOUT_MS) { toCancel.join() }
             val row = downloadDao.get(guid)
             if (row != null) {
                 runCatching { File(row.filePath).delete() }
             }
             downloadDao.delete(guid)
             autoDownloadDao.delete(guid)
-            _byId.value = _byId.value.toMutableMap().apply {
-                remove(guid)
-            }
+            _byId.update { current -> current - guid }
         }
     }
 
@@ -573,6 +647,15 @@ class LofiPodDownloader(
         return null
     }
 
+    /** True when [dl]'s file exists, is non-empty, and (when the entry
+     *  knows its size) matches it byte-for-byte. Cheap: two stats. */
+    private fun isIntact(dl: LofiDownload): Boolean {
+        val path = dl.filePath ?: return false
+        val len = File(path).length()  // 0 when missing
+        if (len <= 0L) return false
+        return dl.bytesDownloaded <= 0L || len == dl.bytesDownloaded
+    }
+
     /** Synchronously read state. Kept for the few callers (orphan sweeps,
      *  archive cleanups) that need a "right now" snapshot off the UI path. */
     fun snapshot(guid: String): LofiDownload? = _byId.value[guid]
@@ -597,6 +680,9 @@ class LofiPodDownloader(
          *  emits/sec. The UI's progress arc is human-perceptual; 500 ms
          *  is the sweet spot. */
         private const val PROGRESS_TICK_MS = 500L
+        /** Upper bound [remove] waits for a cancelled worker to wind down
+         *  before deleting its file + row (see the comment there). */
+        private const val REMOVE_JOIN_TIMEOUT_MS = 2_000L
     }
 }
 

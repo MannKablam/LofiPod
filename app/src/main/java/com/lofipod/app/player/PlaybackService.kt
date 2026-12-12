@@ -95,10 +95,24 @@ class PlaybackService : MediaSessionService() {
      * windows and log a single AppDiagnostics entry per window with
      * (count, worst-buffer-drained-by-ms) so the diagnostics ring isn't
      * flooded.
+     *
+     * The window opens at its first underrun and is closed by a timer
+     * ([underrunFlushJob], window length after the first event) or by a
+     * pause, whichever comes first. Before v0.11.6 a window was only
+     * written when a LATER underrun arrived after it expired, so an
+     * isolated burst — the common real-world shape, one glitch and then
+     * fine — was never recorded at all. The health snapshot is captured at
+     * the first underrun, when the cause (a GC, a thermal clamp, the
+     * analyzer) was most likely still in effect. Main-thread confined like
+     * every other analytics callback.
      */
     private var underrunWindowStartMs: Long = 0L
     private var underrunWindowCount: Int = 0
     private var underrunWindowWorstElapsedMs: Long = 0L
+    private var underrunWindowBufferMs: Long = 0L
+    private var underrunWindowItem: String = ""
+    private var underrunWindowHealth: String = ""
+    private var underrunFlushJob: Job? = null
 
     companion object {
         // Shared EQ instance — UI can grab it via app-level holder
@@ -196,16 +210,32 @@ class PlaybackService : MediaSessionService() {
         // max=600s, prioritize-time=true) was sized to survive ~5 min of
         // wall-clock at 2× without rebuffering, but on local file:// sources
         // the Loader read continuously until the time threshold, pulling up
-        // to ~600 s media-time of decoded audio into SampleQueue allocations
-        // — at 256 kbps stereo that's ~106 MB of decoded PCM, dangerously
-        // close to OOM on 1–2 GB devices and a real GC-pause source on the
-        // audio thread. See _LOFIPOD_V1_BRIEF.md §E2.
+        // to ~600 s media-time of samples into SampleQueue allocations. See
+        // _LOFIPOD_V1_BRIEF.md §E2.
         //
-        // 30/60 s with prioritize-time disabled re-engages the byte ceiling
-        // (8 MB ≈ 4 min @256 kbps stereo PCM) and is plenty for podcasts at
-        // 64–256 kbps even at 2× playback. bufferForPlayback stays at
-        // 2 s / 5 s — same fast-start feel as the prior config without the
-        // pathological local-file fill.
+        // What those allocations hold (corrected v0.11.6): SampleQueue
+        // buffers the ENCODED, demuxed samples — compressed MP3/AAC frames
+        // exactly as they sit in the file — not decoded PCM. Decoding
+        // happens downstream, one buffer at a time, into the codec and then
+        // the AudioTrack (whose own 1.5–3 s PCM buffer is sized in
+        // EqRenderersFactory). So the cost is (back + forward seconds) ×
+        // ENCODED bitrate: ~1.4–1.9 MB for 60 s back + 30–60 s forward at
+        // 128 kbps, ~3–4 MB at 256 kbps. The old "106 MB of PCM" estimate
+        // was wrong by an order of magnitude, but the 600 s config was still
+        // worth retiring (it was ~19 MB at 256 kbps and the loader never
+        // rested).
+        //
+        // 30/60 s with prioritize-time disabled re-engages the byte ceiling.
+        // 8 MiB only binds above ~745 kbps of encoded audio (forward + the
+        // 60 s back buffer below) — i.e. never for podcast audio, which tops
+        // out around 320 kbps. The one way to reach it was a video enclosure,
+        // whose video track used to be selected and buffered alongside the
+        // audio; with video disabled (see trackSelectionParameters after the
+        // builder) only the audio track's bytes count, which is what makes
+        // the fixed 60 s back buffer bitrate-safe without a custom
+        // LoadControl. bufferForPlayback stays at 2 s / 5 s — same
+        // fast-start feel as the prior config without the pathological
+        // local-file fill.
         val loadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
                 /* minBufferMs = */ 30_000,
@@ -225,7 +255,8 @@ class PlaybackService : MediaSessionService() {
             // this the common case). 60s at 256 kbps is ~1.9 MB inside
             // the 8 MB byte target — cheap for "rewind resumes
             // instantly." Keyframe flag is moot for audio (every frame
-            // is a sync point).
+            // is a sync point). Byte accounting: see the bitrate note
+            // above — safe because only the audio track is buffered.
             .setBackBuffer(
                 /* backBufferDurationMs = */ 60_000,
                 /* retainBackBufferFromKeyframe = */ false
@@ -249,6 +280,19 @@ class PlaybackService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true)
             .setSeekBackIncrementMs(15_000)
             .setSeekForwardIncrementMs(30_000)
+            .build()
+
+        // Audio-only player: never select a video track. Some feeds ship
+        // video enclosures (mp4 with an AAC track); with video selected,
+        // ExoPlayer buffered the video samples (multi-Mbps) against the
+        // same 8 MiB byte target as the audio — Media3 then let the
+        // forward audio buffer drain to <0.5 s before dropping the back
+        // buffer, i.e. stream rebuffers and stutter — and decoded frames
+        // nobody can see. Disabled here, the video track's samples are
+        // skipped at extraction and never enter a SampleQueue.
+        player.trackSelectionParameters = player.trackSelectionParameters
+            .buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true)
             .build()
 
         player.addListener(object : Player.Listener {
@@ -450,6 +494,14 @@ class PlaybackService : MediaSessionService() {
         // 664, 687, ...)) and audio-format-change / decoder-error
         // breadcrumbs. Throttled in the recordAudioUnderrun helper so
         // a chronic-underrun storm doesn't fill the diagnostics ring.
+        //
+        // v0.11.6: also the live mirror behind AudioHealth (is audio
+        // playing, which item, from which source — read by the analyzer's
+        // pacer and stamped into every audio entry), and the decoder-input
+        // format + AudioTrack lifecycle breadcrumbs that answer "is it the
+        // file or the app?": a mid-episode format change or AudioTrack
+        // rebuild is the audible gap, recorded with guid + position.
+        // Callbacks arrive on the application (main) thread.
         player.addAnalyticsListener(object : androidx.media3.exoplayer.analytics.AnalyticsListener {
             override fun onAudioUnderrun(
                 eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime,
@@ -457,7 +509,7 @@ class PlaybackService : MediaSessionService() {
                 bufferSizeMs: Long,
                 elapsedSinceLastFeedMs: Long,
             ) {
-                recordAudioUnderrun(bufferSize, bufferSizeMs, elapsedSinceLastFeedMs)
+                recordAudioUnderrun(bufferSize, bufferSizeMs, elapsedSinceLastFeedMs, player)
             }
 
             override fun onAudioSinkError(
@@ -466,7 +518,72 @@ class PlaybackService : MediaSessionService() {
             ) {
                 com.lofipod.app.diagnostics.AppDiagnostics.recordPlayback(
                     "audio_sink_error",
-                    "${audioSinkError.javaClass.simpleName}: ${audioSinkError.message ?: "(no message)"}",
+                    "${audioSinkError.javaClass.simpleName}: ${audioSinkError.message ?: "(no message)"} " +
+                        "${itemTag(player)} | ${com.lofipod.app.diagnostics.AudioHealth.snapshot()}",
+                )
+            }
+
+            override fun onIsPlayingChanged(
+                eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime,
+                isPlaying: Boolean,
+            ) {
+                com.lofipod.app.diagnostics.AudioHealth.livePlaybackActive = isPlaying
+                publishLiveItem(player)
+                // A pause (or end) closes any open underrun window now, so
+                // an isolated burst right before the user stopped listening
+                // is recorded instead of waiting for a later underrun.
+                if (!isPlaying) flushUnderrunWindow()
+            }
+
+            override fun onMediaItemTransition(
+                eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime,
+                mediaItem: androidx.media3.common.MediaItem?,
+                reason: Int,
+            ) {
+                publishLiveItem(player)
+            }
+
+            override fun onAudioInputFormatChanged(
+                eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime,
+                format: androidx.media3.common.Format,
+                decoderReuseEvaluation: androidx.media3.exoplayer.DecoderReuseEvaluation?,
+            ) {
+                // The ENCODED stream's format as the decoder receives it —
+                // fires at every item start and again whenever the stream
+                // changes mid-file (a stitched ad at another sample rate).
+                val reuse = decoderReuseEvaluation?.let {
+                    if (it.result == androidx.media3.exoplayer.DecoderReuseEvaluation.REUSE_RESULT_NO) {
+                        " decoder=rebuilt"
+                    } else " decoder=reused"
+                } ?: ""
+                com.lofipod.app.diagnostics.AppDiagnostics.recordAudio(
+                    "audio_format",
+                    "${format.sampleMimeType ?: "?"} ${format.sampleRate} Hz " +
+                        "${format.channelCount} ch" +
+                        (if (format.bitrate > 0) " ${format.bitrate / 1000} kbps" else "") +
+                        "$reuse ${itemTag(player)}",
+                )
+            }
+
+            override fun onAudioTrackInitialized(
+                eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime,
+                audioTrackConfig: androidx.media3.exoplayer.audio.AudioSink.AudioTrackConfig,
+            ) {
+                com.lofipod.app.diagnostics.AppDiagnostics.recordAudio(
+                    "audio_track_init",
+                    "${audioTrackConfig.sampleRate} Hz enc=${audioTrackConfig.encoding} " +
+                        "chmask=0x${Integer.toHexString(audioTrackConfig.channelConfig)} " +
+                        "buffer=${audioTrackConfig.bufferSize}B ${itemTag(player)}",
+                )
+            }
+
+            override fun onAudioTrackReleased(
+                eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime,
+                audioTrackConfig: androidx.media3.exoplayer.audio.AudioSink.AudioTrackConfig,
+            ) {
+                com.lofipod.app.diagnostics.AppDiagnostics.recordAudio(
+                    "audio_track_release",
+                    "${audioTrackConfig.sampleRate} Hz ${itemTag(player)}",
                 )
             }
 
@@ -855,28 +972,67 @@ class PlaybackService : MediaSessionService() {
      * individually would flood the diagnostics ring. Aggregate in a
      * 30s window and emit one entry per window with the count + worst
      * "elapsed since last feed" measurement so we can see severity at a
-     * glance without losing the signal.
+     * glance without losing the signal. See the field docs above for the
+     * open/close rules.
      */
-    private fun recordAudioUnderrun(bufferSize: Int, bufferSizeMs: Long, elapsedSinceLastFeedMs: Long) {
+    private fun recordAudioUnderrun(
+        @Suppress("UNUSED_PARAMETER") bufferSize: Int,
+        bufferSizeMs: Long,
+        elapsedSinceLastFeedMs: Long,
+        player: Player,
+    ) {
         val now = System.currentTimeMillis()
-        if (underrunWindowStartMs == 0L || now - underrunWindowStartMs > AUDIO_UNDERRUN_WINDOW_MS) {
-            // Flush the previous window if it had any events, then start fresh.
-            if (underrunWindowCount > 0) {
-                com.lofipod.app.diagnostics.AppDiagnostics.recordPlayback(
-                    "audio_underrun_window",
-                    "$underrunWindowCount underruns in " +
-                        "${AUDIO_UNDERRUN_WINDOW_MS / 1000}s — worst gap " +
-                        "${underrunWindowWorstElapsedMs}ms (buffer sized ${bufferSizeMs}ms)",
-                )
-            }
+        if (underrunWindowCount == 0) {
             underrunWindowStartMs = now
-            underrunWindowCount = 0
-            underrunWindowWorstElapsedMs = 0L
+            underrunWindowItem = itemTag(player)
+            underrunWindowHealth = com.lofipod.app.diagnostics.AudioHealth.snapshot()
+            underrunFlushJob?.cancel()
+            underrunFlushJob = scope.launch {
+                delay(AUDIO_UNDERRUN_WINDOW_MS)
+                flushUnderrunWindow()
+            }
         }
         underrunWindowCount++
+        underrunWindowBufferMs = bufferSizeMs
         if (elapsedSinceLastFeedMs > underrunWindowWorstElapsedMs) {
             underrunWindowWorstElapsedMs = elapsedSinceLastFeedMs
         }
+    }
+
+    /** Write the open underrun window (if any) and reset. Called by the
+     *  window timer and whenever playback stops (pause, end, error). */
+    private fun flushUnderrunWindow() {
+        underrunFlushJob?.cancel()
+        underrunFlushJob = null
+        if (underrunWindowCount == 0) return
+        val spanS = ((System.currentTimeMillis() - underrunWindowStartMs) / 1000L).coerceAtLeast(1L)
+        com.lofipod.app.diagnostics.AppDiagnostics.recordPlayback(
+            "audio_underrun_window",
+            "$underrunWindowCount underrun(s) over ${spanS}s — worst gap " +
+                "${underrunWindowWorstElapsedMs}ms (buffer sized ${underrunWindowBufferMs}ms) " +
+                "$underrunWindowItem | $underrunWindowHealth",
+        )
+        underrunWindowStartMs = 0L
+        underrunWindowCount = 0
+        underrunWindowWorstElapsedMs = 0L
+        underrunWindowBufferMs = 0L
+        underrunWindowItem = ""
+        underrunWindowHealth = ""
+    }
+
+    /** "guid=… at 123s src=file" for the player's current item. */
+    private fun itemTag(player: Player): String {
+        val item = player.currentMediaItem ?: return "guid=(none)"
+        val scheme = item.localConfiguration?.uri?.scheme?.lowercase() ?: "?"
+        return "guid=${item.mediaId} at ${player.currentPosition / 1000}s src=$scheme"
+    }
+
+    /** Mirror the current item into [com.lofipod.app.diagnostics.AudioHealth]. */
+    private fun publishLiveItem(player: Player) {
+        val item = player.currentMediaItem
+        com.lofipod.app.diagnostics.AudioHealth.liveGuid = item?.mediaId
+        com.lofipod.app.diagnostics.AudioHealth.liveSourceScheme =
+            item?.localConfiguration?.uri?.scheme?.lowercase()
     }
 
     /**
