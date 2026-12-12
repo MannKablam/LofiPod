@@ -443,7 +443,13 @@ fun PlayerScreen(
     // survive underneath (see ImmersivePlayerHost). (The Scaffold below is
     // deliberately NOT re-indented into this block: a whole-screen indent
     // shift would collide with every concurrent edit inside it.)
-    ImmersivePlayerHost(state = immersive, controller = controller) {
+    ImmersivePlayerHost(
+        state = immersive,
+        controller = controller,
+        // Same live mark the scrubber draws; finished episodes draw none.
+        furthestMs = progressMarks
+            ?.takeIf { it.completedAt == 0L && it.furthestMs > 0L }?.furthestMs,
+    ) {
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
@@ -1749,7 +1755,9 @@ private fun DetailsTab(episodeGuid: String?, controller: PlayerController) {
         details = EpisodeDetails(
             episode = ep,
             podcastTitle = pod?.title,
-            podcastAuthor = pod?.author,
+            // Per-episode speaker when the source knows it (Agape's guest
+            // preachers), else the channel author.
+            podcastAuthor = ep?.speaker ?: pod?.author,
             durationMs = state?.durationMs ?: 0L,
         )
     }

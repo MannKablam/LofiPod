@@ -549,9 +549,21 @@ class PlayerController(private val context: Context) {
             val livePodArt = livePod?.artworkUrl
             val liveEpArt = livePod?.episodes?.find { it.guid == state.guid }?.episodeArtworkUrl
             val art = liveEpArt ?: livePodArt ?: state.artworkUrl
+            // Prefer the downloaded copy, exactly as [playEpisode] does.
+            // Restoring a downloaded episode as a stream used to leave the
+            // source watcher to swap it to the file ~1.5 s after load (with
+            // a "now playing from the downloaded file" snackbar on every
+            // cold start) — one more source flip the user could hear and
+            // see. Load the right source up front instead.
+            val restoreFile = withContext(Dispatchers.IO) {
+                app.downloadsApi.completedFile(ep.guid)
+            }
+            if (controller == null || c.currentMediaItem != null) return@launch
+            val restoreUri = restoreFile?.let { android.net.Uri.fromFile(it) }
+                ?: android.net.Uri.parse(ep.audioUrl)
             val item = MediaItem.Builder()
                 .setMediaId(ep.guid)
-                .setUri(ep.audioUrl)
+                .setUri(restoreUri)
                 .setMediaMetadata(
                     MediaMetadata.Builder()
                         .setTitle(ep.title)
