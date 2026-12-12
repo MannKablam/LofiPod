@@ -1161,6 +1161,30 @@ abstract class AppDatabase : RoomDatabase() {
                     "UPDATE episode_state SET completedAt = MAX(lastPlayedMillis, 1) " +
                         "WHERE durationMs > 0 AND positionMs >= durationMs - 5000"
                 )
+                // Completions the old model already erased. A session_end /
+                // jump_from checkpoint inside the old 5 s window means the
+                // old app itself counted the episode played when the
+                // listener left it; the playhead write that followed (a
+                // cold-start restore at 0:00, a replay, a stray seek) is
+                // what un-finished it: the "it never seems like it
+                // finishes" report. Restore the completion, dated by the
+                // FIRST checkpoint at the end. A later playhead stays put,
+                // so such a row reads as a replay in progress ("Finished ·
+                // now at 3:15") and resumes there.
+                db.execSQL(
+                    """
+                    UPDATE episode_state SET completedAt = MAX(1, (
+                        SELECT MIN(c.recordedAt) FROM playback_checkpoint c
+                        WHERE c.guid = episode_state.guid
+                          AND c.positionMs >= episode_state.durationMs - 5000
+                    ))
+                    WHERE completedAt = 0 AND durationMs > 0 AND EXISTS (
+                        SELECT 1 FROM playback_checkpoint c
+                        WHERE c.guid = episode_state.guid
+                          AND c.positionMs >= episode_state.durationMs - 5000
+                    )
+                    """.trimIndent()
+                )
                 db.execSQL(
                     "UPDATE episode_state SET furthestMs = durationMs WHERE completedAt > 0"
                 )
