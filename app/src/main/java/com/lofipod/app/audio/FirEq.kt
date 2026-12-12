@@ -2,11 +2,12 @@ package com.lofipod.app.audio
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import org.jtransforms.fft.DoubleFFT_1D
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.exp
@@ -36,10 +37,27 @@ import kotlin.math.sqrt
  * Oppenheim-Schafer §10.5). Result: surgical magnitude precision + zero
  * pre-ringing + ms-scale group delay across all frequencies.
  *
- * **Threading & allocation:** synthesis runs on [Dispatchers.Default];
- * the audio thread allocates nothing in [pushFrame] / [popFrame]. New
- * kernel taps are published into UPC via a single `@Volatile` reference
- * swap (inside [UpcConvolver.setKernelTaps]).
+ * **Threading & allocation:** synthesis runs on ONE serialized lane
+ * ([synthDispatcher], `Dispatchers.Default.limitedParallelism(1)`); the
+ * audio thread allocates nothing in [pushFrame] / [popFrame]. New kernel
+ * taps are published into UPC via a single `@Volatile` reference swap
+ * (inside [UpcConvolver.setKernelTaps]).
+ *
+ * **Why serialized + conflated (v0.11.6).** Synthesis has no suspension
+ * points, so the old `synthJob.cancel()` never stopped a running job, and
+ * every configure launched two or three of them microseconds apart on the
+ * parallel Default pool. They all ended in `setKernelTaps`, which runs the
+ * partition FFTs through the convolver's single `workerBridge` — one
+ * native PFFFT context whose scratch (`ctx->bufA` / `ctx->work`) is not
+ * thread-safe — so concurrent jobs could publish a kernel with corrupted
+ * partitions (garbled or metallic audio for the rest of the episode), and
+ * the last writer won (a FLAT job could land after the user's EQ). Now
+ * each request bumps [synthGeneration]; the lane runs requests one at a
+ * time, and a job that is no longer the newest request skips its work
+ * (or at least its publish) — a slider drag that queues twenty requests
+ * synthesizes once or twice, never concurrently. The same lane releases
+ * retired convolvers, so a release can never race a transform still
+ * using that convolver's bridge.
  */
 class FirEq {
 
@@ -76,10 +94,36 @@ class FirEq {
     @Volatile var mode: Mode = Mode.LINEAR
         private set
 
-    private var sampleRate = 0
+    // Audio-thread view of the configured channel count. The synthesis lane
+    // reads the @Volatile mirrors below instead, so it never sees a
+    // half-applied configure.
     private var channelCount = 0
 
+    /** Live convolver. Audio thread only (configure / reset / processBlock /
+     *  releaseResources all run there). */
     private var convolver: UpcConvolver? = null
+
+    /** What the synthesis lane targets: the live convolver and its rate,
+     *  published by [configure] before it requests a kernel. */
+    @Volatile private var synthTarget: UpcConvolver? = null
+    @Volatile private var synthSampleRate: Int = 0
+
+    /** Most recently requested band set; the lane always synthesizes this. */
+    @Volatile private var latestBands: List<EqBand> = EqPresets.FLAT
+
+    /** Bumped by every synthesis request (and by [releaseResources]). A job
+     *  whose captured generation is no longer current is stale. */
+    private val synthGeneration = AtomicLong(0)
+
+    private val kernelPublishes = AtomicInteger(0)
+    private val staleSkips = AtomicInteger(0)
+
+    /** Kernels actually published into a convolver since process start. */
+    val kernelPublishCount: Int get() = kernelPublishes.get()
+
+    /** Synthesis requests skipped (or discarded before publish) because a
+     *  newer request superseded them — the conflation at work. */
+    val staleSkipCount: Int get() = staleSkips.get()
 
     // Per-channel input accumulator: fills with input frame-by-frame until
     // BLOCK_SIZE is reached, then triggers UPC processBlock(). Mirrors
@@ -101,25 +145,43 @@ class FirEq {
     // autoboxing on push/pop. Capacity sized for several blocks of slack.
     private var outputQueue: Array<DoubleRing> = emptyArray()
 
-    // Synthesis worker scope. One supervised job at a time; rapid slider
-    // drags cancel the in-flight synthesis before starting a new one.
-    private val workerScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private var synthJob: Job? = null
+    /** Serialized synthesis lane (see the class KDoc). The scope is never
+     *  cancelled: this engine lives inside a process-lifetime processor and
+     *  must keep synthesizing across every renderer reset. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val synthDispatcher = Dispatchers.Default.limitedParallelism(1)
+    private val workerScope = CoroutineScope(SupervisorJob() + synthDispatcher)
 
+    /**
+     * (Re)build per-channel state for [rate] / [channels]. Audio thread
+     * (EqAudioProcessor's flush-time format apply).
+     *
+     * The convolver only depends on the channel count — the kernel, which
+     * depends on the rate, is re-synthesized either way — so a rate-only
+     * change keeps it (state cleared). A channel change builds a new one
+     * and hands the old one to [retire]: each UpcConvolver owns two
+     * native PFFFT contexts (~100 KB) that nothing used to free, a leak
+     * per episode load before v0.11.6.
+     */
     fun configure(rate: Int, channels: Int) {
-        sampleRate = rate
-        channelCount = channels
-        convolver = UpcConvolver(channels = channels)
-        inputAccum = Array(channels) { DoubleArray(BLOCK_SIZE) }
-        inputAccumPos = IntArray(channels)
-        blockIn = Array(channels) { FloatArray(BLOCK_SIZE) }
-        blockOut = Array(channels) { FloatArray(BLOCK_SIZE) }
-        outputQueue = Array(channels) { DoubleRing(OUTPUT_RING_CAPACITY) }
-        // Initial kernel = FLAT. UpcConvolver defaults to identity already,
-        // but synthesize an explicit FLAT-symmetric kernel here so the
-        // convolver is in a well-defined linear-phase state matching the
-        // first user EQ edit's eventual response.
-        setBands(EqPresets.FLAT)
+        val current = convolver
+        if (current != null && channels == channelCount) {
+            reset()
+        } else {
+            channelCount = channels
+            convolver = UpcConvolver(channels = channels)
+            inputAccum = Array(channels) { DoubleArray(BLOCK_SIZE) }
+            inputAccumPos = IntArray(channels)
+            blockIn = Array(channels) { FloatArray(BLOCK_SIZE) }
+            blockOut = Array(channels) { FloatArray(BLOCK_SIZE) }
+            outputQueue = Array(channels) { DoubleRing(OUTPUT_RING_CAPACITY) }
+            if (current != null) retire(current)
+        }
+        synthSampleRate = rate
+        synthTarget = convolver
+        // One conflated request for the current bands at the new rate. A
+        // fresh convolver starts as an identity kernel; this replaces it.
+        requestSynthesis()
     }
 
     /**
@@ -134,16 +196,45 @@ class FirEq {
     }
 
     /**
-     * Trigger asynchronous kernel re-synthesis. Cancels any in-flight job.
-     * The new kernel is published to UPC via [UpcConvolver.setKernelTaps],
+     * Request asynchronous kernel re-synthesis for [bands]. Any thread.
+     * Conflated: only the newest outstanding request does the work. The
+     * new kernel is published to UPC via [UpcConvolver.setKernelTaps],
      * which is itself a `@Volatile` reference swap; the audio thread picks
-     * it up on its next [processBlock] call.
+     * it up on its next processBlock call.
      */
     fun setBands(bands: List<EqBand>) {
-        synthJob?.cancel()
-        synthJob = workerScope.launch {
-            synthesizeKernelSync(bands)
+        latestBands = bands
+        requestSynthesis()
+    }
+
+    private fun requestSynthesis() {
+        val gen = synthGeneration.incrementAndGet()
+        workerScope.launch {
+            val stale = { synthGeneration.get() != gen }
+            if (stale()) {
+                staleSkips.incrementAndGet()
+                return@launch
+            }
+            val conv = synthTarget ?: return@launch
+            val rate = synthSampleRate
+            val taps = synthesizeKernelTaps(latestBands, rate, mode, stale)
+            // Re-check at the last moment: a newer request (or a configure
+            // that swapped the convolver) supersedes this result. Since the
+            // lane is serial, nothing else is inside conv's worker bridge.
+            if (taps == null || stale() || conv !== synthTarget) {
+                staleSkips.incrementAndGet()
+                return@launch
+            }
+            conv.setKernelTaps(taps)
+            kernelPublishes.incrementAndGet()
         }
+    }
+
+    /** Free [old]'s native PFFFT contexts on the synthesis lane — i.e.
+     *  strictly after any job that could still be transforming through its
+     *  worker bridge. The audio thread has already dropped its reference. */
+    private fun retire(old: UpcConvolver) {
+        workerScope.launch { old.release() }
     }
 
     /** Reset the convolver's FDL + overlap state + input accumulators +
@@ -158,10 +249,24 @@ class FirEq {
         convolver?.reset()
     }
 
-    /** Free the synthesis worker scope. Call from the chain's reset
-     *  (processor lifecycle teardown). */
-    fun release() {
-        workerScope.cancel()
+    /**
+     * Free the convolver's native memory (call from the chain's
+     * onReset). Unlike the pre-v0.11.6 `release()`, the synthesis lane
+     * stays alive: the next [configure] builds a fresh convolver and
+     * synthesizes into it as usual. Invalidates any in-flight request.
+     */
+    fun releaseResources() {
+        synthGeneration.incrementAndGet()
+        synthTarget = null
+        val old = convolver
+        convolver = null
+        channelCount = 0
+        inputAccum = emptyArray()
+        inputAccumPos = IntArray(0)
+        blockIn = emptyArray()
+        blockOut = emptyArray()
+        outputQueue = emptyArray()
+        if (old != null) retire(old)
     }
 
     fun pushFrame(input: DoubleArray) {
@@ -244,14 +349,21 @@ class FirEq {
     }
 
     /**
-     * Synthesize a kernel from the biquad cascade's magnitude response,
-     * via the [mode]-appropriate path. Hands the resulting time-domain
-     * taps to [UpcConvolver.setKernelTaps] which re-partitions + FFTs them.
-     * Worker thread only — allocations OK here.
+     * Synthesize kernel taps from the biquad cascade's magnitude response,
+     * via the [synthMode]-appropriate path. Returns null when there is no
+     * rate yet or when [isStale] reports a newer request mid-way (checked
+     * between the expensive steps, the closest thing this suspension-free
+     * computation has to cancellation). The caller hands the taps to
+     * [UpcConvolver.setKernelTaps], which re-partitions + FFTs them.
+     * Synthesis lane only — allocations OK here.
      */
-    private fun synthesizeKernelSync(bands: List<EqBand>) {
-        if (sampleRate == 0) return
-        val conv = convolver ?: return
+    private fun synthesizeKernelTaps(
+        bands: List<EqBand>,
+        rate: Int,
+        synthMode: Mode,
+        isStale: () -> Boolean,
+    ): DoubleArray? {
+        if (rate == 0) return null
 
         // Step 1: target magnitude response, sampled at FFT_SIZE/2 + 1
         // frequency points. FFT_SIZE here = KERNEL_LENGTH * 2 = 8192;
@@ -262,17 +374,17 @@ class FirEq {
             val w = 2.0 * PI * k / fftSize
             var magSquared = 1.0
             for (band in bands) {
-                magSquared *= biquadMagSquared(band, w, sampleRate)
+                magSquared *= biquadMagSquared(band, w, rate)
             }
             mag[k] = sqrt(magSquared)
         }
+        if (isStale()) return null
 
-        val taps = when (mode) {
+        return when (synthMode) {
             Mode.LINEAR -> synthLinearPhaseKernel(mag, fftSize)
             Mode.MIN_PHASE -> synthMinPhaseKernel(mag, fftSize)
-            Mode.MIXED -> synthMixedPhaseKernel(mag, fftSize)
+            Mode.MIXED -> synthMixedPhaseKernel(mag, fftSize, rate)
         }
-        conv.setKernelTaps(taps)
     }
 
     /**
@@ -306,7 +418,7 @@ class FirEq {
      * preserves the total magnitude target; the linear/min-phase split
      * trades pre-ringing where it matters most.
      */
-    private fun synthMixedPhaseKernel(mag: DoubleArray, fftSize: Int): DoubleArray {
+    private fun synthMixedPhaseKernel(mag: DoubleArray, fftSize: Int, rate: Int): DoubleArray {
         // Step 1: build complementary crossover masks. Half-cosine ramp
         // from MIXED_CROSSOVER_LO_HZ to MIXED_CROSSOVER_HI_HZ; flat 0/1
         // outside that band. Real-valued, sums to 1 → EQ magnitude
@@ -315,7 +427,7 @@ class FirEq {
         val hLow = DoubleArray(nBins)
         val hHigh = DoubleArray(nBins)
         for (k in 0 until nBins) {
-            val freqHz = k.toDouble() * sampleRate / fftSize
+            val freqHz = k.toDouble() * rate / fftSize
             hLow[k] = crossoverLow(freqHz)
             hHigh[k] = 1.0 - hLow[k]
         }

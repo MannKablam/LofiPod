@@ -258,8 +258,56 @@ class PlayerController(private val context: Context) {
     /** Guard against re-triggering the same handoff if the user transitions
      *  through the swap state (e.g., a brief race between byId emission and
      *  the new MediaItem propagating). Cleared when the current episode
-     *  changes. */
+     *  changes. Set SYNCHRONOUSLY, before the first suspension of a forward
+     *  handoff attempt, so it is a real single-flight guard (v0.11.6 — it
+     *  used to be set after the suspending completedFile() lookup, letting
+     *  two collectors both pass it). Means "a forward handoff for this guid
+     *  is registered, pending, or done". */
     private var handoffTriggeredForGuid: String? = null
+
+    /**
+     * The one live [observeDownloadCompletion] collector. connect() used to
+     * launch a fresh never-cancelled collector into this process-lifetime
+     * scope on every controller (re)build, so each rebuild added another
+     * copy of the observer — duplicate handoffs, duplicate cue beeps,
+     * accumulating the longer the process lived. Cancelled and replaced on
+     * every build.
+     */
+    private var downloadObserverJob: kotlinx.coroutines.Job? = null
+
+    /**
+     * A completed local file waiting to replace the live HTTP stream of the
+     * same episode at the next natural boundary — see
+     * [observeDownloadCompletion] for the deferral rules. Main-thread
+     * confined, like everything in this class.
+     */
+    private class PendingHandoff(
+        val guid: String,
+        val file: java.io.File,
+        val registeredAtMs: Long,
+    )
+    private var pendingHandoff: PendingHandoff? = null
+    /** Delayed swap armed by a pause (see [schedulePausedSwap]). */
+    private var pausedSwapJob: kotlinx.coroutines.Job? = null
+    /** Re-entrancy guard: true while a source swap's setMediaItem/prepare
+     *  runs (Media3 can deliver listener callbacks synchronously inside it). */
+    private var swapInFlight = false
+    /** Single-flight guard for the reverse-handoff file check (it hops to IO). */
+    private var reverseCheckInFlight = false
+    /** "guid|entry-state|uri" of the last reverse check that found the file
+     *  intact — skips re-statting it on every unrelated byId emission. */
+    private var lastIntactReverseKey: String? = null
+    /** Guid + wall-clock of the last error-driven source swap; bounds the
+     *  error recovery to one swap per guid per [SOURCE_ERROR_SWAP_COOLDOWN_MS]. */
+    private var lastErrorSwapGuid: String? = null
+    private var lastErrorSwapAtMs: Long = 0L
+
+    /** Most recent position discontinuity seen by the controller (seeks,
+     *  item transitions, auto-transitions), for renderer_stall entries. */
+    private var lastDiscontinuityAtMs: Long = 0L
+    private var lastDiscontinuityReason: Int = -1
+    private var lastDiscontinuityFromMs: Long = 0L
+    private var lastDiscontinuityToMs: Long = 0L
 
     /**
      * Pending delayed auto-download for an autoplay-induced episode. Holds
@@ -301,6 +349,7 @@ class PlayerController(private val context: Context) {
             // over.
             try {
                 existing.removeListener(listener)
+                existing.removeListener(sourceWatchListener)
             } catch (t: Throwable) {
                 android.util.Log.w(
                     "LofiPodPlayer", "stale controller removeListener threw: ${t.message}"
@@ -330,6 +379,11 @@ class PlayerController(private val context: Context) {
             )
             controller = future.get().also { c ->
                 c.addListener(listener)
+                // Source-stability hooks (deferred download handoff, error
+                // recovery between stream and file, watchdog baselines) live
+                // on their own listener so they stay independent of the
+                // UI-state listener above.
+                c.addListener(sourceWatchListener)
                 pushState()
                 // Cold launch with audio already playing: addListener doesn't
                 // replay state-change callbacks, so onPlayWhenReadyChanged
@@ -378,10 +432,11 @@ class PlayerController(private val context: Context) {
             // Mid-playback download-handoff observer. If the currently-
             // playing episode is being streamed over HTTP and its
             // download completes, swap the MediaItem to the local file
-            // so the rest of playback runs from disk. See
-            // [observeDownloadCompletion] for the swap mechanics + the
-            // audible cue + the snackbar.
-            scope.launch { observeDownloadCompletion() }
+            // at the next natural boundary. See [observeDownloadCompletion]
+            // for the deferral rules + the audible cue + the snackbar.
+            // Exactly one collector: cancel whatever a previous build left.
+            downloadObserverJob?.cancel()
+            downloadObserverJob = scope.launch { observeDownloadCompletion() }
             // Cold-start restore: if the session has nothing loaded after the
             // sync settles, surface the last-played episode (paused) so the
             // mini-player + Player screen show "where I left off" without
@@ -397,7 +452,8 @@ class PlayerController(private val context: Context) {
             // Reap auto-downloads whose owning episode finished playing
             // more than the TTL ago. Cheap (one indexed query + at most a
             // handful of deletes) and runs in the background of the
-            // connect cycle.
+            // connect cycle. Spares the loaded / about-to-be-restored
+            // episode (see the sweep's KDoc).
             sweepExpiredAutoDownloads()
             // Pick up any deferred auto-downloads from a prior session
             // where the app was closed before the user transitioned away.
@@ -860,8 +916,10 @@ class PlayerController(private val context: Context) {
         // Housekeeping: prune any auto-downloads from PRIOR episodes whose
         // playback finished and whose 1-hour TTL has elapsed. Runs on every
         // track change so old auto-downloads don't accumulate even in long
-        // sessions where connect() doesn't re-fire.
-        sweepExpiredAutoDownloads()
+        // sessions where connect() doesn't re-fire. Never the episode being
+        // started — a replay of a finished episode (or a resume past the
+        // idle TTL) used to delete its own file right here.
+        sweepExpiredAutoDownloads(protectGuid = ep.guid)
 
         // Diagnostics breadcrumb. Logged BEFORE the suspending scope below so
         // even if the IO work stalls (e.g., DB busy on a slow device) the
@@ -1287,24 +1345,61 @@ class PlayerController(private val context: Context) {
      * Intentionally narrow: only auto-downloads (= rows in `auto_download`)
      * are eligible. User-triggered downloads (no row) are kept until the
      * user manually removes them.
+     *
+     * **Never the episode in play (v0.11.6).** Both TTLs are measured from
+     * `lastPlayedMillis`, which is stale at the exact moment an old episode
+     * comes back: replaying a finished one (> 1 h ago) or resuming an
+     * unfinished one after a day and a half makes it "expired" right as
+     * [playEpisode] — which runs this sweep — starts it. The sweep then
+     * deleted the file the new MediaItem was built on (or about to be
+     * built on), and playback fell back to the stream at start: one of the
+     * ways a download "didn't hold". Spared, checked at deletion time
+     * (after the IO hop, so the freshest player state counts):
+     *   - [protectGuid] — the episode [playEpisode] is starting;
+     *   - the controller's current item and any queued [pendingPlay];
+     *   - the most-recently-played row — what the cold-start restore is
+     *     about to surface when this runs from [connect].
+     * A spared row keeps its auto_download row (and TTL clock); it becomes
+     * eligible again once the user has moved on to something else.
      */
-    private fun sweepExpiredAutoDownloads() {
+    private var lastSweepSparedGuid: String? = null
+
+    private fun sweepExpiredAutoDownloads(protectGuid: String? = null) {
         scope.launch {
             val now = System.currentTimeMillis()
             val finishedCutoff = now - AUTO_DOWNLOAD_FINISHED_TTL_MS
             val unfinishedCutoff = now - AUTO_DOWNLOAD_UNFINISHED_TTL_MS
-            val guids = withContext(Dispatchers.IO) {
+            val (guids, mostRecent) = withContext(Dispatchers.IO) {
                 val finished = autoDownloadDao.expiringFinishedGuids(finishedCutoff)
                 val unfinished = autoDownloadDao.expiringUnfinishedGuids(unfinishedCutoff)
                 // De-dupe in case both queries somehow returned the same
                 // guid (shouldn't — finished vs not-finished are mutually
                 // exclusive — but cheap insurance).
-                (finished + unfinished).distinct()
+                val expiring = (finished + unfinished).distinct()
+                expiring to (if (expiring.isEmpty()) null else dao.mostRecentlyPlayed()?.guid)
             }
             if (guids.isEmpty()) return@launch
+            val spared = buildSet {
+                protectGuid?.let { add(it) }
+                controller?.currentMediaItem?.mediaId?.let { add(it) }
+                pendingPlay?.ep?.guid?.let { add(it) }
+                mostRecent?.let { add(it) }
+            }
             val app = context.applicationContext as LofiPodApp
             val have = app.downloadsApi.byId.value.keys
             for (g in guids) {
+                if (g in spared) {
+                    // Once per guid, not once per sweep — the most recent
+                    // episode can stay "expired" across many track changes.
+                    if (g != lastSweepSparedGuid) {
+                        lastSweepSparedGuid = g
+                        com.lofipod.app.diagnostics.AppDiagnostics.recordPlayback(
+                            "auto_download_sweep_spared",
+                            "guid=$g expired but is the current / starting / most recent episode",
+                        )
+                    }
+                    continue
+                }
                 if (g in have) {
                     app.downloadsApi.remove(g)
                 }
@@ -1686,6 +1781,31 @@ class PlayerController(private val context: Context) {
      * Started by [Player.Listener.onIsPlayingChanged] when isPlaying flips
      * to true; stopped on the inverse. See the field-level docstring on
      * [stallWatchdogJob] for the why.
+     *
+     * **Two gates before any arm acts (v0.11.6).** The recovery seek is
+     * itself an audible glitch (a flush, a re-prime, a replay), so a false
+     * trip is not free — and the field evidence is that most trips were
+     * false:
+     *   1. *Audio still flowing.* The position the arms watch is an
+     *      estimate, and it can freeze while sound plays on: Media3 clamps
+     *      it to an understated duration (CBR-estimated VBR / stitched
+     *      files), and a mid-file sample-rate seam can hold it while the
+     *      new AudioTrack catches up. The arms read that freeze as a stall
+     *      and "recovered" it — 6–9 s replays, or arm E force-ending an
+     *      episode that was still talking. Every arm now also requires
+     *      that decoded audio has effectively stopped passing through the
+     *      processor chain ([AudioChainTelemetry.framesProcessedCount]
+     *      advancing at under [FRAMES_FLOWING_MIN_RATIO] of real time over
+     *      the arm's own window — see [audioFramesFlowing]). A genuine
+     *      wedge, an end-of-stream wedge included, has the chain idle.
+     *   2. *Plain network rebuffering.* On an http(s) stream that is
+     *      starved for data ([isNetworkStarved]), BUFFERING and
+     *      BUFFERING↔READY cycling are the network, not the chain — and a
+     *      seek throws away the little that was buffered and re-requests
+     *      it, making things worse on a weak cellular link. Those trips
+     *      are logged (throttled) and left to ExoPlayer. Near the end of
+     *      the media there is nothing left to load, so the end-wedge path
+     *      is never suppressed by this gate.
      */
     private fun startStallWatchdog() {
         stallWatchdogJob?.cancel()
@@ -1695,6 +1815,7 @@ class PlayerController(private val context: Context) {
         lastForwardProgressAtMs = System.currentTimeMillis()
         bufferingStartedAtMs = 0L
         playbackSamples.clear()
+        clearFrameFlow()
         lastStickyStallAtMs = 0L
         stallWatchdogJob = scope.launch {
             while (isActive) {
@@ -1718,9 +1839,11 @@ class PlayerController(private val context: Context) {
                     bufferingStartedAtMs = 0L
                     lastForwardProgressAtMs = System.currentTimeMillis()
                     playbackSamples.clear()
+                    clearFrameFlow()
                     continue
                 }
                 val now = System.currentTimeMillis()
+                sampleFrameFlow(now)
 
                 // Arm C — sticky oscillation detector. Runs UNCONDITIONALLY
                 // (regardless of isPlaying / playbackState) so a BUFFERING↔
@@ -1734,16 +1857,21 @@ class PlayerController(private val context: Context) {
                 // STATE_BUFFERING with isPlaying=false, so arm A's
                 // forward-progress check stops running. Arm B picks up that
                 // slack — multi-second buffering on a local file means the
-                // renderer chain is wedged, not "waiting for network."
+                // renderer chain is wedged, not "waiting for network." On a
+                // stream it usually IS the network: see the gates above.
                 if (c.playbackState == Player.STATE_BUFFERING) {
                     if (bufferingStartedAtMs == 0L) {
                         bufferingStartedAtMs = now
                     } else if (now - bufferingStartedAtMs >= BUFFERING_STALL_THRESHOLD_MS) {
-                        // Chronic buffering AT the end of the media is the
-                        // end-wedge (arm E), not a renderer stall — the
-                        // source has nothing left to deliver.
-                        if (!endWedgeCheck(c)) {
-                            triggerStallRecovery(c, now, "buffering_${(now - bufferingStartedAtMs) / 1000}s")
+                        val kind = "buffering_${(now - bufferingStartedAtMs) / 1000}s"
+                        when {
+                            isNetworkStarved(c) -> noteSuppressedTrip(c, now, kind, "network_rebuffer")
+                            audioFramesFlowing(bufferingStartedAtMs, now, c) ->
+                                noteSuppressedTrip(c, now, kind, "audio_flowing")
+                            // Chronic buffering AT the end of the media is the
+                            // end-wedge (arm E), not a renderer stall — the
+                            // source has nothing left to deliver.
+                            !endWedgeCheck(c) -> triggerStallRecovery(c, now, kind)
                         }
                         bufferingStartedAtMs = now
                         lastForwardProgressPosMs = c.currentPosition
@@ -1767,11 +1895,19 @@ class PlayerController(private val context: Context) {
                 }
                 if (now - lastForwardProgressAtMs >= STALL_THRESHOLD_MS) {
                     val stalledForMs = now - lastForwardProgressAtMs
-                    // A position frozen AT the duration is the end-wedge
-                    // (arm E): recovering it like a stall seeks backward
-                    // and replays the final instant forever.
-                    if (!endWedgeCheck(c)) {
-                        triggerStallRecovery(c, now, "no_progress_${stalledForMs / 1000}s")
+                    val kind = "no_progress_${stalledForMs / 1000}s"
+                    when {
+                        // The position froze but sound is still going
+                        // through the chain: an estimate artifact (clamped
+                        // to an understated duration, a timestamp seam),
+                        // not a stall — and NOT an end wedge either, even
+                        // when the frozen value sits at the "duration".
+                        audioFramesFlowing(lastForwardProgressAtMs, now, c) ->
+                            noteSuppressedTrip(c, now, kind, "audio_flowing")
+                        // A position frozen AT the duration is the end-wedge
+                        // (arm E): recovering it like a stall seeks backward
+                        // and replays the final instant forever.
+                        !endWedgeCheck(c) -> triggerStallRecovery(c, now, kind)
                     }
                     // Reset baseline so we don't re-trigger immediately if
                     // the seek itself takes a moment to register a new
@@ -1781,6 +1917,121 @@ class PlayerController(private val context: Context) {
                 }
             }
         }
+    }
+
+    // ---- Watchdog gates (v0.11.6) — see startStallWatchdog's KDoc ----
+
+    /** One (wall-clock, frames-processed) sample per watchdog tick while
+     *  playWhenReady, oldest overwritten first. 40 ticks covers the longest
+     *  arm window (arm C, 30 s) with slack. */
+    private val frameFlowWallMs = LongArray(FRAME_FLOW_RING)
+    private val frameFlowFrames = LongArray(FRAME_FLOW_RING)
+    private var frameFlowPos = 0
+    private var frameFlowCount = 0
+    /** Ratio computed by the most recent gate evaluation, for diagnostics. */
+    private var lastFrameFlowRatio: Double? = null
+    /** Throttle for suppressed-trip diagnostics entries. */
+    private var lastSuppressedTripLogAtMs = 0L
+
+    private fun sampleFrameFlow(now: Long) {
+        frameFlowWallMs[frameFlowPos] = now
+        frameFlowFrames[frameFlowPos] =
+            com.lofipod.app.audio.AudioChainTelemetry.framesProcessedCount()
+        frameFlowPos = (frameFlowPos + 1) % FRAME_FLOW_RING
+        if (frameFlowCount < FRAME_FLOW_RING) frameFlowCount++
+    }
+
+    private fun clearFrameFlow() {
+        frameFlowPos = 0
+        frameFlowCount = 0
+    }
+
+    /**
+     * Fraction of the real-time-expected PCM frames (sample rate × speed ×
+     * elapsed) that actually entered the processor chain since [sinceMs].
+     * Null when the history doesn't reach back at least 2 s (watchdog just
+     * started) or no format is configured — callers then fall back to the
+     * pre-gate behavior. The counter is process-global and bumped on every
+     * buffer in passthrough and DSP alike (it counts decoder output, ahead
+     * of Sonic and the silence skipper), so it measures "is audio moving"
+     * independently of the position estimate the arms otherwise watch.
+     */
+    private fun frameFlowRatio(sinceMs: Long, now: Long, speed: Float): Double? {
+        if (frameFlowCount == 0) return null
+        val rate = com.lofipod.app.audio.AudioChainTelemetry.sampleRate
+        if (rate <= 0) return null
+        // Oldest retained sample at or after the window start (a sample a
+        // breath earlier is fine too — ticks are 1 s apart).
+        var base = -1
+        for (age in frameFlowCount - 1 downTo 0) {
+            val idx = (frameFlowPos - 1 - age + 2 * FRAME_FLOW_RING) % FRAME_FLOW_RING
+            if (frameFlowWallMs[idx] >= sinceMs - STALL_POLL_INTERVAL_MS / 2) {
+                base = idx
+                break
+            }
+        }
+        if (base < 0) return null
+        val spanMs = now - frameFlowWallMs[base]
+        if (spanMs < 2_000L) return null
+        val delta = com.lofipod.app.audio.AudioChainTelemetry.framesProcessedCount() -
+            frameFlowFrames[base]
+        if (delta < 0L) return null  // counters reset from the diagnostics screen
+        val expected = spanMs / 1000.0 * rate * speed.coerceAtLeast(0.25f)
+        if (expected <= 0.0) return null
+        return delta / expected
+    }
+
+    /** Gate 1: true when audio is demonstrably still flowing through the
+     *  chain over the arm's window — the arm must not act. */
+    private fun audioFramesFlowing(sinceMs: Long, now: Long, c: MediaController): Boolean {
+        val ratio = frameFlowRatio(sinceMs, now, c.playbackParameters.speed)
+        lastFrameFlowRatio = ratio
+        return ratio != null && ratio >= FRAMES_FLOWING_MIN_RATIO
+    }
+
+    /** Gate 2: an http(s) stream that is short of buffered data and not at
+     *  its end — ExoPlayer is waiting on the network, not wedged. */
+    private fun isNetworkStarved(c: MediaController): Boolean {
+        val scheme = c.currentMediaItem?.localConfiguration?.uri?.scheme?.lowercase()
+        if (scheme != "http" && scheme != "https") return false
+        val dur = c.duration
+        val pos = c.currentPosition
+        if (dur > 0 && pos >= dur - END_WEDGE_PROXIMITY_MS) return false
+        return c.bufferedPosition - pos < HEALTHY_BUFFER_AHEAD_MS
+    }
+
+    /** Record (throttled) that an arm WOULD have tripped but a gate held it. */
+    private fun noteSuppressedTrip(c: MediaController, now: Long, kind: String, why: String) {
+        if (now - lastSuppressedTripLogAtMs < SUPPRESSED_TRIP_LOG_THROTTLE_MS) return
+        lastSuppressedTripLogAtMs = now
+        val pos = c.currentPosition
+        com.lofipod.app.diagnostics.AppDiagnostics.recordAudio(
+            "stall_suppressed",
+            "$kind held: $why — pos=${pos / 1000}s dur=${c.duration.coerceAtLeast(0L) / 1000}s " +
+                "ahead=${(c.bufferedPosition - pos).coerceAtLeast(0L) / 1000}s " +
+                "frames=${formatFlowRatio(lastFrameFlowRatio)} state=${c.playbackState} " +
+                "src=${c.currentMediaItem?.localConfiguration?.uri?.scheme ?: "?"} " +
+                "guid=${c.currentMediaItem?.mediaId ?: "?"}",
+        )
+    }
+
+    private fun formatFlowRatio(r: Double?): String =
+        if (r == null) "n/a" else "${(r * 100).toInt()}%"
+
+    /** "seek 12s ago 1:02:10->0:45:00" for renderer_stall entries. */
+    private fun lastDiscontinuityNote(now: Long): String {
+        if (lastDiscontinuityAtMs == 0L) return "none"
+        val reason = when (lastDiscontinuityReason) {
+            Player.DISCONTINUITY_REASON_AUTO_TRANSITION -> "auto_transition"
+            Player.DISCONTINUITY_REASON_SEEK -> "seek"
+            Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT -> "seek_adjustment"
+            Player.DISCONTINUITY_REASON_SKIP -> "skip"
+            Player.DISCONTINUITY_REASON_REMOVE -> "remove"
+            Player.DISCONTINUITY_REASON_SILENCE_SKIP -> "silence_skip"
+            else -> "internal"
+        }
+        return "$reason ${(now - lastDiscontinuityAtMs) / 1000}s ago " +
+            "${lastDiscontinuityFromMs / 1000}s->${lastDiscontinuityToMs / 1000}s"
     }
 
     /** Media item the end-wedge ladder (arm E) is armed against, and how
@@ -1828,7 +2079,8 @@ class PlayerController(private val context: Context) {
             "end_wedge",
             "attempt=$endWedgeAttempts pos=${pos / 1000}s dur=${dur / 1000}s " +
                 "state=${c.playbackState} loading=${c.isLoading} " +
-                "speed=${c.playbackParameters.speed}",
+                "speed=${c.playbackParameters.speed} " +
+                "frames=${formatFlowRatio(lastFrameFlowRatio)}",
         )
         if (endWedgeAttempts == 1) {
             // Raw seek, NOT the latency-compensating wrapper (which aims
@@ -1903,11 +2155,16 @@ class PlayerController(private val context: Context) {
         if (ratio < STALL_STICKY_MIN_ADVANCE_RATIO) {
             lastStickyStallAtMs = now
             val pct = (ratio * 100.0).coerceAtLeast(0.0).toInt()
-            triggerStallRecovery(
-                c,
-                now,
-                "sticky_${pct}pct_over_${wallWindowMs / 1000}s",
-            )
+            val kind = "sticky_${pct}pct_over_${wallWindowMs / 1000}s"
+            // Same two gates as arms A/B (see startStallWatchdog): a stream
+            // cycling BUFFERING<->READY on a starved connection is the
+            // network, and a position that crawls while the chain keeps
+            // consuming audio at real time is an estimate artifact.
+            when {
+                isNetworkStarved(c) -> noteSuppressedTrip(c, now, kind, "network_rebuffer")
+                audioFramesFlowing(firstAt, now, c) -> noteSuppressedTrip(c, now, kind, "audio_flowing")
+                else -> triggerStallRecovery(c, now, kind)
+            }
             // Drop the buffer so the next evaluation starts fresh against
             // post-recovery samples.
             playbackSamples.clear()
@@ -1952,184 +2209,534 @@ class PlayerController(private val context: Context) {
         // Seek-back-100ms forces a real flush. Same-position seek can be
         // deduped; this can't.
         val flushTarget = (recoveryPosMs - STALL_RECOVERY_REWIND_MS).coerceAtLeast(0L)
+        val scheme = c.currentMediaItem?.localConfiguration?.uri?.scheme?.lowercase()
+        val aheadS = (c.bufferedPosition - recoveryPosMs).coerceAtLeast(0L) / 1000
         c.seekTo(flushTarget)
+        // Enough context to tell a real wedge from a misread one after the
+        // fact: the frame flow that let the trip through, the buffered
+        // runway, the last discontinuity (a seek or transition seconds
+        // earlier points at a timeline artifact), and the health snapshot.
         com.lofipod.app.diagnostics.AppDiagnostics.recordOther(
             identifier = "renderer_stall",
-            detail = "Force-flushed at ${recoveryPosMs / 1000}s ($kind, speed=${"%.2fx".format(speed)}).",
+            detail = "Force-flushed at ${recoveryPosMs / 1000}s ($kind, speed=${"%.2fx".format(speed)}). " +
+                "frames=${formatFlowRatio(lastFrameFlowRatio)} ahead=${aheadS}s " +
+                "state=${c.playbackState} last_disc=${lastDiscontinuityNote(nowMs)} " +
+                "guid=${c.currentMediaItem?.mediaId ?: "?"} | " +
+                com.lofipod.app.diagnostics.AudioHealth.snapshot(scheme),
         )
     }
 
     private fun stopStallWatchdog() {
         stallWatchdogJob?.cancel()
         stallWatchdogJob = null
+        clearFrameFlow()
     }
 
     /**
-     * Observe [LofiPodDownloader.byId] for the currently-playing episode.
-     * When a download completes for the same guid the player is currently
-     * streaming over HTTP, swap the MediaItem to the local `file://` URI
-     * so the remainder of playback reads from disk — saves bandwidth +
-     * eliminates the buffer-runs-empty-at-2x failure mode.
+     * Observe [LofiPodDownloader.byId] for the currently-playing episode
+     * and keep the live MediaItem's SOURCE (stream vs downloaded file) in
+     * line with what is actually on disk. Runs as the single
+     * [downloadObserverJob] collector; the same evaluation also runs when
+     * an item loads (via [sourceWatchListener]), so an item built on the
+     * stream while its download was already complete — the cold-start
+     * restore does that — is corrected without waiting for an unrelated
+     * download to emit.
      *
-     * Mechanics:
-     *   1. Snapshot current position + playWhenReady.
-     *   2. Build a new MediaItem with the file:// URI (same metadata).
-     *   3. Fire a quick double-beep cue in parallel via [BeepPlayer.playHandoffCue]
-     *      — the cue fills the brief silence from setMediaItem + prepare,
-     *      partially disguising the swap so the user reads it as
-     *      intentional rather than a glitch.
-     *   4. setMediaItem(newItem, savedPos); prepare(); play() if was playing.
-     *   5. Emit a snackbar via [transientMessages]: "Playback branched to
-     *      downloaded file."
+     * **Forward (stream -> file) is deferred to a natural boundary
+     * (v0.11.6).** Swapping the MediaItem is a full pipeline restart —
+     * setMediaItem, re-prepare, decoder and AudioTrack re-prime — and the
+     * pre-v0.11.6 code did it the instant a download finished, mid-word,
+     * papered over with a double beep. A stream that is playing smoothly
+     * gains nothing from moving to the file right now; the file pays off
+     * at the next moment the pipeline restarts anyway or the network
+     * fails. So a completed download is registered as [pendingHandoff] and
+     * the swap happens at the first of:
+     *   - the stream BUFFERING while we want to play (network starved —
+     *     the file ends the stall), swapped immediately;
+     *   - a playback error on the stream, swapped immediately and resumed
+     *     (see [onSourceError]);
+     *   - a user seek (the pipeline is restarting for it regardless; the
+     *     file makes the seek instant instead of an HTTP range re-fetch);
+     *   - a pause that lasts [PAUSED_SWAP_SETTLE_MS] (silent: nobody is
+     *     listening; the settle skips the beep-duck pauses BeepPlayer makes);
+     *   - an item reload, which picks the file in [playEpisode] by itself.
+     * If none happens before the episode ends, it simply finished on the
+     * stream — and the file is there for every later play. The cue and
+     * snackbar fire only when a swap really happens; the cue only when
+     * audio was meant to be playing (it exists to mark an audible gap).
      *
-     * Skipped when:
-     *   - No episode currently playing
-     *   - The current MediaItem is already a `file://` URI (already on disk)
-     *   - We've already triggered handoff for this guid (race guard)
+     * **Reverse (file -> stream) only when the file is really unusable.**
+     * The old trigger was "download entry absent or not COMPLETED", so a
+     * refresh/re-download moving the entry to QUEUED/DOWNLOADING flipped a
+     * perfectly good file back to streaming. Now: an entry that still says
+     * COMPLETED is trusted, and so is QUEUED (the worker has not touched
+     * the file yet — and for a finished download it re-publishes COMPLETED
+     * without touching it at all, see LofiPodDownloader.start); otherwise
+     * the file itself is checked on IO — missing, empty or unreadable
+     * means reverse; an entry the downloader is actively (re)writing
+     * (DOWNLOADING — it writes to the same path) also means reverse, since
+     * that file is no longer stable; a FAILED or absent entry over an
+     * intact file means stay put.
+     *
+     * Every decision is single-flight per guid ([handoffTriggeredForGuid],
+     * [swapInFlight], [reverseCheckInFlight]) and recorded with its reason
+     * in `handoff_forward` / `handoff_deferred` / `handoff_reverse`
+     * diagnostics entries carrying a health snapshot.
      */
     private suspend fun observeDownloadCompletion() {
         val app = context.applicationContext as LofiPodApp
         app.downloadsApi.byId.collect { map ->
-            val c = controller ?: return@collect
-            val currentGuid = c.currentMediaItem?.mediaId ?: return@collect
-            val currentUri = c.currentMediaItem?.localConfiguration?.uri ?: return@collect
-            val scheme = currentUri.scheme?.lowercase()
-            val download = map[currentGuid]
+            evaluateSourceAgainstDownloads(map)
+        }
+    }
 
-            // Reset the per-guid handoff guard if the episode changed OR if
-            // our guid's download is no longer in the map (= it was removed,
-            // either via the manual delete-download tap or the auto-archive
-            // sweep). The guid-change check stays so a stale guard from a
-            // prior episode doesn't block a fresh handoff on the new one.
-            if (handoffTriggeredForGuid != null &&
-                (handoffTriggeredForGuid != currentGuid || download == null)
-            ) {
-                handoffTriggeredForGuid = null
+    /** One evaluation of the live item against the download map. Main thread. */
+    private fun evaluateSourceAgainstDownloads(
+        map: Map<String, com.lofipod.app.data.LofiDownload>,
+    ) {
+        if (swapInFlight) return
+        val c = controller ?: return
+        val currentGuid = c.currentMediaItem?.mediaId ?: return
+        val currentUri = c.currentMediaItem?.localConfiguration?.uri ?: return
+        val scheme = currentUri.scheme?.lowercase()
+        val download = map[currentGuid]
+
+        // Reset the per-guid handoff guard if the episode changed OR if
+        // our guid's download is no longer in the map (= it was removed,
+        // either via the manual delete-download tap or the auto-archive
+        // sweep). The guid-change check stays so a stale guard from a
+        // prior episode doesn't block a fresh handoff on the new one.
+        if (handoffTriggeredForGuid != null &&
+            (handoffTriggeredForGuid != currentGuid || download == null)
+        ) {
+            handoffTriggeredForGuid = null
+        }
+        // A pending swap is only valid for the item it was registered on,
+        // and only while its download still stands.
+        pendingHandoff?.let { p ->
+            if (p.guid != currentGuid ||
+                download?.state != com.lofipod.app.data.LofiDownload.State.COMPLETED
+            ) clearPendingHandoff()
+        }
+
+        if (scheme == "file") {
+            maybeReverseHandoff(currentGuid, currentUri, download)
+            return
+        }
+        // Device files (content://) and anything non-http never hand off.
+        if (scheme != "http" && scheme != "https") return
+
+        // Forward: we're streaming and the download just completed.
+        if (handoffTriggeredForGuid == currentGuid) return
+        if (download == null) return
+        if (download.state != com.lofipod.app.data.LofiDownload.State.COMPLETED) return
+        // Single-flight: claim the guid BEFORE the suspending lookup.
+        handoffTriggeredForGuid = currentGuid
+        scope.launch {
+            val app = context.applicationContext as LofiPodApp
+            // Race-safe (DAO-fallback aware) resolution of the file.
+            val localFile = app.downloadsApi.completedFile(currentGuid)
+            val c2 = controller
+            val stillStreaming = c2 != null &&
+                c2.currentMediaItem?.mediaId == currentGuid &&
+                c2.currentMediaItem?.localConfiguration?.uri?.scheme?.lowercase()
+                    .let { it == "http" || it == "https" }
+            if (localFile == null || !stillStreaming) {
+                // Release the claim so a later emission can retry.
+                if (handoffTriggeredForGuid == currentGuid) handoffTriggeredForGuid = null
+                return@launch
             }
+            pendingHandoff = PendingHandoff(currentGuid, localFile, System.currentTimeMillis())
+            applyPendingHandoffAtBoundary(c2!!)
+        }
+    }
 
-            // Reverse handoff: we're playing from a file:// URI for an
-            // episode whose download just disappeared (state map no longer
-            // has the entry, OR the entry transitioned out of COMPLETED).
-            // Without this branch, the player keeps a MediaItem pointing
-            // at a now-deleted file and the next read or seek explodes
-            // with ERROR_CODE_IO_FILE_NOT_FOUND. Re-build the MediaItem
-            // against the persisted HTTP audioUrl, preserve position +
-            // playWhenReady, and let OkHttpDataSource take over.
-            //
-            // Conditions:
-            //   - We're currently on a file:// MediaItem (= we previously
-            //     handed off to disk, or the user tapped Play on an
-            //     already-downloaded episode).
-            //   - The download record is absent OR not COMPLETED — either
-            //     means the on-disk file is no longer trustworthy.
-            //   - We have a persisted episode_state row so we can
-            //     reconstruct the HTTP URL.
-            if (scheme == "file") {
-                val gone = download == null ||
-                    download.state != com.lofipod.app.data.LofiDownload.State.COMPLETED
-                if (gone) {
-                    val ep = withContext(Dispatchers.IO) { episodeFromState(currentGuid) }
-                    if (ep != null && ep.audioUrl.startsWith("http", ignoreCase = true)) {
-                        triggerReverseDownloadHandoff(c, currentGuid, ep.audioUrl)
+    /**
+     * A handoff was just registered: swap now if the player is already at
+     * a boundary (not playing smoothly), else wait for one.
+     */
+    private fun applyPendingHandoffAtBoundary(c: MediaController) {
+        val p = pendingHandoff ?: return
+        when {
+            c.playbackState == Player.STATE_ENDED -> Unit  // finished; nothing to gain
+            c.playbackState == Player.STATE_IDLE && c.playerError != null ->
+                performPendingForwardSwap("stream_error")
+            c.playbackState == Player.STATE_BUFFERING && c.playWhenReady ->
+                performPendingForwardSwap("buffering")
+            !c.playWhenReady -> schedulePausedSwap()
+            else -> com.lofipod.app.diagnostics.AppDiagnostics.recordPlayback(
+                "handoff_deferred",
+                "guid=${p.guid} at ${c.currentPosition / 1000}s — download completed while " +
+                    "streaming smoothly; swap deferred to the next pause / seek / rebuffer",
+            )
+        }
+    }
+
+    /** Arm the delayed paused swap. No-op without a pending handoff. */
+    private fun schedulePausedSwap() {
+        if (pendingHandoff == null) return
+        pausedSwapJob?.cancel()
+        pausedSwapJob = scope.launch {
+            delay(PAUSED_SWAP_SETTLE_MS)
+            val c = controller ?: return@launch
+            if (c.playWhenReady) return@launch  // resumed: wait for the next boundary
+            performPendingForwardSwap("paused")
+        }
+    }
+
+    private fun clearPendingHandoff() {
+        pendingHandoff = null
+        pausedSwapJob?.cancel()
+        pausedSwapJob = null
+    }
+
+    /**
+     * Run the pending stream -> file swap if it still applies. [reason] is
+     * the boundary that triggered it ("buffering", "stream_error", "seek",
+     * "paused").
+     */
+    private fun performPendingForwardSwap(reason: String) {
+        val c = controller ?: return
+        val p = pendingHandoff ?: return
+        val item = c.currentMediaItem
+        val scheme = item?.localConfiguration?.uri?.scheme?.lowercase()
+        if (item?.mediaId != p.guid || (scheme != "http" && scheme != "https")) {
+            clearPendingHandoff()
+            return
+        }
+        // At (or parked within a breath of) the end there is nothing to
+        // gain, and reloading there could re-trigger the end handling.
+        if (c.playbackState == Player.STATE_ENDED) return
+        val dur = c.duration
+        if (dur > 0 && c.currentPosition >= dur - HANDOFF_END_MARGIN_MS) return
+        // One stat on main — the same check completedFile's fast path makes.
+        if (p.file.length() <= 0L) {
+            clearPendingHandoff()
+            handoffTriggeredForGuid = null
+            return
+        }
+        clearPendingHandoff()
+        triggerDownloadHandoff(c, p.guid, p.file, reason, System.currentTimeMillis() - p.registeredAtMs)
+    }
+
+    /**
+     * Reverse-handoff decision for a file:// item (see the observer KDoc).
+     * Cheap and synchronous when the entry still says COMPLETED; otherwise
+     * verifies the file on IO before acting.
+     */
+    private fun maybeReverseHandoff(
+        guid: String,
+        uri: android.net.Uri,
+        download: com.lofipod.app.data.LofiDownload?,
+    ) {
+        val state = download?.state
+        if (state == com.lofipod.app.data.LofiDownload.State.COMPLETED) return
+        // QUEUED: provisional — the worker either re-publishes COMPLETED
+        // (file already done) or moves to DOWNLOADING before writing.
+        if (state == com.lofipod.app.data.LofiDownload.State.QUEUED) return
+        val key = "$guid|$state|$uri"
+        if (key == lastIntactReverseKey) return
+        if (reverseCheckInFlight) return
+        reverseCheckInFlight = true
+        scope.launch {
+            try {
+                // DOWNLOADING: the downloader is (re)writing this very
+                // path — the bytes under the player are not stable.
+                val beingRewritten = state == com.lofipod.app.data.LofiDownload.State.DOWNLOADING
+                val readable = !beingRewritten && withContext(Dispatchers.IO) {
+                    val f = uri.path?.let { java.io.File(it) }
+                    f != null && f.isFile && f.canRead() && f.length() > 0L
+                }
+                val c = controller ?: return@launch
+                if (c.currentMediaItem?.mediaId != guid ||
+                    c.currentMediaItem?.localConfiguration?.uri != uri
+                ) return@launch
+                if (readable) {
+                    lastIntactReverseKey = key
+                    com.lofipod.app.diagnostics.AppDiagnostics.recordPlayback(
+                        "handoff_reverse_skipped",
+                        "guid=$guid download entry=${state ?: "absent"} but the file is intact — " +
+                            "staying on the downloaded copy",
+                    )
+                    return@launch
+                }
+                val ep = withContext(Dispatchers.IO) { episodeFromState(guid) }
+                if (ep != null && ep.audioUrl.startsWith("http", ignoreCase = true)) {
+                    val why = when {
+                        download == null -> "download_removed"
+                        beingRewritten -> "file_being_rewritten(state=$state)"
+                        else -> "file_missing(state=$state)"
+                    }
+                    triggerReverseDownloadHandoff(c, guid, ep.audioUrl, why, resume = false)
+                }
+            } finally {
+                reverseCheckInFlight = false
+                // Emissions that arrived while this check ran were dropped
+                // by the in-flight guard; if this guid's entry moved on in
+                // the meantime (e.g. FAILED -> removed), decide again on
+                // the current state instead of waiting for an unrelated
+                // download to emit.
+                val latest = (context.applicationContext as LofiPodApp).downloadsApi.byId.value
+                if (latest[guid]?.state != state) evaluateSourceAgainstDownloads(latest)
+            }
+        }
+    }
+
+    /**
+     * A playback error on the live item. Two recoveries the source split
+     * makes possible, each at most once per guid per
+     * [SOURCE_ERROR_SWAP_COOLDOWN_MS] so a source that is broken both
+     * ways can't ping-pong:
+     *   - a failing STREAM whose download is complete -> play the file;
+     *   - a failing FILE (I/O error) that turns out to be gone or
+     *     unreadable -> fall back to the stream.
+     * Either way playback resumes if it was meant to be playing.
+     */
+    private fun onSourceError(error: androidx.media3.common.PlaybackException) {
+        val c = controller ?: return
+        val item = c.currentMediaItem ?: return
+        val guid = item.mediaId
+        val uri = item.localConfiguration?.uri ?: return
+        val scheme = uri.scheme?.lowercase()
+        val now = System.currentTimeMillis()
+        if (guid == lastErrorSwapGuid && now - lastErrorSwapAtMs < SOURCE_ERROR_SWAP_COOLDOWN_MS) return
+        when (scheme) {
+            "http", "https" -> scope.launch {
+                kotlinx.coroutines.yield()  // out of the listener callback
+                val app = context.applicationContext as LofiPodApp
+                val file = pendingHandoff?.takeIf { it.guid == guid }?.file
+                    ?: app.downloadsApi.completedFile(guid)
+                    ?: return@launch
+                val c2 = controller ?: return@launch
+                if (c2.currentMediaItem?.mediaId != guid || c2.playerError == null) return@launch
+                lastErrorSwapGuid = guid
+                lastErrorSwapAtMs = System.currentTimeMillis()
+                handoffTriggeredForGuid = guid
+                pendingHandoff = PendingHandoff(guid, file, System.currentTimeMillis())
+                performPendingForwardSwap("stream_error(${error.errorCodeName})")
+            }
+            "file" -> {
+                if (error.errorCode !in IO_ERROR_CODES) return
+                scope.launch {
+                    val readable = withContext(Dispatchers.IO) {
+                        val f = uri.path?.let { java.io.File(it) }
+                        f != null && f.isFile && f.canRead() && f.length() > 0L
+                    }
+                    if (readable) return@launch
+                    val c2 = controller ?: return@launch
+                    if (c2.currentMediaItem?.mediaId != guid) return@launch
+                    val ep = withContext(Dispatchers.IO) { episodeFromState(guid) } ?: return@launch
+                    if (!ep.audioUrl.startsWith("http", ignoreCase = true)) return@launch
+                    lastErrorSwapGuid = guid
+                    lastErrorSwapAtMs = System.currentTimeMillis()
+                    triggerReverseDownloadHandoff(
+                        c2, guid, ep.audioUrl, "file_error(${error.errorCodeName})", resume = true,
+                    )
+                }
+            }
+        }
+    }
+
+    /**
+     * Source-stability hooks on the live controller, kept apart from the
+     * UI-state [listener]. Every action that could call setMediaItem is
+     * posted (launch + yield) so it never runs re-entrantly inside a
+     * Media3 callback.
+     */
+    private val sourceWatchListener = object : Player.Listener {
+        override fun onPositionDiscontinuity(
+            oldPosition: Player.PositionInfo,
+            newPosition: Player.PositionInfo,
+            reason: Int,
+        ) {
+            val now = System.currentTimeMillis()
+            lastDiscontinuityAtMs = now
+            lastDiscontinuityReason = reason
+            lastDiscontinuityFromMs = oldPosition.positionMs
+            lastDiscontinuityToMs = newPosition.positionMs
+            // An explicit jump starts a new run for the watchdog: without
+            // this, arm A's running-max baseline survives a backward seek
+            // that stays READY (inside the back buffer, so isPlaying never
+            // toggles to refresh it) and reads the lower positions that
+            // follow as "no progress" — a false trip and a flush glitch six
+            // seconds after the user's seek; arm C's window would straddle
+            // two unrelated stretches of the timeline. INTERNAL
+            // discontinuities are deliberately excluded: a renderer that
+            // keeps snapping its own position back is exactly the cycling
+            // the running max exists to catch.
+            if (reason != Player.DISCONTINUITY_REASON_INTERNAL) {
+                lastForwardProgressPosMs = newPosition.positionMs
+                lastForwardProgressAtMs = now
+                playbackSamples.clear()
+            }
+            if (pendingHandoff != null &&
+                (reason == Player.DISCONTINUITY_REASON_SEEK ||
+                    reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT)
+            ) {
+                scope.launch {
+                    kotlinx.coroutines.yield()
+                    performPendingForwardSwap("seek")
+                }
+            }
+        }
+
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            if (playWhenReady) {
+                pausedSwapJob?.cancel()
+                pausedSwapJob = null
+            } else {
+                schedulePausedSwap()
+            }
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            val c = controller ?: return
+            if (playbackState == Player.STATE_BUFFERING && c.playWhenReady && pendingHandoff != null) {
+                scope.launch {
+                    kotlinx.coroutines.yield()
+                    val c2 = controller ?: return@launch
+                    if (c2.playbackState == Player.STATE_BUFFERING && c2.playWhenReady) {
+                        performPendingForwardSwap("buffering")
                     }
                 }
-                return@collect
             }
+        }
 
-            // Forward handoff (existing behavior): we're streaming over HTTP
-            // and the download just completed. Swap to the local file so the
-            // remainder of playback reads from disk.
-            if (handoffTriggeredForGuid == currentGuid) return@collect
-            if (download == null) return@collect
-            if (download.state != com.lofipod.app.data.LofiDownload.State.COMPLETED) return@collect
-            // Get the local file (race-safe via the suspend completedFile).
-            val localFile = app.downloadsApi.completedFile(currentGuid) ?: return@collect
+        override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+            onSourceError(error)
+        }
 
-            handoffTriggeredForGuid = currentGuid
-            triggerDownloadHandoff(c, currentGuid, localFile)
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            if (pendingHandoff?.guid != mediaItem?.mediaId) clearPendingHandoff()
+            // Re-check the newly loaded item against the download map (see
+            // the observer KDoc: the cold-start restore builds on the
+            // stream even when the episode is downloaded).
+            scope.launch {
+                kotlinx.coroutines.yield()
+                val app = context.applicationContext as LofiPodApp
+                evaluateSourceAgainstDownloads(app.downloadsApi.byId.value)
+            }
         }
     }
 
     /**
      * Symmetric to [triggerDownloadHandoff] — swaps the live MediaItem from
      * a `file://` URI back to the original `http(s)://` URL when the
-     * underlying download disappears mid-playback (manual delete or auto-
-     * archive sweep). Preserves position + playWhenReady so the user
-     * doesn't notice anything beyond the snackbar telling them what
-     * happened. Clears [handoffTriggeredForGuid] so a future re-download
-     * of the same episode can hand off forward again.
+     * underlying download is gone or unusable (manual delete, auto-archive
+     * sweep, a file the downloader is rewriting, an I/O error on read).
+     * Preserves position + playWhenReady so the user doesn't notice
+     * anything beyond the snackbar telling them what happened; [resume]
+     * re-starts playback after an error stopped it. Clears
+     * [handoffTriggeredForGuid] so a future re-download of the same
+     * episode can hand off forward again.
      */
     private fun triggerReverseDownloadHandoff(
         c: MediaController,
         guid: String,
         httpUrl: String,
+        reason: String,
+        resume: Boolean,
     ) {
-        val savedPosMs = c.currentPosition
-        val wasPlaying = c.playWhenReady
-        // Reuse existing metadata (title / artist / artwork / extras) so
-        // the swap doesn't blink the UI. Extras carry feedUrl so back-nav
-        // stays correct across the swap.
-        val metadata = c.mediaMetadata
-        val newItem = MediaItem.Builder()
-            .setMediaId(guid)
-            .setUri(httpUrl)
-            .setMediaMetadata(metadata)
-            .build()
-        _transientMessages.tryEmit("Download removed — resuming from stream.")
-        com.lofipod.app.diagnostics.AppDiagnostics.recordPlayback(
-            "handoff_reverse",
-            "guid=$guid at ${savedPosMs / 1000}s (file removed mid-playback)",
-        )
-        c.setMediaItem(newItem, savedPosMs)
-        c.prepare()
-        if (wasPlaying) c.play()
-        // Clear the forward-handoff guard so if the user re-downloads the
-        // same episode without changing tracks, the forward swap re-arms.
-        handoffTriggeredForGuid = null
+        if (swapInFlight) return
+        swapInFlight = true
+        try {
+            val savedPosMs = c.currentPosition
+            val wasPlaying = c.playWhenReady
+            // Reuse existing metadata (title / artist / artwork / extras) so
+            // the swap doesn't blink the UI. Extras carry feedUrl so back-nav
+            // stays correct across the swap.
+            val metadata = c.mediaMetadata
+            val newItem = MediaItem.Builder()
+                .setMediaId(guid)
+                .setUri(httpUrl)
+                .setMediaMetadata(metadata)
+                .build()
+            _transientMessages.tryEmit("Download unavailable — resuming from stream.")
+            com.lofipod.app.diagnostics.AppDiagnostics.recordPlayback(
+                "handoff_reverse",
+                "guid=$guid at ${savedPosMs / 1000}s reason=$reason | " +
+                    com.lofipod.app.diagnostics.AudioHealth.snapshot("file"),
+            )
+            clearPendingHandoff()
+            lastIntactReverseKey = null
+            c.setMediaItem(newItem, savedPosMs)
+            c.prepare()
+            if (wasPlaying || resume) c.play()
+            // Clear the forward-handoff guard so if the user re-downloads the
+            // same episode without changing tracks, the forward swap re-arms.
+            handoffTriggeredForGuid = null
+        } finally {
+            swapInFlight = false
+        }
     }
 
-    private suspend fun triggerDownloadHandoff(
+    /**
+     * The stream -> file swap itself. Only reached through
+     * [performPendingForwardSwap], i.e. at a boundary (see the observer
+     * KDoc). [deferredMs] is how long the completed download waited for
+     * that boundary — recorded so the diagnostics show the deferral working.
+     */
+    private fun triggerDownloadHandoff(
         c: MediaController,
         guid: String,
         localFile: java.io.File,
+        reason: String,
+        deferredMs: Long,
     ) {
-        val savedPosMs = c.currentPosition
-        val wasPlaying = c.playWhenReady
-        // Reuse the existing MediaMetadata so the title / artist / artwork
-        // don't blink during the swap.
-        val metadata = c.mediaMetadata
-        val newItem = MediaItem.Builder()
-            .setMediaId(guid)
-            .setUri(android.net.Uri.fromFile(localFile))
-            .setMediaMetadata(metadata)
-            .build()
+        if (swapInFlight) return
+        swapInFlight = true
+        try {
+            val savedPosMs = c.currentPosition
+            val wasPlaying = c.playWhenReady
+            // Reuse the existing MediaMetadata so the title / artist / artwork
+            // don't blink during the swap.
+            val metadata = c.mediaMetadata
+            val newItem = MediaItem.Builder()
+                .setMediaId(guid)
+                .setUri(android.net.Uri.fromFile(localFile))
+                .setMediaMetadata(metadata)
+                .build()
 
-        // Fire the audible cue + snackbar in parallel with the swap. The
-        // cue uses a fresh BeepPlayer (light — buffers + a transient
-        // AudioTrack per beep) and is released in finally.
-        val cuePlayer = com.lofipod.app.audio.BeepPlayer(c)
-        scope.launch {
-            try {
-                cuePlayer.playHandoffCue()
-            } finally {
-                cuePlayer.release()
+            // The audible cue marks an AUDIBLE restart — only when audio was
+            // meant to be playing, and not for a seek (the user just asked
+            // for a jump; a beep on top would read as an error). The cue
+            // uses a fresh BeepPlayer (light — buffers + a transient
+            // AudioTrack per beep) and is released in finally.
+            if (wasPlaying && reason != "seek") {
+                val cuePlayer = com.lofipod.app.audio.BeepPlayer(c)
+                scope.launch {
+                    try {
+                        cuePlayer.playHandoffCue()
+                    } finally {
+                        cuePlayer.release()
+                    }
+                }
             }
-        }
-        _transientMessages.tryEmit("Playback branched to downloaded file.")
-        com.lofipod.app.diagnostics.AppDiagnostics.recordPlayback(
-            "handoff_forward",
-            "guid=$guid at ${savedPosMs / 1000}s (download completed mid-stream)",
-        )
+            _transientMessages.tryEmit("Now playing from the downloaded file.")
+            com.lofipod.app.diagnostics.AppDiagnostics.recordPlayback(
+                "handoff_forward",
+                "guid=$guid at ${savedPosMs / 1000}s reason=$reason " +
+                    "deferred=${deferredMs / 1000}s | " +
+                    com.lofipod.app.diagnostics.AudioHealth.snapshot("http"),
+            )
 
-        // Swap. setMediaItem(item, position) bundles a seek so the player
-        // prepares the new source AT savedPosMs rather than 0; saves a
-        // separate seekTo call and the latency that comes with it.
-        c.setMediaItem(newItem, savedPosMs)
-        c.prepare()
-        // Restore play state. ExoPlayer respects playWhenReady across a
-        // setMediaItem; explicit play() is belt-and-braces in case the
-        // controller's flag was reset by the swap.
-        if (wasPlaying) c.play()
+            // Swap. setMediaItem(item, position) bundles a seek so the player
+            // prepares the new source AT savedPosMs rather than 0; saves a
+            // separate seekTo call and the latency that comes with it. A
+            // player parked in IDLE without an error (loaded, deliberately
+            // not prepared) is left unprepared — togglePlay's IDLE branch
+            // prepares on the user's play, exactly as before the swap.
+            val leaveIdle = c.playbackState == Player.STATE_IDLE && c.playerError == null
+            c.setMediaItem(newItem, savedPosMs)
+            if (!leaveIdle) c.prepare()
+            // Restore play state. ExoPlayer respects playWhenReady across a
+            // setMediaItem; explicit play() is belt-and-braces in case the
+            // controller's flag was reset by the swap (and the resume after
+            // a stream error, where playback had stopped).
+            if (wasPlaying) c.play()
+        } finally {
+            swapInFlight = false
+        }
     }
 
     /**
@@ -3040,6 +3647,42 @@ class PlayerController(private val context: Context) {
          *  stay clear, while the user-reported 3-5s repeat patterns
          *  (ratio typically 0.10-0.20) trip clearly. */
         private const val STALL_STICKY_MIN_ADVANCE_RATIO = 0.30
+
+        /** Watchdog gate 1: audio counts as "still flowing" while at least
+         *  this fraction of the real-time-expected PCM frames entered the
+         *  chain over an arm's window. Steady playback sits at ~1.0 (more
+         *  with skip-silence, which drops frames downstream of the
+         *  counter); a wedged chain at ~0. Half is far from both. */
+        private const val FRAMES_FLOWING_MIN_RATIO = 0.5
+
+        /** Frame-flow ring length in watchdog ticks (1 s each). */
+        private const val FRAME_FLOW_RING = 40
+
+        /** Watchdog gate 2: an http(s) stream with less than this buffered
+         *  ahead of the playhead is network-starved. Just above Media3's
+         *  5 s bufferForPlaybackAfterRebuffer (PlaybackService), the point
+         *  at which ExoPlayer itself would resume — so BUFFERING with more
+         *  than this in hand is a wedge, not a wait. */
+        private const val HEALTHY_BUFFER_AHEAD_MS = 6_000L
+
+        /** Minimum gap between `stall_suppressed` diagnostics entries. */
+        private const val SUPPRESSED_TRIP_LOG_THROTTLE_MS = 60_000L
+
+        /** How long a pause must last before a pending stream -> file swap
+         *  runs. Outlasts BeepPlayer's duck-pause (~0.4 s per beep) and a
+         *  quick pause/resume, so neither turns into a reload. */
+        private const val PAUSED_SWAP_SETTLE_MS = 1_500L
+
+        /** No forward swap this close to the end of the media: nothing is
+         *  gained, and a reload at the end risks re-running end handling. */
+        private const val HANDOFF_END_MARGIN_MS = 5_000L
+
+        /** One error-driven source swap per guid per this window, so a
+         *  source broken both ways can't ping-pong stream <-> file. */
+        private const val SOURCE_ERROR_SWAP_COOLDOWN_MS = 60_000L
+
+        /** PlaybackException codes in the I/O family (2000-2999). */
+        private val IO_ERROR_CODES = 2000..2999
 
         /** Delay before firing an autoplay-induced auto-download. Gives
          *  the player's streaming socket time to ramp up and the DSP

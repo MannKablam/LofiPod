@@ -28,8 +28,10 @@ import java.util.Locale
  * App-wide bug telemetry screen. Distinct from
  * [AudioDiagnosticsScreen] (which is audio-chain specific) — this one
  * shows feed failures, download failures, and other notable events
- * across subsystems. Read-only; entries clear on app process restart
- * (the underlying [AppDiagnostics] keeps an in-memory ring buffer).
+ * across subsystems. Read-only. Entries survive process restarts (the
+ * underlying [AppDiagnostics] mirrors its bounded ring to a small file);
+ * ones carried over from an earlier process are labeled "earlier
+ * session" so a glitch from last night's drive reads as such.
  *
  * Layout: grouped by category. Each category renders a header + the
  * recent entries within. Newest first. A "Copy" button on each
@@ -64,10 +66,10 @@ fun AppDiagnosticsScreen(onBack: () -> Unit) {
         if (entries.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
                 Text(
-                    "No bugs recorded since last process start.\n\n" +
-                        "Failed feed loads, failed downloads, and skipped " +
-                        "scripture-tag attempts will land here as the app " +
-                        "encounters them.",
+                    "Nothing recorded yet.\n\n" +
+                        "Failed feed loads, failed downloads, playback and " +
+                        "audio events land here as the app encounters them, " +
+                        "and are kept across app restarts until you clear them.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -133,7 +135,8 @@ private fun EntryRow(entry: AppDiagnostics.Entry) {
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    formatTimestamp(entry.timestampMs),
+                    formatTimestamp(entry.timestampMs) +
+                        if (entry.fromPreviousProcess) "  ·  earlier session" else "",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -151,7 +154,8 @@ private fun formatCategory(cat: AppDiagnostics.Category, entries: List<AppDiagno
     buildString {
         appendLine("[${cat.label}]")
         for (e in entries) {
-            appendLine("  ${formatTimestamp(e.timestampMs)}  ${e.identifier}")
+            val tag = if (e.fromPreviousProcess) "  (earlier session)" else ""
+            appendLine("  ${formatTimestamp(e.timestampMs)}  ${e.identifier}$tag")
             appendLine("    ${e.detail}")
         }
     }

@@ -57,6 +57,11 @@ class EqAudioProcessor : BaseAudioProcessor() {
     // The downstream chain (DC blocker, gain, oversampler, limiter, dither)
     // is identical across all three modes; only the EQ stage swaps.
     @Volatile private var phaseMode: PhaseMode = PhaseMode.PURE_IIR
+    // Audio-thread mirror of [phaseMode]: the mode the chain state was last
+    // reset for. queueInput compares the two at the top of every buffer and
+    // runs the mode-switch [chainReset] itself, ON the audio thread, the
+    // first time it processes under a new mode — see [setPhaseMode].
+    private var appliedPhaseMode: PhaseMode = PhaseMode.PURE_IIR
     @Volatile private var dirty: Boolean = true       // recompute coefficients on next buffer
 
     // ---- Tone filters (v0.11 "FabFilter-lite" corrective stage) ----
@@ -305,12 +310,21 @@ class EqAudioProcessor : BaseAudioProcessor() {
      * Side effect: full chain reset (DC blocker, biquads, FIR EQ, limiter,
      * oversampler). Without it the post-EQ stages would briefly mix the
      * previous mode's audio with the new mode's first output frames.
+     *
+     * The reset is NOT run here. This setter is called from the UI thread
+     * (EQ screen) and the service's rehydrate coroutine, while the audio
+     * thread may be in the middle of queueInput walking the very arrays a
+     * reset zeroes — biquad z1/z2, the limiter's look-ahead ring, the FIR
+     * accumulators and convolver FDL. Instead queueInput notices
+     * [phaseMode] differs from [appliedPhaseMode] at the top of its next
+     * buffer and resets there, on the audio thread, before processing a
+     * single frame in the new mode.
      */
     fun setPhaseMode(newMode: PhaseMode) {
         if (phaseMode == newMode) return
-        phaseMode = newMode
         // Re-synthesize the FIR kernel for the new mode (no-op when
-        // PURE_IIR — FirEq idles).
+        // PURE_IIR — FirEq idles). Before the volatile mode flip so the
+        // kernel request is already queued when the audio thread switches.
         firEq.setMode(
             when (newMode) {
                 PhaseMode.LINEAR_FIR -> FirEq.Mode.LINEAR
@@ -320,7 +334,7 @@ class EqAudioProcessor : BaseAudioProcessor() {
             },
             bands,
         )
-        chainReset()
+        phaseMode = newMode
         AudioChainTelemetry.logEvent("phase_mode", newMode.storageKey)
     }
 
@@ -340,9 +354,11 @@ class EqAudioProcessor : BaseAudioProcessor() {
      * Reset every stateful DSP stage in the chain (DC blocker, biquad cascade
      * + cross-fade state, linear-phase EQ accumulators/OLA tail/output ring,
      * oversampler FIR delay lines, look-ahead limiter buffer + peak window).
-     * Called from [onFlush] (seek / setMediaItem) and from
-     * [setPhaseModeLinear] (mid-playback mode toggle). Idempotent and cheap;
-     * does not free or reallocate any buffers.
+     * Called from [onFlush] (seek / setMediaItem), from queueInput when it
+     * observes a phase-mode switch or leaves passthrough. AUDIO THREAD
+     * ONLY — every caller runs inside the processor's own callbacks, which
+     * is what makes zeroing the arrays safe. Idempotent and cheap; does
+     * not free or reallocate any buffers.
      */
     private fun chainReset() {
         for (ch in filters) for (b in ch) b.reset()
@@ -406,15 +422,18 @@ class EqAudioProcessor : BaseAudioProcessor() {
      * _LOFIPOD_V1_BRIEF.md §A4.
      */
     fun getChainLatencyUs(): Long {
-        if (sampleRate == 0) return 0L
+        // Read once: this runs on the UI thread while onReset (audio
+        // thread) can zero sampleRate between a check and a division.
+        val rate = sampleRate
+        if (rate == 0) return 0L
         if (!enabled || isPassthroughEffective()) return 0L
         // FirEq exposes the combined block-buffering + kernel-group-delay
         // at 1× rate; convert to microseconds.
         val firUs = if (phaseMode != PhaseMode.PURE_IIR) {
-            firEq.algorithmicDelayFrames1x.toLong() * 1_000_000L / sampleRate
+            firEq.algorithmicDelayFrames1x.toLong() * 1_000_000L / rate
         } else 0L
-        val osUs = oversampler.totalDelayFrames1x.toLong() * 1_000_000L / sampleRate
-        val limUs = (limiter.drainFrameCount.toLong() / 2L) * 1_000_000L / sampleRate
+        val osUs = oversampler.totalDelayFrames1x.toLong() * 1_000_000L / rate
+        val limUs = (limiter.drainFrameCount.toLong() / 2L) * 1_000_000L / rate
         return firUs + osUs + limUs
     }
 
@@ -459,16 +478,50 @@ class EqAudioProcessor : BaseAudioProcessor() {
     fun currentBands(): List<EqBand> = bands
     fun currentGainDb(): Float = gainDb
 
+    /**
+     * Media3 configure/flush contract (BaseAudioProcessor, verified against
+     * the 1.5.1 bytecode): `configure()` only records a PENDING format; the
+     * format becomes active at the next `flush()`, which DefaultAudioSink
+     * issues after it has drained every buffer of the OLD format through the
+     * chain (it reconfigures the shared processor instances up front, then
+     * plays out the old pipeline). So onConfigure must leave the live DSP
+     * state alone — the pre-v0.11.6 version reallocated every stage right
+     * here, which ran the still-in-flight old-format audio through
+     * new-format state (a channel-count change misread up to a buffer),
+     * discarded the old limiter/oversampler/FIR tail mid-stream, and on
+     * every episode load leaked a convolver and launched racing kernel
+     * syntheses. All of that now happens in [onFlush] via [applyFormat],
+     * and only when the format actually changed.
+     */
     override fun onConfigure(inputAudioFormat: AudioFormat): AudioFormat {
         if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT) {
             throw UnhandledAudioFormatException(inputAudioFormat)
         }
+        AudioChainTelemetry.incConfigures()
+        AudioChainTelemetry.logEvent(
+            "configure",
+            "${inputAudioFormat.sampleRate} Hz, ${inputAudioFormat.channelCount} ch, PCM_16BIT" +
+                if (inputAudioFormat.sampleRate == sampleRate &&
+                    inputAudioFormat.channelCount == channelCount
+                ) " (same format, state reused)" else " (applies at flush)"
+        )
+        return inputAudioFormat   // we output the same format
+    }
+
+    /**
+     * Allocate / reconfigure every stage for [rate] / [channels]. Called on
+     * the audio thread from [onFlush] when the now-active format differs
+     * from the one the arrays were built for (first configure, a mid-file
+     * sample-rate or channel change, or the first flush after [onReset]).
+     * Same-format flushes never come here — they only [chainReset].
+     */
+    private fun applyFormat(rate: Int, channels: Int) {
         // Record the format change as a breadcrumb BEFORE updating sampleRate
         // so the event log reads "44100/2 -> 48000/2" with both sides intact.
         val priorRate = sampleRate
         val priorChannels = channelCount
-        sampleRate = inputAudioFormat.sampleRate
-        channelCount = inputAudioFormat.channelCount
+        sampleRate = rate
+        channelCount = channels
         // Allocate filter matrix + the parallel "old" matrix used during
         // cross-fades. Both shapes are channel × band.
         filters = Array(channelCount) { Array(bands.size) { Biquad() } }
@@ -514,21 +567,16 @@ class EqAudioProcessor : BaseAudioProcessor() {
         lim1Frame = DoubleArray(channelCount)
         firPop = DoubleArray(channelCount)
         framePre = DoubleArray(channelCount)
-        // FIR EQ: allocate per-channel state + synthesize the initial kernel
-        // from the current bands at the current phase mode. Cheap to keep
+        // FIR EQ: point the engine at the current phase mode, then (re)build
+        // its per-channel state. configure() reuses the existing convolver
+        // when only the rate changed, retires the old one's native buffers
+        // when the channel count changed, and queues ONE conflated kernel
+        // synthesis for the current bands at the new rate. Cheap to keep
         // configured even when phase mode is PURE_IIR — the kernel sits
         // unused until the user switches into a FIR mode.
+        firEq.setMode(firModeFor(phaseMode), bands)
         firEq.configure(sampleRate, channelCount)
-        firEq.setMode(
-            when (phaseMode) {
-                PhaseMode.LINEAR_FIR -> FirEq.Mode.LINEAR
-                PhaseMode.MIN_FIR -> FirEq.Mode.MIN_PHASE
-                PhaseMode.MIXED -> FirEq.Mode.MIXED
-                PhaseMode.PURE_IIR -> FirEq.Mode.LINEAR  // FirEq idle in PURE_IIR; mode picked for first toggle
-            },
-            bands,
-        )
-        firEq.setBands(bands)
+        appliedPhaseMode = phaseMode
         dirty = true
 
         // Diagnostic snapshot: chain config + counters + breadcrumb. Logged
@@ -545,28 +593,54 @@ class EqAudioProcessor : BaseAudioProcessor() {
             oversampler.totalDelayFrames1x + limiter.drainFrameCount / 2
         AudioChainTelemetry.enabled = enabled
         AudioChainTelemetry.configurePeakDecay(sampleRate)
-        AudioChainTelemetry.incConfigures()
         if (priorRate != 0 && (priorRate != sampleRate || priorChannels != channelCount)) {
             AudioChainTelemetry.logEvent(
                 "format_change",
                 "$priorRate/$priorChannels -> $sampleRate/$channelCount"
             )
+            // The persisted app-log side of this (which file, where) is
+            // PlaybackService's audio_format / audio_track_init entries,
+            // recorded on the main thread — nothing heavier than the
+            // telemetry ring runs here on the playback thread.
         } else {
             AudioChainTelemetry.logEvent(
-                "configure",
-                "$sampleRate Hz, $channelCount ch, PCM_16BIT"
+                "format_applied",
+                "$sampleRate Hz, $channelCount ch"
             )
         }
-        return inputAudioFormat   // we output the same format
+    }
+
+    private fun firModeFor(mode: PhaseMode): FirEq.Mode = when (mode) {
+        PhaseMode.LINEAR_FIR -> FirEq.Mode.LINEAR
+        PhaseMode.MIN_FIR -> FirEq.Mode.MIN_PHASE
+        PhaseMode.MIXED -> FirEq.Mode.MIXED
+        PhaseMode.PURE_IIR -> FirEq.Mode.LINEAR  // FirEq idle in PURE_IIR; mode picked for first toggle
     }
 
     override fun onFlush() {
-        // Full chain reset on seek / setMediaItem / format-change-pre-resume.
-        // Without this, the limiter (~5 ms LA), oversampler (~16 frames @1x),
-        // FIR EQ (UPC FDL + overlap + output ring), biquad cross-fade state,
-        // and DC blocker (one-frame) would each leak a slice of pre-flush
-        // audio into the start of the post-flush output. See [chainReset].
-        chainReset()
+        // The pending format from the last onConfigure is active as of this
+        // call (BaseAudioProcessor copied it into [inputAudioFormat] just
+        // before invoking us). Rebuild only on a real change; otherwise a
+        // seek / setMediaItem / same-format reconfigure is just a reset.
+        val fmt = inputAudioFormat
+        val rate = fmt.sampleRate
+        val channels = fmt.channelCount
+        if (rate <= 0 || channels <= 0) {
+            // Unconfigured (NOT_SET) — park in passthrough until configured.
+            sampleRate = 0
+            channelCount = 0
+        } else if (rate != sampleRate || channels != channelCount) {
+            applyFormat(rate, channels)
+        } else {
+            // Full chain reset on seek / setMediaItem / same-format
+            // reconfigure. Without this, the limiter (~5 ms LA), oversampler
+            // (~16 frames @1x), FIR EQ (UPC FDL + overlap + output ring),
+            // biquad cross-fade state, and DC blocker (one-frame) would each
+            // leak a slice of pre-flush audio into the start of the
+            // post-flush output. See [chainReset].
+            chainReset()
+            appliedPhaseMode = phaseMode
+        }
         AudioChainTelemetry.incFlushes()
         AudioChainTelemetry.logEvent("flush")
     }
@@ -589,10 +663,14 @@ class EqAudioProcessor : BaseAudioProcessor() {
         // reallocate next time.
         limiter.reset()
         oversampler.reset()
-        // FIR EQ: reset state AND release the worker scope so the
-        // synthesis coroutine doesn't outlive the processor lifecycle.
-        firEq.reset()
-        firEq.release()
+        // FIR EQ: free the convolver's native buffers but keep the engine
+        // ALIVE. This processor is a process-lifetime singleton
+        // (PlaybackService.sharedEq) and renderer resets are routine —
+        // every playback error, every stop(), every service teardown — so
+        // the pre-v0.11.6 `release()` here, which cancelled the synthesis
+        // scope for good, silently turned every later FIR kernel into an
+        // identity for the rest of the process.
+        firEq.releaseResources()
         frameInput = DoubleArray(0)
         frameOutput = DoubleArray(0)
         up0Frame = DoubleArray(0)
@@ -601,6 +679,11 @@ class EqAudioProcessor : BaseAudioProcessor() {
         lim1Frame = DoubleArray(0)
         firPop = DoubleArray(0)
         framePre = DoubleArray(0)
+        // Arrays are gone: drop the format so queueInput falls back to
+        // passthrough until the next configure + flush rebuilds them, and so
+        // that flush sees a "change" and reallocates even for the same format.
+        sampleRate = 0
+        channelCount = 0
     }
 
     private fun ensureCoefficients() {
@@ -716,6 +799,17 @@ class EqAudioProcessor : BaseAudioProcessor() {
         // workaround was "set Skip-silence to L1." Per-short writes look
         // identical to the chain's view but sidestep whatever the bulk
         // path triggers.
+        //
+        // Phase-mode switch, applied HERE on the audio thread (see
+        // [setPhaseMode]): snapshot the volatile once so the whole buffer
+        // runs in one mode, and reset the chain before the first frame of a
+        // new mode. Ahead of the passthrough check so a switch made while
+        // bypassed still lands as a reset the moment DSP resumes.
+        val mode = phaseMode
+        if (mode != appliedPhaseMode) {
+            appliedPhaseMode = mode
+            if (channelCount > 0) chainReset()
+        }
         if (!enabled || channelCount == 0 || isPassthroughEffective()) {
             val src = inputBuffer.order(ByteOrder.nativeOrder())
             val byteCount = src.remaining()
@@ -786,7 +880,7 @@ class EqAudioProcessor : BaseAudioProcessor() {
         // differ from input frame count (frames accumulate then emit in
         // BLOCK_SIZE-aligned bursts); the helper handles its own
         // [replaceOutputBuffer] sizing.
-        if (phaseMode != PhaseMode.PURE_IIR) {
+        if (mode != PhaseMode.PURE_IIR) {
             queueInputFir(inputBuffer, frameCount)
             val elapsedNsFir = System.nanoTime() - dspStartNs
             val audioNsFir = if (sampleRate > 0) {
@@ -1139,7 +1233,10 @@ class EqAudioProcessor : BaseAudioProcessor() {
         // combined up+down FIR group delay at 1x.
         val postGainDrain = oversampler.totalDelayFrames1x + limiter.drainFrameCount / 2
 
-        if (phaseMode != PhaseMode.PURE_IIR) {
+        // The mode the buffered audio was actually processed in — a switch
+        // queued from the UI but not yet observed by queueInput must not
+        // send the drain down the other path.
+        if (appliedPhaseMode != PhaseMode.PURE_IIR) {
             // FIR drain has two stages stacked back-to-back:
             //   1) push zero frames into firEq to flush any partial input-
             //      accumulator block + the convolver's FDL contribution.
