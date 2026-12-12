@@ -281,9 +281,14 @@ class PodcastRepository(
             )
         }
         val anyNetworkOk = AtomicBoolean(false)
+        // Feeds this run carried to a terminal status (OK / TIMEOUT /
+        // FAILED — runOne reports each through onProgress). Written from
+        // IO threads, hence the concurrent set.
+        val finished = ConcurrentHashMap.newKeySet<String>()
         try {
             hydrateFromDisk()
             return fetchFeeds(sources, recordTimings) { src, status, _ ->
+                finished += src.feedUrl
                 if (status == FeedStatus.OK && !isLocal(src)) anyNetworkOk.set(true)
             }
         } finally {
@@ -295,9 +300,14 @@ class PodcastRepository(
                     completedRuns = s.completedRuns + 1,
                     // Kabod-only success (e.g. offline) isn't "fresh feeds".
                     lastSuccessAt = if (anyNetworkOk.get()) now else s.lastSuccessAt,
-                    // A refresh that died abnormally mustn't leave spinners behind.
+                    // A refresh that died abnormally mustn't leave spinners
+                    // behind — but only for feeds THIS run left unfinished.
+                    // A LOADING on a feed the run already finished belongs to
+                    // a concurrent long-press refreshOne that is still
+                    // running; flipping it to "Refresh interrupted" painted a
+                    // false failure chip on that card until it landed.
                     statuses = s.statuses.mapValues { (url, st) ->
-                        if (url in urls && st.status == FeedStatus.LOADING) {
+                        if (url in urls && url !in finished && st.status == FeedStatus.LOADING) {
                             FeedRefreshStatus(FeedStatus.FAILED, "Refresh interrupted")
                         } else st
                     },
@@ -556,6 +566,17 @@ class PodcastRepository(
         val oldV = validators[url]
         if (contentChanged) publish(merged)
         validators[url] = newV
+        // Tagging is queued BEFORE the disk write: enqueueTagging makes the
+        // feed's "tag pending" flag durable (a synchronous prefs commit),
+        // and that flag must reach disk before the episodes do. The other
+        // way round, a death between the cache file's rename and the flag
+        // landing left episodes the next fetch sees as known (304, same
+        // hash, empty diff) and the startup sweep doesn't know to tag — a
+        // permanent hole in the Bible index. The job tags the in-memory
+        // subset, so it can run alongside the write; if the write then
+        // fails or dies, the next fetch sees the episodes as new and tags
+        // them again (idempotent).
+        if (merge.changed.isNotEmpty()) enqueueTagging(url, merged.copy(episodes = merge.changed))
         // Rewrite only for new content or new validators — the latter so
         // the next process start can revalidate instead of re-downloading.
         if (contentChanged || newV != oldV) {
@@ -567,7 +588,6 @@ class PodcastRepository(
                 }
             }
         }
-        if (merge.changed.isNotEmpty()) enqueueTagging(url, merged.copy(episodes = merge.changed))
         // Unchanged: hand back the already-published instance, so callers
         // and collectors keep identity (no spurious recomposition).
         return if (contentChanged) merged else previous ?: merged
@@ -689,6 +709,8 @@ class PodcastRepository(
      * succeeds, so a process death between the commit (disk already has
      * the new episodes, so the next fetch won't see them as new) and the
      * tagging is repaired by [runStartupTagSweep] on the next launch.
+     * That only holds if the flag is on disk first: [commit] calls this
+     * before its cache write, and [tagBegin] persists synchronously.
      */
     private fun enqueueTagging(feedUrl: String, subset: Podcast) {
         val hook = afterFetchHook ?: return
@@ -711,7 +733,8 @@ class PodcastRepository(
     private fun tagBegin(feedUrl: String) = synchronized(tagInFlight) {
         val n = tagInFlight[feedUrl] ?: 0
         tagInFlight[feedUrl] = n + 1
-        if (n == 0) editPending { it += feedUrl }
+        // Durable: the caller writes the episodes to disk right after this.
+        if (n == 0) editPending(durable = true) { it += feedUrl }
     }
 
     private fun tagEnd(feedUrl: String, ok: Boolean) = synchronized(tagInFlight) {
@@ -726,10 +749,19 @@ class PodcastRepository(
         }
     }
 
-    private fun editPending(block: (MutableSet<String>) -> Unit) {
+    /**
+     * Read-modify-write the pending set (callers hold `tagInFlight`).
+     * [durable] = synchronous `commit()`, for ADDITIONS: apply() queues the
+     * disk write ~100 ms out, and an addition lost to a death in that
+     * window is a feed whose new episodes are never tagged. Removals keep
+     * apply() — losing one only costs a redundant sweep next launch.
+     * The one durable caller ([tagBegin], from [commit]) is already on IO.
+     */
+    private fun editPending(durable: Boolean = false, block: (MutableSet<String>) -> Unit) {
         val set = prefs.getStringSet(KEY_TAG_PENDING, emptySet()).orEmpty().toMutableSet()
         block(set)
-        prefs.edit().putStringSet(KEY_TAG_PENDING, set).apply()
+        val ed = prefs.edit().putStringSet(KEY_TAG_PENDING, set)
+        if (durable) ed.commit() else ed.apply()
     }
 
     /**

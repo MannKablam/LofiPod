@@ -217,8 +217,8 @@ object Backup {
                 // recently, so restoring yesterday's file doesn't rewind
                 // today's listening. Listening time is MAX-merged too.
                 // User flags (tier, archive, EQ) are the backup's — that's
-                // what restoring a backup means — except a one-off EQ the
-                // backup doesn't carry (pre-v9 file), which is kept.
+                // what restoring a backup means — except a one-off EQ a
+                // pre-v9 file can't carry, which is kept.
                 val backupIsNewer = existing == null || lastPlayed >= existing.lastPlayedMillis
                 val mergedDur = if (backupIsNewer && dur > 0) dur else existing?.durationMs ?: dur
                 val mergedFurthest = maxOf(backupFurthest, existing?.furthestMs ?: 0L).let {
@@ -242,7 +242,12 @@ object Backup {
                         ),
                         eqDisabled = e.optBoolean("eqDisabled", false),
                         archivedAt = e.optLong("archivedAt", 0L),
-                        eqBandsCsvOverride = if (e.has("eqBandsCsvOverride")) {
+                        // v9+ export OMITS the key when the episode had no
+                        // one-off EQ, so in a v9+ file an absent key means
+                        // "none" — the restore must clear an override added
+                        // since the backup. Only a pre-v9 file (which never
+                        // carried the field) leaves the device's value alone.
+                        eqBandsCsvOverride = if (schema >= 9 || e.has("eqBandsCsvOverride")) {
                             e.optStringOrNull("eqBandsCsvOverride")
                         } else existing?.eqBandsCsvOverride,
                         furthestMs = mergedFurthest,

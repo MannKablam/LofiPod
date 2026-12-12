@@ -84,18 +84,21 @@ internal class FinishedEndGuardPlayer(
             // Deliberate replay from our own surfaces (notification play
             // button). Stand the guard down and replay. At ENDED Media3
             // has already rewound (seekToDefaultPosition passed through
-            // for this caller); a finished episode parked just short of
-            // the end WITHOUT ENDED (cold-start restore, forced end) gets
-            // the same rewind here — otherwise "play" would run its last
-            // second and immediately advance. Same rule as the in-app
-            // button's at-end branch (PlayerController.togglePlay).
+            // for this caller); a finished episode parked WITHOUT ENDED
+            // (cold-start restore, forced end) gets the same rewind here —
+            // otherwise "play" would run its tail and, the flag being gone,
+            // count that as a new completion and advance. The parked flag
+            // alone decides, NOT position vs duration: every seek away
+            // from the end already clears it, and the restore can load a
+            // copy longer than the stored duration it parked against
+            // (per-request ad stitching, file vs stream), or one whose
+            // duration is still unknown while it buffers — both used to
+            // skip the rewind. Same rule as PlayerController.togglePlay.
+            // (Position > 0 only skips a redundant second seek: from ENDED,
+            // Media3's seekToDefaultPosition has already masked the player
+            // to 0 and out of ENDED by the time this play() arrives.)
             AutoplayConfirmBridge.clearParkedFinished()
-            val dur = duration
-            if (playbackState != Player.STATE_ENDED && dur > 0 &&
-                currentPosition >= dur - PlayerController.END_PROXIMITY_MS
-            ) {
-                super.seekTo(0L)
-            }
+            if (playbackState != Player.STATE_ENDED && currentPosition > 0L) super.seekTo(0L)
             return false
         }
         if (playWhenReady) return false

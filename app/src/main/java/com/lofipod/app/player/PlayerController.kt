@@ -521,22 +521,24 @@ class PlayerController(private val context: Context) {
             // A FINISHED episode (durable completedAt) restores parked at
             // its end — dur - 1.5 s, paused — and is flagged parked-finished
             // BEFORE the item loads (the flag survives the same-id
-            // transition the load fires). The old behavior loaded it at
-            // 0:00, so the first external PLAY after a cold start — a car
-            // head unit reconnecting, a steering-wheel press — silently
-            // replayed the whole thing. Parked, that PLAY is routed to the
-            // advance chain instead (onExternalPlayAtFinishedEnd), while an
-            // in-app play still replays from the top (togglePlay's
-            // near-end branch). Duration unknown: nothing to park against,
-            // start at 0. Unfinished rows resume at the saved playhead.
-            val finished = state.completedAt > 0
+            // transition the load fires; set just before setMediaItem
+            // below). The old behavior loaded it at 0:00, so the first
+            // external PLAY after a cold start — a car head unit
+            // reconnecting, a steering-wheel press — silently replayed the
+            // whole thing. Parked, that PLAY is routed to the advance chain
+            // instead (onExternalPlayAtFinishedEnd), while an in-app play
+            // still replays from the top (togglePlay's parked branch).
+            // Duration unknown: nothing to park against, start at 0.
+            // Unfinished rows — and a finished episode whose REPLAY was
+            // under way when the process died ([isReplayInProgress]) —
+            // resume at the saved playhead, unparked.
+            val finished = state.completedAt > 0 && !isReplayInProgress(state)
             val startPos = when {
                 finished && state.durationMs > 0 ->
                     (state.durationMs - RESTORE_FINISHED_BACKOFF_MS).coerceAtLeast(0L)
                 finished -> 0L
                 else -> state.positionMs
             }
-            if (finished) AutoplayConfirmBridge.parkFinished(state.guid)
             // Artwork fallback for the cold-start resume. Cache-stored
             // episode_state.artworkUrl was set at first play time and may
             // already be ep.episodeArtworkUrl ?: podcastArt — but if that
@@ -578,6 +580,15 @@ class PlayerController(private val context: Context) {
                         .build()
                 )
                 .build()
+            // Park only now — after the last suspension and the final
+            // "nothing loaded yet" re-check above, with no suspension
+            // before setMediaItem. Parking earlier (before the
+            // completedFile hop) let a playEpisode of this same guid that
+            // started during the hop be overtaken: its entry-time clear ran
+            // first, the park landed after, and the same-id load kept the
+            // flag — so the deliberate replay saved no position, and its
+            // end was treated as a repeat (no advance).
+            if (finished) AutoplayConfirmBridge.parkFinished(state.guid)
             // Same dual-form setMediaItem pattern as [playEpisode] —
             // bundling a non-zero seek into setMediaItem races against
             // prepare on a fresh service start. With startPos 0 we use the
@@ -1062,12 +1073,16 @@ class PlayerController(private val context: Context) {
                         checkpointDao.pruneToCount(CHECKPOINT_CAP)
                     }
                     // Finished (durable completedAt) -> a tap on it is a
-                    // deliberate replay: start at 0. Otherwise resume at the
-                    // saved playhead. The furthest-reached mark never moves
-                    // the playhead by itself — it is offered as the
+                    // deliberate replay: start at 0 — unless a replay is
+                    // already under way ([isReplayInProgress]: the row was
+                    // re-listened past its completion and left mid-way),
+                    // which resumes like any unfinished episode instead of
+                    // throwing the re-listen position away. Otherwise resume
+                    // at the saved playhead. The furthest-reached mark never
+                    // moves the playhead by itself — it is offered as the
                     // "Return to" chip instead.
                     val base =
-                        if (existing.completedAt > 0) 0L
+                        if (existing.completedAt > 0 && !isReplayInProgress(existing)) 0L
                         else existing.positionMs
                     // Smart resume across sessions: the same back-step curve
                     // the in-session resume uses, keyed off how long ago the
@@ -1122,6 +1137,16 @@ class PlayerController(private val context: Context) {
             // to, so use the no-position overload — it skips the implicit
             // seek entirely. Resume-from-saved-position (startPos > 0) keeps
             // the bundled form, which is the path that's been stable.
+            //
+            // Stand the parked-finished guard down AGAIN, immediately
+            // before the load with no suspension in between. The entry-time
+            // clear above can be overtaken while this coroutine sits in its
+            // IO hops: the cold-start restore may park this very guid and
+            // load it, and a same-id setMediaItem keeps the flag — so this
+            // deliberate play would run with parked set (no position saves,
+            // its end read as a repeat and never advancing). Clearing here
+            // wins in either ordering.
+            AutoplayConfirmBridge.clearParkedFinished()
             if (startPos > 0L) {
                 c.setMediaItem(item, startPos)
             } else {
@@ -1598,6 +1623,30 @@ class PlayerController(private val context: Context) {
         val wasParkedFinished =
             AutoplayConfirmBridge.isParkedFinished(c.currentMediaItem?.mediaId)
         if (!c.isPlaying) AutoplayConfirmBridge.clearParkedFinished()
+        // A FINISHED episode parked at its end — natural ENDED, the
+        // end-wedge ladder's forced end (arm E, which leaves the player
+        // short of a true ENDED on devices whose pipeline never delivers
+        // end-of-stream), or a cold-start restore (dur - 1.5 s): a play tap
+        // means "replay from the top", whatever state the player is in.
+        // The parked flag ALONE decides: every seek that lands away from
+        // the end clears it (in-app wrappers and the service's
+        // discontinuity hook alike), so it already means "at the finished
+        // end". The old near-end branch also demanded READY and
+        // position >= liveDuration - END_PROXIMITY_MS; a restore still
+        // BUFFERING / IDLE after an offline prepare failure, or a restored
+        // copy longer than the stored duration (per-request ad stitching,
+        // the file vs the stream), fell through to a plain play() of the
+        // tail — and because the flag was already cleared, that end counted
+        // as a NEW completion and autoplayed the next episode instead.
+        // Gated on the flag, not on position alone: an UNFINISHED episode
+        // paused a breath before its end must play out its last seconds
+        // (and complete), not restart from 0.
+        if (wasParkedFinished && !c.isPlaying && c.currentMediaItem != null) {
+            if (c.playbackState == Player.STATE_IDLE) c.prepare()
+            c.seekTo(0)
+            c.play()
+            return
+        }
         when {
             // Route through the pause() wrapper so an explicit pause tears
             // down BOTH timers (autoplay-confirm + sleep). The bare
@@ -1618,22 +1667,8 @@ class PlayerController(private val context: Context) {
                 c.seekTo(0)
                 c.play()
             }
-            // A FINISHED episode parked at the very end WITHOUT a true
-            // STATE_ENDED — where the end-wedge ladder (arm E) leaves the
-            // player when no next episode exists on a device whose
-            // pipeline won't deliver end-of-stream, and where a cold-start
-            // restore parks a finished episode (dur - 1.5 s). A play tap
-            // here means "replay", exactly like the ENDED branch above.
-            // Gated on the parked flag, not on position alone: an
-            // UNFINISHED episode paused a breath before its end must play
-            // out its last seconds (and complete), not restart from 0 —
-            // with durable completion a restart there would leave it
-            // unfinished for good.
-            c.playbackState == Player.STATE_READY && wasParkedFinished &&
-                c.duration > 0 && c.currentPosition >= c.duration - END_PROXIMITY_MS -> {
-                c.seekTo(0)
-                c.play()
-            }
+            // (A parked finished item never gets here — it replays from 0
+            // in the branch above the `when`.)
             c.playbackState == Player.STATE_BUFFERING -> {
                 // Player is already trying. Tapping play again won't
                 // accelerate buffering; surface a message so the user
@@ -1648,6 +1683,85 @@ class PlayerController(private val context: Context) {
                 c.play()
             }
         }
+    }
+
+    /**
+     * What [onMarkedUnplayed] did to the live player — enough for the bulk
+     * Undo ([undoMarkedUnplayed]) to put it back where it was.
+     */
+    class UnplayedRewind internal constructor(
+        internal val guid: String,
+        internal val fromPositionMs: Long,
+        internal val wasParked: Boolean,
+    )
+
+    /**
+     * Mark as unplayed just ran on [guid] (single row or bulk; the caller
+     * owns the DB write, clearProgress). Stands the parked-finished guard
+     * down and — when [guid] is the LOADED item and nothing is playing it
+     * — moves the live player to 0:00, still paused. Returns what was
+     * done (null when the player was left alone) so an Undo can reverse it.
+     *
+     * Clearing only the flag (the old behavior) left the live player where
+     * it was, which undid the "unplayed" two ways:
+     *   - at a natural STATE_ENDED, a later swipe-away / service teardown
+     *     re-pinned the end (saveEnded -> markCompleted), finishing the
+     *     episode again; the service now also refuses that re-pin when the
+     *     flag is gone, but leaving ENDED is the real fix;
+     *   - parked short of a true end (cold-start restore at dur - 1.5 s,
+     *     a forced end), the row read "Resume" and a tap played the last
+     *     1.5 s, completed it again and autoplayed the next episode.
+     * Raw seek, not the latency-compensating wrapper (exact target). The
+     * service's SEEK discontinuity also restarts the furthest run at 0
+     * (trusted), so the replay earns its mark from scratch.
+     *
+     * Left alone while playback is intended (playWhenReady): the listener
+     * is hearing it, and yanking the playhead to 0 mid-listen would be
+     * worse than the next tick re-saving a position on the cleared row.
+     */
+    fun onMarkedUnplayed(guid: String): UnplayedRewind? {
+        val wasParked = AutoplayConfirmBridge.isParkedFinished(guid)
+        AutoplayConfirmBridge.clearParkedFinishedIf(guid)
+        val c = controller ?: return null
+        if (c.currentMediaItem?.mediaId != guid || c.playWhenReady) return null
+        val from = c.currentPosition
+        c.seekTo(0)
+        return UnplayedRewind(guid, from, wasParked)
+    }
+
+    /**
+     * Undo of a bulk Mark as unplayed: the rows' progress was restored;
+     * put the live player back too, if it is still sitting where
+     * [onMarkedUnplayed] left it (same item, paused, at the start). A
+     * finished item that was parked goes back to its finished end —
+     * dur - [RESTORE_FINISHED_BACKOFF_MS], inside [END_PROXIMITY_MS] so the
+     * service's seek hook keeps the flag, and short of the end so no fresh
+     * STATE_ENDED is manufactured — and is parked again. Without the
+     * re-park a car PLAY at that end would pass the guard and Media3's
+     * default play-at-end handling would replay the episode from 0.
+     */
+    fun undoMarkedUnplayed(r: UnplayedRewind) {
+        val c = controller ?: return
+        if (c.currentMediaItem?.mediaId != r.guid || c.playWhenReady) return
+        // Moved since the rewind (the listener played a little, or seeked):
+        // their action wins over the Undo.
+        if (c.currentPosition > UNDO_REWIND_SLACK_MS) return
+        // Never back onto (or past) the end, parked or not: a fresh
+        // STATE_ENDED would run the whole end chain again.
+        val dur = c.duration.takeIf { it > 0 }
+        val target = when {
+            // A parked item goes back to the LIVE end's park point, not the
+            // stored one: on a restored copy longer than the stored duration
+            // (per-request ad stitching) storedDur - 1.5 s sits well short of
+            // the live end, the service's seek hook would read that as a seek
+            // away from the end and drop the re-park, and the next tap would
+            // play the tail and autoplay on.
+            r.wasParked && dur != null -> (dur - RESTORE_FINISHED_BACKOFF_MS).coerceAtLeast(0L)
+            dur != null -> minOf(r.fromPositionMs, (dur - RESTORE_FINISHED_BACKOFF_MS).coerceAtLeast(0L))
+            else -> r.fromPositionMs
+        }
+        if (r.wasParked) AutoplayConfirmBridge.parkFinished(r.guid)
+        c.seekTo(target)
     }
 
     fun play() {
@@ -1780,10 +1894,40 @@ class PlayerController(private val context: Context) {
                 // if it expires while paused, stand down quietly — playback
                 // is already stopped, which is all the timer promises.
                 val playing = controller?.isPlaying == true
+                // "Paused" means no intent to play. A player that is merely
+                // not sounding right now — rebuffering, a transient focus
+                // loss, sitting in BUFFERING at the end after the end-wedge
+                // ladder's seek — still has playWhenReady and resumes on
+                // its own; standing down there let it play on with no
+                // timer at all. Expiry in that state is a fire, without the
+                // flush (nothing faded is queued in a drained sink, and the
+                // flush's 50 ms back-seek would pull an at-end player off
+                // its end).
+                val wantsToPlay = playing || controller?.playWhenReady == true
                 when {
                     wallRemaining <= SLEEP_FADE_TICK_MS -> {
+                        val c = controller
+                        val guid = c?.currentMediaItem?.mediaId
                         if (playing) {
                             fireSleepPause()
+                        } else if (wantsToPlay && st.mode == SleepTimerMode.EndOfEpisode &&
+                            c != null && guid != null && c.playbackState != Player.STATE_ENDED
+                        ) {
+                            // End-of-episode expiry = the playhead is AT the
+                            // end, yet not sounding and no STATE_ENDED: the
+                            // wedged end (e.g. BUFFERING after arm E's
+                            // seek-to-end) on hardware that never delivers
+                            // end-of-stream. A bare sleep pause here would
+                            // stop the watchdog before its forced end, so
+                            // the episode would never be marked finished.
+                            // Finish it the way the ladder would: completion
+                            // latched, parked, and handleEpisodeEnded sees
+                            // this still-armed timer -> sleep pause, no
+                            // advance. (Its cancel of sleepTimerJob is this
+                            // coroutine; nothing suspends after it.)
+                            forceEpisodeEnd(guid, durationMs())
+                        } else if (wantsToPlay) {
+                            fireSleepPause(flush = false)
                         } else {
                             _sleepTimer.value = null
                             sleepTimerJob = null
@@ -2181,9 +2325,21 @@ class PlayerController(private val context: Context) {
      * durable completion (completedAt + furthest = duration) and pin the
      * playhead to the end, then run the exact sequence the natural end
      * runs — advance included.
+     *
+     * The pause is the RAW controller pause, not the [pause] wrapper —
+     * exactly what a natural end gets (the service pauses the ExoPlayer
+     * directly). The wrapper is the user's "I'm awake" pause and cancels
+     * the sleep timer; run first here it nulled the timer before
+     * [handleEpisodeEnded] could read it, so on devices where every end is
+     * a forced one (STATE_ENDED never fires) an End-of-episode or fading
+     * timer was ignored and the next episode autoplayed, and a Minutes
+     * timer was silently dropped — the next episode then played on past
+     * the time the listener asked for. [handleEpisodeEnded] cancels the
+     * autoplay-confirm run itself, synchronously on Main, so nothing runs
+     * in between.
      */
     private fun forceEpisodeEnd(guid: String, durationMs: Long) {
-        pause()
+        controller?.pause()
         AutoplayConfirmBridge.parkFinished(guid)
         scope.launch(Dispatchers.IO) {
             val now = System.currentTimeMillis()
@@ -2546,13 +2702,21 @@ class PlayerController(private val context: Context) {
                     return@launch
                 }
                 val ep = withContext(Dispatchers.IO) { episodeFromState(guid) }
+                // The Room read above is a second suspension: re-check the
+                // live item after it too, so neither this path nor
+                // onSourceError's file branch can act on an item that
+                // changed (or was already swapped to the stream) during it.
+                val cNow = controller ?: return@launch
+                if (cNow.currentMediaItem?.mediaId != guid ||
+                    cNow.currentMediaItem?.localConfiguration?.uri != uri
+                ) return@launch
                 if (ep != null && ep.audioUrl.startsWith("http", ignoreCase = true)) {
                     val why = when {
                         download == null -> "download_removed"
                         beingRewritten -> "file_being_rewritten(state=$state)"
                         else -> "file_missing(state=$state)"
                     }
-                    triggerReverseDownloadHandoff(c, guid, ep.audioUrl, why, resume = false)
+                    triggerReverseDownloadHandoff(cNow, guid, ep.audioUrl, why, resume = false)
                 }
             } finally {
                 reverseCheckInFlight = false
@@ -2608,10 +2772,23 @@ class PlayerController(private val context: Context) {
                         f != null && f.isFile && f.canRead() && f.length() > 0L
                     }
                     if (readable) return@launch
-                    val c2 = controller ?: return@launch
-                    if (c2.currentMediaItem?.mediaId != guid) return@launch
                     val ep = withContext(Dispatchers.IO) { episodeFromState(guid) } ?: return@launch
                     if (!ep.audioUrl.startsWith("http", ignoreCase = true)) return@launch
+                    // Re-check AFTER the last suspension, and on the URI —
+                    // not just the mediaId. maybeReverseHandoff (the
+                    // download-removed path) can complete its own same-id
+                    // file -> http swap during either IO hop above; the
+                    // mediaId is unchanged by that swap, so a mediaId-only
+                    // check let this path swap AGAIN — a second audible
+                    // restart, a duplicate snackbar / handoff_reverse
+                    // entry, and resume = true forcing play over a pause.
+                    // Still the same failing file item, still in error, or
+                    // nothing to do (same rule as the http branch above).
+                    val c2 = controller ?: return@launch
+                    val cur = c2.currentMediaItem
+                    if (cur?.mediaId != guid || cur.localConfiguration?.uri != uri ||
+                        c2.playerError == null
+                    ) return@launch
                     lastErrorSwapGuid = guid
                     lastErrorSwapAtMs = System.currentTimeMillis()
                     triggerReverseDownloadHandoff(
@@ -2653,6 +2830,20 @@ class PlayerController(private val context: Context) {
                 lastForwardProgressPosMs = newPosition.positionMs
                 lastForwardProgressAtMs = now
                 playbackSamples.clear()
+            }
+            // A seek that lands well clear of the end (a replay from 0, a
+            // scrub back) starts a fresh end-wedge ladder. The ladder was
+            // only reset on item transitions, so replaying the SAME episode
+            // on hardware where STATE_ENDED never fires skipped arm E's
+            // trip-1 flush-at-EOF and forced the end at the first trip.
+            // Arm E's own seek lands AT the duration, so it never resets
+            // itself here.
+            if (reason == Player.DISCONTINUITY_REASON_SEEK && endWedgeAttempts > 0) {
+                val d = controller?.duration ?: 0L
+                if (d > 0 && newPosition.positionMs < d - END_WEDGE_PROXIMITY_MS) {
+                    endWedgeGuid = null
+                    endWedgeAttempts = 0
+                }
             }
             if (pendingHandoff != null &&
                 (reason == Player.DISCONTINUITY_REASON_SEEK ||
@@ -3806,6 +3997,55 @@ class PlayerController(private val context: Context) {
          * a real position to show) instead of racing straight to ENDED.
          */
         private const val RESTORE_FINISHED_BACKOFF_MS = 1_500L
+
+        /** [undoMarkedUnplayed] acts only while the playhead is still
+         *  within this of the 0:00 the rewind left it at. */
+        private const val UNDO_REWIND_SLACK_MS = 1_000L
+
+        /**
+         * A FINISHED episode (durable completedAt) that is being listened
+         * to again and is mid-way through that replay: the playhead was
+         * saved AFTER the completion (lastPlayed > completedAt) and sits
+         * away from the end. Such a row is resumable — a tap continues the
+         * re-listen at its saved position and a cold start restores it
+         * there, unparked — instead of being treated as "finished, sitting
+         * at its end" (start over from 0 / park at the end). Before durable
+         * completion a replay that moved the playhead off the end simply
+         * stopped counting as played, so both paths resumed it; without
+         * this, a 25-minute re-listen of a sermon restarted at 0:00 on the
+         * next tap and a mid-replay process death parked it at the end.
+         *
+         * Deliberately excludes the rows that SHOULD start over or park:
+         *   - migrated / naturally finished rows: lastPlayed == completedAt
+         *     or the playhead pinned to the duration;
+         *   - Mark as played: completedAt is later than the last play;
+         *   - a replay that finished again: completedAt keeps the FIRST
+         *     completion, but the playhead is pinned to the end;
+         *   - forceEpisodeEnd: writes the same `now` to both columns.
+         *
+         * Shared with the Episodes row (progress line + "Resume" label) so
+         * the row always says what a tap will do.
+         */
+        fun isReplayInProgress(
+            completedAt: Long,
+            lastPlayedMillis: Long,
+            positionMs: Long,
+            durationMs: Long,
+        ): Boolean =
+            completedAt > 0 &&
+                lastPlayedMillis > completedAt &&
+                positionMs > 0 &&
+                // Unknown duration: no way to tell a mid-replay playhead
+                // from one re-pinned at a second completion (saveEnded on a
+                // duration-less source writes the raw position), so such a
+                // row starts over rather than resuming at its tail and
+                // autoplaying on.
+                durationMs > 0 &&
+                positionMs < durationMs - END_PROXIMITY_MS
+
+        /** [isReplayInProgress] for a stored row. */
+        internal fun isReplayInProgress(s: EpisodeStateEntity): Boolean =
+            isReplayInProgress(s.completedAt, s.lastPlayedMillis, s.positionMs, s.durationMs)
 
         /** How long [PlayerState.isStalled] stays true after a recovery
          *  seek before it's auto-cleared. Long enough for the user to see

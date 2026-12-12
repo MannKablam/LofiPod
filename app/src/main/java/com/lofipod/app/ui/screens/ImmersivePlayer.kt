@@ -95,6 +95,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import com.lofipod.app.LofiPodApp
 import com.lofipod.app.R
 import com.lofipod.app.player.PlayerController
 import com.lofipod.app.ui.theme.ImmersiveColors
@@ -347,16 +348,17 @@ private fun remainingMs(totalMs: Int, fraction: Float): Int =
  * nothing of that can be seen, so it shouldn't cost GPU fill either — that
  * is the battery case this whole feature exists for.
  *
- * @param furthestMs the episode's furthest-reached mark, drawn as a tick on
- *   the stage's hairline when non-null (fed by the furthest-progress work;
- *   null draws no tick).
+ * No furthest-mark parameter on purpose: the stage observes the mark for
+ * the PLAYING guid itself (see [ImmersivePlayer]). The host's natural
+ * source, PlayerScreen's marks, follows its displayed guid — which reverts
+ * to a previewed episode once autoplay advances past it, so the stage
+ * would show Y's title and clock with X's tick (or none at all).
  */
 @Composable
 fun ImmersivePlayerHost(
     state: ImmersivePlayerState,
     controller: PlayerController,
     modifier: Modifier = Modifier,
-    furthestMs: Long? = null,
     content: @Composable () -> Unit,
 ) {
     Box(modifier.fillMaxSize()) {
@@ -374,7 +376,7 @@ fun ImmersivePlayerHost(
         ) {
             content()
         }
-        ImmersivePlayer(state = state, controller = controller, furthestMs = furthestMs)
+        ImmersivePlayer(state = state, controller = controller)
     }
 }
 
@@ -385,18 +387,19 @@ fun ImmersivePlayerHost(
  * timer and position itself rather than taking PlayerScreen's values,
  * because PlayerScreen's position poll follows ITS displayed episode — which
  * becomes a static preview when autoplay advances away from a previewed
- * guid — while the stage must keep showing what is actually playing.
+ * guid — while the stage must keep showing what is actually playing. The
+ * same goes for the hairline's furthest-reached tick.
  */
 @Composable
 private fun ImmersivePlayer(
     state: ImmersivePlayerState,
     controller: PlayerController,
     modifier: Modifier = Modifier,
-    furthestMs: Long? = null,
 ) {
     if (!state.isShowing) return
 
     val playerState by controller.state.collectAsState()
+    val app = LocalContext.current.applicationContext as LofiPodApp
     val geometry = remember { StageGeometry() }
     val clock = remember { ImmersiveClock() }
     val lastTouch = remember { MutableStateFlow(SystemClock.uptimeMillis()) }
@@ -468,6 +471,23 @@ private fun ImmersivePlayer(
     // have nothing truthful to show.
     LaunchedEffect(playerState.currentEpisodeGuid) {
         if (playerState.currentEpisodeGuid == null) state.exit()
+    }
+
+    // Furthest-reached tick for the PLAYING episode (see the KDoc), the
+    // same rule the Player's scrubber uses: unfinished rows only, a
+    // finished episode's furthest is just its end. Explicit state + collect
+    // keyed on the guid rather than collectAsState, so an autoplay advance
+    // drops the previous episode's tick at once instead of drawing it on
+    // the new hairline (scaled by the new duration) until Room re-emits.
+    // Writing an equal value is a no-op, so the 10 s position saves that
+    // re-emit the row recompose nothing unless the mark moved.
+    val liveGuid = playerState.currentEpisodeGuid
+    var furthestMs by remember(liveGuid) { mutableStateOf<Long?>(null) }
+    LaunchedEffect(liveGuid) {
+        val g = liveGuid ?: return@LaunchedEffect
+        app.db.episodeStateDao().observe(g).collect { row ->
+            furthestMs = row?.takeIf { it.completedAt == 0L && it.furthestMs > 0L }?.furthestMs
+        }
     }
 
     // Own position poll — see the KDoc for why not PlayerScreen's.

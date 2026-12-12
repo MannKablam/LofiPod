@@ -443,12 +443,12 @@ fun PlayerScreen(
     // survive underneath (see ImmersivePlayerHost). (The Scaffold below is
     // deliberately NOT re-indented into this block: a whole-screen indent
     // shift would collide with every concurrent edit inside it.)
+    // No furthest mark passed in: progressMarks follows displayedGuid, which
+    // reverts to a previewed episode once autoplay moves on, while the
+    // stage shows the PLAYING one — it observes that guid's mark itself.
     ImmersivePlayerHost(
         state = immersive,
         controller = controller,
-        // Same live mark the scrubber draws; finished episodes draw none.
-        furthestMs = progressMarks
-            ?.takeIf { it.completedAt == 0L && it.furthestMs > 0L }?.furthestMs,
     ) {
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },

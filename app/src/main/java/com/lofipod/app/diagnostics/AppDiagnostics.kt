@@ -79,10 +79,12 @@ object AppDiagnostics {
         PLAYBACK("Playback event"),
         /**
          * Audio-pipeline lifecycle breadcrumbs (v0.11.6): decoder input
-         * formats, AudioTrack init/release, mid-file format switches,
-         * watchdog trips held back by a gate. Several per episode load, so
-         * they get their own cap instead of churning PLAYBACK's — an
-         * end_wedge or handoff entry must survive a dozen track changes.
+         * formats, AudioTrack inits (deduped by config + item — Media3
+         * 1.5.1 rebuilds the track on every seek, so same-config rebuilds
+         * are folded into a count on the next distinct init), mid-file
+         * format switches, watchdog trips held back by a gate. They get
+         * their own cap instead of churning PLAYBACK's — an end_wedge or
+         * handoff entry must survive a dozen track changes.
          */
         AUDIO("Audio pipeline"),
         OTHER("Other"),

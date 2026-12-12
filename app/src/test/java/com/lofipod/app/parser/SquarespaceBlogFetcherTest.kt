@@ -1,6 +1,9 @@
 package com.lofipod.app.parser
 
+import com.lofipod.app.data.model.Episode
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -142,5 +145,130 @@ class SquarespaceBlogFetcherTest {
             local(SquarespaceBlogFetcher.serviceDateMillis("https://cdn/sermon.mp3", "/sermons/2019/12/1/x", null)))
         // Neither: publishOn as-is.
         assertEquals(1234L, SquarespaceBlogFetcher.serviceDateMillis("https://cdn/sermon.mp3", "/sermons/x", 1234L))
+    }
+
+    // ---- Walk policy (synthetic pages; no HTTP, no org.json) ------------
+
+    /** One commit as the sink saw it: which page, and with what flags. */
+    private data class Commit(val pageIndex: Int, val historical: Boolean, val state: SquarespaceBlogFetcher.WalkState)
+
+    /**
+     * A fake archive of [pages] pages, [perPage] episodes each, newest
+     * first. Page i is requested at offset null (i = 0) or `offsetOf(i)`,
+     * and its nextOffset is `offsetOf(i + 1)` (null on the last page).
+     * Offsets fall with age, like Squarespace's publishOn stamps.
+     */
+    private class FakeArchive(val pages: Int, val perPage: Int = 2) {
+        fun offsetOf(i: Int): Long = 1_000_000L - i * 1_000L
+        fun guidsOf(i: Int): List<String> = (0 until perPage).map { "g$i-$it" }
+        fun page(i: Int): SquarespaceBlogFetcher.Page = SquarespaceBlogFetcher.Page(
+            siteTitle = null,
+            siteLogoUrl = null,
+            episodes = guidsOf(i).map { g ->
+                Episode(
+                    guid = g, feedUrl = "f", title = g, description = null, pubDateMillis = null,
+                    audioUrl = "https://cdn/$g.mp3", audioMimeType = null, durationSeconds = null,
+                    episodeArtworkUrl = null,
+                )
+            },
+            nextOffset = if (i + 1 < pages) offsetOf(i + 1) else null,
+            fingerprint = "fp$i",
+            itemCount = perPage,
+        )
+        fun indexOf(offset: Long?): Int =
+            if (offset == null) 0 else (0 until pages).first { it > 0 && offsetOf(it) == offset }
+    }
+
+    private fun walk(
+        archive: FakeArchive,
+        initial: SquarespaceBlogFetcher.WalkState,
+        known: Set<String>,
+        failAtPage: Int? = null,
+    ): List<Commit> {
+        val commits = ArrayList<Commit>()
+        // What the caller holds, growing as pages commit (as the repo's
+        // `known` set does).
+        val seen = HashSet(known)
+        var lastFetched = -1
+        try {
+            runBlocking {
+                SquarespaceBlogFetcher.walkPages(
+                    initialState = initial,
+                    hasHistory = known.isNotEmpty(),
+                    previousHeadFingerprint = null,
+                    isKnown = { it in seen },
+                    sink = { page, state, historical, _ ->
+                        commits += Commit(lastFetched, historical, state)
+                        page.episodes.forEach { seen += it.guid }
+                    },
+                ) { offset ->
+                    val i = archive.indexOf(offset)
+                    if (i == failAtPage) error("page $i failed")
+                    lastFetched = i
+                    archive.page(i)
+                }
+            }
+        } catch (_: IllegalStateException) {
+            // The injected failure: the walk was cut off, as by a timeout.
+        }
+        return commits
+    }
+
+    @Test
+    fun walkCutOffAfterHeadResumesAsHistoricalBackfill() {
+        val archive = FakeArchive(pages = 5)
+        // First-ever walk, cut off right after page 0 landed.
+        val first = walk(archive, SquarespaceBlogFetcher.WalkState(), known = emptySet(), failAtPage = 1)
+        assertEquals(1, first.size)
+        assertTrue(first[0].historical)
+        val saved = first.last().state
+        assertFalse(saved.backfillComplete)
+        assertEquals(archive.offsetOf(1), saved.resumeOffset)
+
+        // Next refresh: the head is fully known and its next offset equals
+        // the resume point. Every older page is never-read archive and must
+        // be historical (the bug: all ~370 were stamped "new").
+        val resumed = walk(archive, saved, known = archive.guidsOf(0).toSet())
+        assertEquals(listOf(0, 1, 2, 3, 4), resumed.map { it.pageIndex })
+        assertFalse(resumed[0].historical)            // the head itself
+        assertTrue(resumed.drop(1).all { it.historical })
+        assertTrue(resumed.last().state.backfillComplete)
+    }
+
+    @Test
+    fun walkResumedPastFreshHeadStillBackfillsAsHistorical() {
+        val archive = FakeArchive(pages = 4)
+        // An earlier walk was cut off right after page 0; since then a post
+        // the cache hasn't seen appeared on the head. The fresh post stops
+        // the walk from jumping off the head, so it steps to page 1 — which
+        // is never-read archive all the same.
+        val saved = SquarespaceBlogFetcher.WalkState(backfillComplete = false, resumeOffset = archive.offsetOf(1))
+        val resumed = walk(archive, saved, known = archive.guidsOf(0).drop(1).toSet())
+        assertEquals(listOf(0, 1, 2, 3), resumed.map { it.pageIndex })
+        assertFalse(resumed[0].historical)            // the fresh post gets its badge
+        assertTrue(resumed.drop(1).all { it.historical })
+        assertTrue(resumed.last().state.backfillComplete)
+    }
+
+    @Test
+    fun walkResumeJumpsPastKnownPagesToTheFrontier() {
+        val archive = FakeArchive(pages = 6)
+        // An earlier walk read pages 0..2; the frontier is page 3.
+        val saved = SquarespaceBlogFetcher.WalkState(backfillComplete = false, resumeOffset = archive.offsetOf(3))
+        val known = (archive.guidsOf(0) + archive.guidsOf(1) + archive.guidsOf(2)).toSet()
+        val resumed = walk(archive, saved, known)
+        assertEquals(listOf(0, 3, 4, 5), resumed.map { it.pageIndex })
+        assertTrue(resumed.drop(1).all { it.historical })
+    }
+
+    @Test
+    fun walkWithCompleteBackfillBadgesNewPostsOnOlderPages() {
+        val archive = FakeArchive(pages = 4)
+        val done = SquarespaceBlogFetcher.WalkState(backfillComplete = true)
+        // A burst of new posts spilled onto page 1: not backfill, badge them.
+        val known = (archive.guidsOf(2) + archive.guidsOf(3)).toSet()
+        val commits = walk(archive, done, known)
+        assertEquals(3, commits.size)                 // head, page 1, then page 2 is all known
+        assertTrue(commits.none { it.historical })
     }
 }

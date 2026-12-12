@@ -184,6 +184,23 @@ object SquarespaceBlogFetcher {
         previousHeadFingerprint: String?,
         isKnown: (String) -> Boolean,
         sink: PageSink,
+    ): WalkOutcome = walkPages(initialState, hasHistory, previousHeadFingerprint, isKnown, sink) { offset ->
+        runInterruptible(Dispatchers.IO) { fetchPage(http, feedUrl, offset) }
+    }
+
+    /**
+     * [walk]'s policy over an arbitrary page source ([fetch] gets the
+     * requested offset, null for the head). Split out so the resume /
+     * "historical" rules can be unit-tested on synthetic [Page]s — the real
+     * page parser needs org.json, which is a throwing stub on the local JVM.
+     */
+    internal suspend fun walkPages(
+        initialState: WalkState,
+        hasHistory: Boolean,
+        previousHeadFingerprint: String?,
+        isKnown: (String) -> Boolean,
+        sink: PageSink,
+        fetch: suspend (offset: Long?) -> Page,
     ): WalkOutcome {
         var state = initialState
         var offset: Long? = null
@@ -191,7 +208,7 @@ object SquarespaceBlogFetcher {
         var pages = 0
         while (true) {
             val reqOffset = offset
-            val page = runInterruptible(Dispatchers.IO) { fetchPage(http, feedUrl, reqOffset) }
+            val page = fetch(reqOffset)
             pages++
             val isHead = reqOffset == null
             if (isHead && hasHistory && state.backfillComplete &&
@@ -202,7 +219,18 @@ object SquarespaceBlogFetcher {
             // Evaluated BEFORE the commit, against what the caller held
             // when this page arrived.
             val unseen = page.episodes.any { !isKnown(it.guid) }
-            val historical = !hasHistory || jumped
+            // Historical = archive backfill, never badged "new". Tied to
+            // the backfill frontier, not to whether the walk jumped: a walk
+            // resumed right after page 0 (resume offset == the head's next
+            // offset) or past a head with fresh posts on it never jumps,
+            // yet every older page it reads is still the never-read
+            // archive — keyed on `jumped` alone those ~370 sermons were
+            // all stamped firstSeen = now and the card read "374 new".
+            // While the backfill is incomplete, a non-head page is either
+            // already-known posts (no stamp either way) or archive. The
+            // cost: only when more than a page's worth of posts were
+            // published at once would the overflow go unbadged.
+            val historical = !hasHistory || jumped || (!initialState.backfillComplete && !isHead)
             val next = page.nextOffset
             state = when {
                 next == null -> WalkState(backfillComplete = true, resumeOffset = null)
@@ -222,8 +250,11 @@ object SquarespaceBlogFetcher {
                 if (!unseen && page.episodes.isNotEmpty()) break
                 offset = next
             } else {
+                // `<=`: a resume point equal to the head's next offset (the
+                // walk was cut off right after page 0) IS the jump — the
+                // same page either way, but now recorded as one.
                 val resume = state.resumeOffset
-                offset = if (!unseen && !jumped && resume != null && resume < next) {
+                offset = if (!unseen && !jumped && resume != null && resume <= next) {
                     jumped = true
                     resume
                 } else next

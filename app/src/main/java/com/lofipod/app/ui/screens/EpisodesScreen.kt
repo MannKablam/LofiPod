@@ -59,6 +59,18 @@ private data class EpisodeUiState(
      */
     val isPlayed: Boolean
         get() = completedAt > 0
+
+    /**
+     * Finished, and a replay is part-way through (re-listened past the
+     * completion, left away from the end). The SAME predicate the
+     * controller uses to resume such a row instead of restarting it
+     * ([PlayerController.isReplayInProgress]), so the row's "Resume" label
+     * and "Finished · now at" line always match what a tap will do.
+     */
+    val isReplayInProgress: Boolean
+        get() = PlayerController.isReplayInProgress(
+            completedAt, lastPlayedMillis, positionMs, durationMs,
+        )
 }
 
 private fun EpisodeStateEntity.toUiState() = EpisodeUiState(
@@ -228,12 +240,26 @@ fun EpisodesScreen(
     // written, so a 10 s position tick on the playing episode touches one
     // map entry. The optimistic writes in the action handlers below still
     // land first; the observer then confirms them from the DB.
+    //
+    // The rows themselves are read BY GUID, not by feedUrl. An episode_state
+    // row keeps the feedUrl it was first created under (and a backup import
+    // writes the backup's), so episodes of a feed whose URL has since moved
+    // in Sources.kt — or that share guids with a sibling feed — have rows
+    // under another feedUrl; filtering on the current URL showed them as
+    // never played, unhidden, heartless and unarchived. observeForFeed is
+    // kept only as the invalidation trigger: Room re-runs it (and emits) on
+    // every write to episode_state, whichever feed the row belongs to. Each
+    // emission re-reads this list's guids on IO, chunked under SQLite's
+    // 999-bound-variable limit for older devices.
     LaunchedEffect(pod) {
         val p = pod ?: return@LaunchedEffect
-        val guids = p.episodes.mapTo(HashSet()) { it.guid }
-        app.db.episodeStateDao().observeForFeed(feedUrl).collect { rows ->
+        val guids = p.episodes.map { it.guid }.distinct()
+        val dao = app.db.episodeStateDao()
+        dao.observeForFeed(feedUrl).collect { _ ->
+            val rows = withContext(Dispatchers.IO) {
+                guids.chunked(900).flatMap { dao.getByGuids(it) }
+            }
             for (row in rows) {
-                if (row.guid !in guids) continue
                 val ui = row.toUiState()
                 if (episodeStates[row.guid] != ui) episodeStates[row.guid] = ui
             }
@@ -563,6 +589,12 @@ fun EpisodesScreen(
                                     selection = emptySet()
                                     scope.launch {
                                         val priorUi = targets.associateWith { episodeStates[it] }
+                                        // The loaded episode (if selected and
+                                        // paused) leaves its finished end NOW,
+                                        // before the DB clear — see
+                                        // PlayerController.onMarkedUnplayed.
+                                        // Kept for the Undo below.
+                                        val rewinds = targets.mapNotNull { controller.onMarkedUnplayed(it) }
                                         val priorRows = withContext(Dispatchers.IO) {
                                             val dao = app.db.episodeStateDao()
                                             val prior = dao.getByGuids(targets).associateBy { it.guid }
@@ -577,7 +609,6 @@ fun EpisodesScreen(
                                             prior
                                         }
                                         for (g in targets) {
-                                            com.lofipod.app.player.AutoplayConfirmBridge.clearParkedFinishedIf(g)
                                             val s = episodeStates[g] ?: EpisodeUiState()
                                             episodeStates[g] = s.copy(
                                                 positionMs = 0L, furthestMs = 0L, completedAt = 0L,
@@ -599,6 +630,10 @@ fun EpisodesScreen(
                                                     )
                                                 }
                                             }
+                                            // Put the live player back too (and
+                                            // re-park a finished one), unless the
+                                            // listener has moved it since.
+                                            for (r in rewinds) controller.undoMarkedUnplayed(r)
                                             for (g in targets) {
                                                 priorUi[g]?.let { episodeStates[g] = it }
                                                     ?: episodeStates.remove(g)
@@ -973,7 +1008,12 @@ fun EpisodesScreen(
                         episodeStates[ep.guid] = s.copy(
                             positionMs = 0L, furthestMs = 0L, completedAt = 0L,
                         )
-                        com.lofipod.app.player.AutoplayConfirmBridge.clearParkedFinishedIf(ep.guid)
+                        // If this is the loaded episode (paused), the live
+                        // player leaves its finished end too — otherwise a
+                        // swipe-away re-pinned the end and a "Resume" tap
+                        // played the last seconds and re-finished it. No
+                        // Undo here, so the returned rewind isn't kept.
+                        controller.onMarkedUnplayed(ep.guid)
                         scope.launch {
                             withContext(Dispatchers.IO) {
                                 upsertState(app, ep, pod)
@@ -1292,6 +1332,10 @@ private fun EpisodeRow(
                         isPlaying -> "Pause"
                         atFinishedEnd -> "Replay"
                         isCurrent -> "Resume"
+                        // A replay under way resumes where it was left
+                        // (playEpisode's isReplayInProgress rule), so the
+                        // button says so instead of promising a restart.
+                        isPlayed && state.isReplayInProgress -> "Resume"
                         isPlayed -> "Replay"
                         else -> "Play"
                     })
@@ -1616,10 +1660,7 @@ private fun episodeProgressLine(state: EpisodeUiState, atFinishedEnd: Boolean): 
     return when {
         state.isPlayed -> {
             val pos = state.positionMs
-            val replaying = !atFinishedEnd &&
-                state.lastPlayedMillis > state.completedAt &&
-                pos > 0 &&
-                (dur <= 0 || pos < dur - PlayerController.END_PROXIMITY_MS)
+            val replaying = !atFinishedEnd && state.isReplayInProgress
             if (replaying) "Finished · now at ${formatProgressTime(pos)}" else "Finished"
         }
         state.furthestMs > 0 ->

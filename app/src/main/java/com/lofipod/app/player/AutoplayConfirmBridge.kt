@@ -34,9 +34,12 @@ import kotlinx.coroutines.flow.asStateFlow
  * (play the next episode, or stay quiet) instead.
  *
  *   Set:    PlaybackService at STATE_ENDED; PlayerController.forceEpisodeEnd;
- *           the cold-start restore of a completed row.
+ *           the cold-start restore of a completed row (not one whose
+ *           replay was under way); the bulk Undo of a Mark as unplayed
+ *           that puts a parked item back at its end.
  *   Cleared: every deliberate in-app action (play/toggle/seek/jump/
- *           playEpisode), an own-uid play the session lets through (the
+ *           playEpisode — the latter again right before its load), Mark
+ *           as unplayed on the item, an own-uid play the session lets through (the
  *           notification's play button = deliberate replay), a media-item
  *           transition to a DIFFERENT mediaId, and a seek that lands away
  *           from the end. Same-id swaps (download handoffs, the restore's

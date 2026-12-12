@@ -98,7 +98,8 @@ class PlaybackService : MediaSessionService() {
      *
      * The window opens at its first underrun and is closed by a timer
      * ([underrunFlushJob], window length after the first event) or by a
-     * pause, whichever comes first. Before v0.11.6 a window was only
+     * real stop — pause, end, error; NOT a rebuffer — whichever comes
+     * first. Before v0.11.6 a window was only
      * written when a LATER underrun arrived after it expired, so an
      * isolated burst — the common real-world shape, one glitch and then
      * fine — was never recorded at all. The health snapshot is captured at
@@ -113,6 +114,27 @@ class PlaybackService : MediaSessionService() {
     private var underrunWindowItem: String = ""
     private var underrunWindowHealth: String = ""
     private var underrunFlushJob: Job? = null
+
+    /**
+     * AudioTrack breadcrumb dedupe. In Media3 1.5.1 DefaultAudioSink.flush()
+     * RELEASES the AudioTrack and the next buffer builds a new one, so every
+     * seek — ±15/30 skips, the scrubber, smart-resume back-steps, stall and
+     * end-wedge recovery seeks, same-id handoff swaps — produced an
+     * audio_track_release + audio_track_init pair. About 25 seeks then
+     * evicted every stall_suppressed / analyzer_format_change entry from the
+     * AUDIO category's 50-entry cap, the very entries the device checks
+     * read. A flush-driven rebuild with an IDENTICAL config on the SAME item
+     * is routine and says nothing about the audible gap these breadcrumbs
+     * exist to explain; a config change (a mid-file sample-rate seam) or a
+     * new item does. So an init is recorded only when [lastTrackSig]
+     * (config + item) changes, carrying how many same-config rebuilds were
+     * folded since the previous entry ([trackReinitsSinceLogged]); the
+     * release entry is dropped (a recorded init already implies the
+     * previous track went). Main-thread confined like the other analytics
+     * fields.
+     */
+    private var lastTrackSig: String? = null
+    private var trackReinitsSinceLogged = 0
 
     companion object {
         // Shared EQ instance — UI can grab it via app-level holder
@@ -500,7 +522,9 @@ class PlaybackService : MediaSessionService() {
         // pacer and stamped into every audio entry), and the decoder-input
         // format + AudioTrack lifecycle breadcrumbs that answer "is it the
         // file or the app?": a mid-episode format change or AudioTrack
-        // rebuild is the audible gap, recorded with guid + position.
+        // rebuild is the audible gap, recorded with guid + position (the
+        // track rebuild every seek's flush causes is counted, not logged —
+        // see [lastTrackSig]).
         // Callbacks arrive on the application (main) thread.
         player.addAnalyticsListener(object : androidx.media3.exoplayer.analytics.AnalyticsListener {
             override fun onAudioUnderrun(
@@ -529,10 +553,38 @@ class PlaybackService : MediaSessionService() {
             ) {
                 com.lofipod.app.diagnostics.AudioHealth.livePlaybackActive = isPlaying
                 publishLiveItem(player)
-                // A pause (or end) closes any open underrun window now, so
-                // an isolated burst right before the user stopped listening
-                // is recorded instead of waiting for a later underrun.
-                if (!isPlaying) flushUnderrunWindow()
+                // A REAL stop (pause, end, error) closes any open underrun
+                // window now, so an isolated burst right before the user
+                // stopped listening is recorded instead of waiting for a
+                // later underrun. A rebuffer is NOT a stop: isPlaying also
+                // drops in BUFFERING with playWhenReady still true, and a
+                // drain-driven rebuffer yields exactly one underrun on the
+                // resume write — so flushing on that edge wrote one
+                // PLAYBACK entry per BUFFERING<->READY cycle (12-20 a
+                // minute in the reported stutter loop), evicting the
+                // end_wedge / handoff / remote_play_at_end entries from the
+                // category's 50-entry cap within minutes. Rebuffer storms
+                // stay aggregated by the 30 s window timer, as designed.
+                if (!isPlaying && isRealStop(player)) flushUnderrunWindow()
+            }
+
+            override fun onPlayWhenReadyChanged(
+                eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime,
+                playWhenReady: Boolean,
+                reason: Int,
+            ) {
+                // A pause made while already BUFFERING fires no isPlaying
+                // edge (it was false already); the intent drop is the stop.
+                if (!playWhenReady) flushUnderrunWindow()
+            }
+
+            override fun onPlaybackStateChanged(
+                eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime,
+                state: Int,
+            ) {
+                // Same for an end or an error reached straight from
+                // BUFFERING (no isPlaying edge either).
+                if (state == Player.STATE_ENDED || state == Player.STATE_IDLE) flushUnderrunWindow()
             }
 
             override fun onMediaItemTransition(
@@ -569,23 +621,31 @@ class PlaybackService : MediaSessionService() {
                 eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime,
                 audioTrackConfig: androidx.media3.exoplayer.audio.AudioSink.AudioTrackConfig,
             ) {
+                // Deduped — see [lastTrackSig]: a seek's flush rebuilds the
+                // track with the same config, which is counted, not logged.
+                val sig = "${audioTrackConfig.sampleRate}/${audioTrackConfig.encoding}/" +
+                    "${audioTrackConfig.channelConfig}/${audioTrackConfig.bufferSize}|" +
+                    "${player.currentMediaItem?.mediaId}"
+                if (sig == lastTrackSig) {
+                    trackReinitsSinceLogged++
+                    return
+                }
+                val folded = trackReinitsSinceLogged
+                lastTrackSig = sig
+                trackReinitsSinceLogged = 0
                 com.lofipod.app.diagnostics.AppDiagnostics.recordAudio(
                     "audio_track_init",
                     "${audioTrackConfig.sampleRate} Hz enc=${audioTrackConfig.encoding} " +
                         "chmask=0x${Integer.toHexString(audioTrackConfig.channelConfig)} " +
-                        "buffer=${audioTrackConfig.bufferSize}B ${itemTag(player)}",
+                        "buffer=${audioTrackConfig.bufferSize}B ${itemTag(player)}" +
+                        (if (folded > 0) " (same-config rebuilds since last entry=$folded)" else ""),
                 )
             }
 
-            override fun onAudioTrackReleased(
-                eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime,
-                audioTrackConfig: androidx.media3.exoplayer.audio.AudioSink.AudioTrackConfig,
-            ) {
-                com.lofipod.app.diagnostics.AppDiagnostics.recordAudio(
-                    "audio_track_release",
-                    "${audioTrackConfig.sampleRate} Hz ${itemTag(player)}",
-                )
-            }
+            // onAudioTrackReleased deliberately not recorded: every release
+            // is either a seek's flush (followed by an identical init, which
+            // the dedupe above folds) or precedes an init that IS recorded
+            // because its config or item changed. See [lastTrackSig].
 
             override fun onAudioCodecError(
                 eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime,
@@ -904,6 +964,35 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
+    /**
+     * The last write when the task is swiped away or the service is torn
+     * down. Not ENDED: the plain playhead save (which itself skips a
+     * parked finished item). At ENDED: re-pin the end with [saveEnded]
+     * ONLY while the item is still parked as finished.
+     *
+     * Every natural ENDED parks the item (noteEndOfStream) right after
+     * the ENDED listener has already persisted the end, so a re-pin here
+     * is belt-and-braces for that case. ENDED WITHOUT the flag means
+     * something deliberately un-parked the finished item in place — in
+     * practice Mark as unplayed on the loaded episode (which also rewinds
+     * the live player, but a teardown can land first). Re-pinning there
+     * ran markCompleted again (completedAt latched, furthest = duration,
+     * playhead = duration) and silently undid the user's "unplayed". Nor
+     * may it fall back to [saveCurrent]: at ENDED that would write
+     * positionMs = duration onto the now-unplayed row, and the next play
+     * would resume at the very end. Writing nothing loses nothing — the
+     * real end was persisted at the ENDED transition.
+     */
+    private fun saveFinalOnTeardown(player: Player) {
+        if (player.playbackState == Player.STATE_ENDED) {
+            if (AutoplayConfirmBridge.isParkedFinished(player.currentMediaItem?.mediaId)) {
+                saveEnded(player)
+            }
+        } else {
+            saveCurrent(player, listenDelta = 0L)
+        }
+    }
+
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = mediaSession
 
     override fun onTaskRemoved(rootIntent: android.content.Intent?) {
@@ -913,12 +1002,9 @@ class PlaybackService : MediaSessionService() {
             // duration (saveEnded), not overwritten with the raw parked
             // position (saveCurrent). A finished episode parked at its end
             // without ENDED (cold-start restore, forced end) writes nothing
-            // — saveCurrent skips parked items.
-            if (player.playbackState == Player.STATE_ENDED) {
-                saveEnded(player)
-            } else {
-                saveCurrent(player, listenDelta = 0L)
-            }
+            // — saveCurrent skips parked items. See [saveFinalOnTeardown]
+            // for why ENDED without the parked flag writes nothing either.
+            saveFinalOnTeardown(player)
             if (!player.playWhenReady || player.mediaItemCount == 0) {
                 stopSelf()
             }
@@ -930,8 +1016,7 @@ class PlaybackService : MediaSessionService() {
             // Preserve the completion pin at end-of-stream (see onTaskRemoved).
             // Both writes run on persistScope, so the scope.cancel() below
             // no longer cancels them before they commit.
-            if (it.playbackState == Player.STATE_ENDED) saveEnded(it)
-            else saveCurrent(it, listenDelta = 0L)
+            saveFinalOnTeardown(it)
         }
         // The tracker's consumer drains the events just queued, then ends.
         if (furthestTrackerLazy.isInitialized()) furthestTracker.close()
@@ -999,8 +1084,19 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
+    /**
+     * True when the player has genuinely stopped (no intent to play, or
+     * ENDED / IDLE) — as opposed to a rebuffer, where isPlaying is false
+     * but playWhenReady still holds and playback resumes on its own.
+     */
+    private fun isRealStop(player: Player): Boolean =
+        !player.playWhenReady ||
+            player.playbackState == Player.STATE_ENDED ||
+            player.playbackState == Player.STATE_IDLE
+
     /** Write the open underrun window (if any) and reset. Called by the
-     *  window timer and whenever playback stops (pause, end, error). */
+     *  window timer and whenever playback really stops (pause, end,
+     *  error) — never on a rebuffer edge; see [isRealStop]. */
     private fun flushUnderrunWindow() {
         underrunFlushJob?.cancel()
         underrunFlushJob = null
