@@ -33,6 +33,7 @@ Idempotent: same catalog in, same bytes out.
 from __future__ import annotations
 
 import datetime
+import re
 import json
 import os
 import sys
@@ -46,6 +47,12 @@ PACK_BOOK = "John"
 PACK_SOURCE_SITE = "https://www.desiringgod.org/series/the-gospel-of-john"
 PACK_VERSION = 1
 PACK_REVISION_DATE = "2026-12-12"
+# Pack cover (the Kabod packs list shows it). Without a channel image the app
+# falls back to the FIRST item's art, i.e. one preacher's video thumbnail. A
+# wordless sunrise over clouds, from DG's "In the Beginning Was the Word"
+# (John 1:1), square-cropped by the imgix CDN.
+PACK_ARTWORK = ("https://dg.imgix.net/in-the-beginning-was-the-word-qhrnjf08-en/landscape/"
+                "in-the-beginning-was-the-word-qhrnjf08.jpg?ts=1483484031&fit=crop&w=600&h=600")
 
 # John's verse counts per chapter (BibleCanon.kt) — refs are validated against them.
 JOHN_VERSES = [51, 25, 36, 54, 47, 71, 53, 59, 41, 42, 57, 50, 38, 31, 27, 33, 26, 40, 42, 31, 25]
@@ -69,6 +76,18 @@ def hms(seconds: int) -> str:
     return f"{h}:{m:02d}:{s:02d}"
 
 
+# Sermons that are also in a feed built into the app (Sources.PODCASTS) must
+# carry that feed's own guid, so progress, notes and downloads are shared:
+# (enclosure URL prefix, guid pattern the built-in feed produces).
+CROSS_LISTED = [
+    # Agape Baptist Church: SquarespaceBlogFetcher's websiteId:collectionId:itemId.
+    ("https://static1.squarespace.com/", re.compile(r"^55148f12e4b0179c6ec5cdf9:5de715af379f6e349512ee57:[0-9a-f]{24}$")),
+    # Bethany Bible Church media library: the feed's permalink guid.
+    ("https://d2114hmso7dut1.cloudfront.net/customers/b644a1dc-9a80-11ec-9c45-0614187498c1/",
+     re.compile(r"^https://www\.bethanybiblechurch\.org/file/[0-9a-f-]{36}$")),
+]
+
+
 def validate(items: list[dict]) -> None:
     seen = set()
     for it in items:
@@ -76,6 +95,9 @@ def validate(items: list[dict]) -> None:
         if g in seen:
             raise SystemExit(f"duplicate guid {g}")
         seen.add(g)
+        for prefix, guid_re in CROSS_LISTED:
+            if it["enclosureUrl"].startswith(prefix) and not guid_re.match(g):
+                raise SystemExit(f"{g}: enclosure is in a built-in feed; use that feed's guid")
         r = it["ref"]
         for ch, v in ((r["startCh"], r["startV"]), (r["endCh"], r["endV"])):
             if not (1 <= ch <= 21 and 1 <= v <= JOHN_VERSES[ch - 1]):
@@ -135,6 +157,7 @@ def build(items: list[dict]) -> str:
         + ", ".join(order) + ". Use the preacher chips to choose whose sermons are listed.") + "</description>")
     w("    <language>en-US</language>")
     w(f"    <itunes:author>{xml_escape(PACK_AUTHOR)}</itunes:author>")
+    w(f'    <itunes:image href="{attr(PACK_ARTWORK)}"/>')
     w(f"    <kabod:packId>{PACK_ID}</kabod:packId>")
     w("    <kabod:archived>false</kabod:archived>")
     w(f"    <kabod:speaker>{xml_escape(PACK_AUTHOR)}</kabod:speaker>")
