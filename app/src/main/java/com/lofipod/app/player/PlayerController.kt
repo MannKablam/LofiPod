@@ -93,6 +93,21 @@ class PlayerController(private val context: Context) {
         scope.launch {
             ChapterBridge.chapters.collect { pushState() }
         }
+        // One-time furthest-reached backfill from the replay heatmap
+        // (v23). Here rather than in Application.onCreate: this
+        // process-scoped controller is created once per process, early,
+        // and the pass is IO-only and self-guarding (a DataStore flag), so
+        // a later call is a cheap no-op.
+        scope.launch {
+            try {
+                com.lofipod.app.data.ProgressBackfill.runOnce(
+                    context.applicationContext,
+                    (context.applicationContext as LofiPodApp).db,
+                )
+            } catch (t: Throwable) {
+                android.util.Log.w("LofiPodPlayer", "progress backfill failed: ${t.message}")
+            }
+        }
     }
 
     private val dao: EpisodeStateDao
@@ -429,6 +444,9 @@ class PlayerController(private val context: Context) {
             val state = withContext(Dispatchers.IO) { dao.mostRecentlyPlayed() }
                 ?: return@launch
             if (controller == null) return@launch
+            // A play that started while the row was being read owns the
+            // player now; restoring over it would also park the wrong item.
+            if (c.currentMediaItem != null) return@launch
             // Reuse the episode_state row to reconstruct the Episode (same
             // pattern as [episodeFromState]). Description / pubDate / mime
             // / duration aren't persisted there but Player only needs the
@@ -444,14 +462,25 @@ class PlayerController(private val context: Context) {
                 durationSeconds = null,
                 episodeArtworkUrl = state.artworkUrl,
             )
-            // Treat positions within the last 5s of duration as "played" —
-            // start from 0 if the user finished it, otherwise resume at
-            // saved position. Mirrors the same logic in [playEpisode].
-            val startPos = if (state.durationMs > 0 && state.positionMs >= state.durationMs - 5_000) {
-                0L
-            } else {
-                state.positionMs
+            // A FINISHED episode (durable completedAt) restores parked at
+            // its end — dur - 1.5 s, paused — and is flagged parked-finished
+            // BEFORE the item loads (the flag survives the same-id
+            // transition the load fires). The old behavior loaded it at
+            // 0:00, so the first external PLAY after a cold start — a car
+            // head unit reconnecting, a steering-wheel press — silently
+            // replayed the whole thing. Parked, that PLAY is routed to the
+            // advance chain instead (onExternalPlayAtFinishedEnd), while an
+            // in-app play still replays from the top (togglePlay's
+            // near-end branch). Duration unknown: nothing to park against,
+            // start at 0. Unfinished rows resume at the saved playhead.
+            val finished = state.completedAt > 0
+            val startPos = when {
+                finished && state.durationMs > 0 ->
+                    (state.durationMs - RESTORE_FINISHED_BACKOFF_MS).coerceAtLeast(0L)
+                finished -> 0L
+                else -> state.positionMs
             }
+            if (finished) AutoplayConfirmBridge.parkFinished(state.guid)
             // Artwork fallback for the cold-start resume. Cache-stored
             // episode_state.artworkUrl was set at first play time and may
             // already be ep.episodeArtworkUrl ?: podcastArt — but if that
@@ -873,6 +902,13 @@ class PlayerController(private val context: Context) {
             "from=${outgoingForLog ?: "(none)"} to=${ep.guid} " +
                 "auto=$wasAutoplay feed=${ep.feedUrl}",
         )
+        // Starting an episode is the most deliberate action there is: the
+        // parked-finished guard (car / Bluetooth PLAY at a finished end)
+        // stands down. Snapshot first — a parked outgoing item is a
+        // finished episode sitting at its end, and its row must not be
+        // rewritten on the way out (below).
+        val outgoingWasParked = AutoplayConfirmBridge.isParkedFinished(outgoingForLog)
+        AutoplayConfirmBridge.clearParkedFinished()
         scope.launch {
             // 1. Outgoing item: persist position + (optionally) record session_end checkpoint.
             val outgoingId = c.currentMediaItem?.mediaId
@@ -880,7 +916,14 @@ class PlayerController(private val context: Context) {
                 val pos = c.currentPosition
                 val dur = c.duration.takeIf { it > 0 } ?: 0L
                 withContext(Dispatchers.IO) {
-                    val outgoing = dao.get(outgoingId)
+                    // Parked finished outgoing item: its end was already
+                    // persisted (service saveEnded / forceEpisodeEnd / the
+                    // restore never moved it), and the live playhead of a
+                    // parked item is not a listening position — a restored
+                    // finished row sits at dur - 1.5 s, and writing that
+                    // back would move the resume point and stamp a session
+                    // checkpoint for audio nobody heard. Skip both.
+                    val outgoing = if (outgoingWasParked) null else dao.get(outgoingId)
                     if (outgoing != null) {
                         // Same duration-preserving rule as the service's
                         // saveCurrent: a TIME_UNSET duration read (mapped to
@@ -896,7 +939,7 @@ class PlayerController(private val context: Context) {
                             0L,
                         )
                     }
-                    if (forcedStartMs == null && pos > 0) {
+                    if (forcedStartMs == null && pos > 0 && !outgoingWasParked) {
                         checkpointDao.insert(
                             PlaybackCheckpointEntity(
                                 guid = outgoingId,
@@ -921,7 +964,11 @@ class PlayerController(private val context: Context) {
             val savedPos = withContext(Dispatchers.IO) {
                 val existing = dao.get(ep.guid)
                 if (existing == null) {
-                    dao.upsert(
+                    // INSERT OR IGNORE, not REPLACE: between the get above
+                    // and this insert another writer (an Episodes-row heart
+                    // or archive tap, a mark-played) may have created the
+                    // row; REPLACE would wipe what it just wrote.
+                    dao.insertIfAbsent(
                         EpisodeStateEntity(
                             guid = ep.guid,
                             feedUrl = ep.feedUrl,
@@ -944,9 +991,13 @@ class PlayerController(private val context: Context) {
                         )
                         checkpointDao.pruneToCount(CHECKPOINT_CAP)
                     }
-                    val dur = existing.durationMs
+                    // Finished (durable completedAt) -> a tap on it is a
+                    // deliberate replay: start at 0. Otherwise resume at the
+                    // saved playhead. The furthest-reached mark never moves
+                    // the playhead by itself — it is offered as the
+                    // "Return to" chip instead.
                     val base =
-                        if (dur > 0 && existing.positionMs >= dur - 5_000) 0L
+                        if (existing.completedAt > 0) 0L
                         else existing.positionMs
                     // Smart resume across sessions: the same back-step curve
                     // the in-session resume uses, keyed off how long ago the
@@ -1429,6 +1480,12 @@ class PlayerController(private val context: Context) {
             confirmAutoplayContinuation()
             return
         }
+        // An in-app play tap is deliberate: a finished episode parked at
+        // its end is no longer guarded against external PLAYs (it replays
+        // below). A pause tap leaves the guard as it is.
+        val wasParkedFinished =
+            AutoplayConfirmBridge.isParkedFinished(c.currentMediaItem?.mediaId)
+        if (!c.isPlaying) AutoplayConfirmBridge.clearParkedFinished()
         when {
             // Route through the pause() wrapper so an explicit pause tears
             // down BOTH timers (autoplay-confirm + sleep). The bare
@@ -1449,13 +1506,19 @@ class PlayerController(private val context: Context) {
                 c.seekTo(0)
                 c.play()
             }
-            // Parked at the very end WITHOUT a true STATE_ENDED — where
-            // the end-wedge ladder (arm E) leaves the player when no next
-            // episode exists on a device whose pipeline won't deliver
-            // end-of-stream. A play tap here means "replay", exactly like
-            // the ENDED branch above.
-            c.playbackState == Player.STATE_READY &&
-                c.duration > 0 && c.currentPosition >= c.duration - 2_000L -> {
+            // A FINISHED episode parked at the very end WITHOUT a true
+            // STATE_ENDED — where the end-wedge ladder (arm E) leaves the
+            // player when no next episode exists on a device whose
+            // pipeline won't deliver end-of-stream, and where a cold-start
+            // restore parks a finished episode (dur - 1.5 s). A play tap
+            // here means "replay", exactly like the ENDED branch above.
+            // Gated on the parked flag, not on position alone: an
+            // UNFINISHED episode paused a breath before its end must play
+            // out its last seconds (and complete), not restart from 0 —
+            // with durable completion a restart there would leave it
+            // unfinished for good.
+            c.playbackState == Player.STATE_READY && wasParkedFinished &&
+                c.duration > 0 && c.currentPosition >= c.duration - END_PROXIMITY_MS -> {
                 c.seekTo(0)
                 c.play()
             }
@@ -1488,6 +1551,7 @@ class PlayerController(private val context: Context) {
         // "I'm back" tap. Consume the pause stamp so a LATER togglePlay
         // doesn't back-step for a pause window the user sat through.
         pausedAtWallClockMs = 0L
+        AutoplayConfirmBridge.clearParkedFinished()
         when (c.playbackState) {
             Player.STATE_IDLE -> { c.prepare(); c.play() }
             Player.STATE_ENDED -> { c.seekTo(0); c.play() }
@@ -1842,16 +1906,20 @@ class PlayerController(private val context: Context) {
 
     /**
      * Ladder step 2: manufacture the end STATE_ENDED never delivered.
-     * Pause (play icon returns on every surface), pin the episode-state
-     * row to completion (the played predicate needs positionMs within
-     * 5 s of durationMs, and a wedged sink can freeze short of that),
-     * then run the exact sequence the natural end runs — advance
-     * included.
+     * Pause (play icon returns on every surface), park the item as
+     * finished (an external PLAY now advances instead of replaying, and a
+     * late real STATE_ENDED for it is recognized as a repeat), latch the
+     * durable completion (completedAt + furthest = duration) and pin the
+     * playhead to the end, then run the exact sequence the natural end
+     * runs — advance included.
      */
     private fun forceEpisodeEnd(guid: String, durationMs: Long) {
         pause()
+        AutoplayConfirmBridge.parkFinished(guid)
         scope.launch(Dispatchers.IO) {
-            dao.updatePosition(guid, durationMs, durationMs, System.currentTimeMillis(), 0L)
+            val now = System.currentTimeMillis()
+            dao.markCompleted(guid, now, durationMs)
+            dao.updatePosition(guid, durationMs, durationMs, now, 0L)
         }
         handleEpisodeEnded(guid)
     }
@@ -2296,6 +2364,19 @@ class PlayerController(private val context: Context) {
         if (finishedGuid != null) {
             scope.launch(Dispatchers.IO) { queueDao.remove(finishedGuid) }
         }
+        // A re-delivered end of an item that was ALREADY parked as
+        // finished — a same-id re-prepare at the end position (download
+        // handoff), a restored finished row whose real stream is shorter
+        // than its stored duration, a late natural end after the
+        // end-wedge ladder forced one. Nothing new finished: advancing
+        // here would start an episode nobody asked for.
+        if (finishedGuid != null && AutoplayConfirmBridge.consumeRepeatEnd(finishedGuid)) {
+            com.lofipod.app.diagnostics.AppDiagnostics.recordPlayback(
+                "repeat_end_ignored",
+                "guid=$finishedGuid already parked finished; no advance",
+            )
+            return
+        }
         // Sleep timer wins over every advance strategy: an
         // end-of-episode timer, or ANY timer already mid-fade,
         // means the listener asked playback to stop here — starting
@@ -2332,6 +2413,58 @@ class PlayerController(private val context: Context) {
         }
     }
 
+    /** Guards [onExternalPlayAtFinishedEnd] against a second press while
+     *  the first press's advance is still resolving. Main thread only. */
+    private var externalAdvanceInFlight = false
+
+    /**
+     * An EXTERNAL play (car head unit, Bluetooth key, Android Auto — see
+     * PlaybackService's FinishedEndGuardPlayer) arrived while [guid], a
+     * finished episode, sat parked at its end. Media3's default would
+     * restart it from 0:00; the listener finished it, so the press means
+     * "keep going", not "again". Run the advance chain (canon -> queue ->
+     * kabod part order -> feed-next) and play what comes next as an
+     * AUTOPLAY, so the are-you-there confirm countdown arms exactly as
+     * for any unattended advance. Unlike [handleEpisodeEnded] there is no
+     * sleep-timer suppression: the timer already stopped the previous
+     * episode, and this press is a fresh request made after it.
+     *
+     * Nothing next -> stay paused at the end (no replay). Every outcome
+     * lands in one `remote_play_at_end` diagnostics entry with the
+     * caller's package / uid / player state from [detail].
+     */
+    fun onExternalPlayAtFinishedEnd(guid: String, detail: String) {
+        val c = controller
+        if (c == null || c.currentMediaItem?.mediaId != guid ||
+            !AutoplayConfirmBridge.isParkedFinished(guid)
+        ) {
+            com.lofipod.app.diagnostics.AppDiagnostics.recordPlayback(
+                "remote_play_at_end",
+                "$detail -> stale (no longer parked on $guid), ignored",
+            )
+            return
+        }
+        if (externalAdvanceInFlight) return
+        externalAdvanceInFlight = true
+        scope.launch {
+            val outcome = try {
+                val advanced = tryAdvanceToNextInCanon(guid) ||
+                    advanceToNextInQueue(guid, announceStop = false)
+                if (advanced) "advanced to next (autoplay)" else "nothing next, stayed paused"
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                "advance failed: ${t.javaClass.simpleName}: ${t.message}"
+            } finally {
+                externalAdvanceInFlight = false
+            }
+            com.lofipod.app.diagnostics.AppDiagnostics.recordPlayback(
+                "remote_play_at_end",
+                "$detail -> $outcome",
+            )
+        }
+    }
+
     /**
      * Jump to an arbitrary (episode, position). Records a jump_from checkpoint for the
      * current position before moving. Updates [pendingReturn] so the UI can offer a
@@ -2339,6 +2472,7 @@ class PlayerController(private val context: Context) {
      */
     fun jumpToPosition(targetGuid: String, targetPositionMs: Long) {
         val c = controller ?: return
+        AutoplayConfirmBridge.clearParkedFinished()
         val currentGuid = c.currentMediaItem?.mediaId
         val currentPos = if (currentGuid != null) c.currentPosition else 0L
 
@@ -2409,6 +2543,7 @@ class PlayerController(private val context: Context) {
 
     fun seekRelative(deltaMs: Long) {
         val c = controller ?: return
+        AutoplayConfirmBridge.clearParkedFinished()
         c.seekTo((c.currentPosition + deltaMs).coerceAtLeast(0))
     }
 
@@ -2419,10 +2554,16 @@ class PlayerController(private val context: Context) {
      * (KEYCODE_MEDIA_REWIND). Single source of truth so a future "adjustable
      * skip increments" setting only has to flow into the ExoPlayer config.
      */
-    fun seekBack() { controller?.seekBack() }
+    fun seekBack() {
+        AutoplayConfirmBridge.clearParkedFinished()
+        controller?.seekBack()
+    }
 
     /** Forward equivalent of [seekBack]; uses seekForwardIncrementMs. */
-    fun seekForward() { controller?.seekForward() }
+    fun seekForward() {
+        AutoplayConfirmBridge.clearParkedFinished()
+        controller?.seekForward()
+    }
 
     /**
      * Seek back to just before the end of the previous BREAK — the same
@@ -2495,6 +2636,9 @@ class PlayerController(private val context: Context) {
         // See _LOFIPOD_V1_BRIEF.md §A4.
         val latUs = PlaybackService.sharedEq.getChainLatencyUs()
         val target = positionMs + latUs / 1000L
+        // Any in-app seek is deliberate navigation: a finished episode
+        // parked at its end is no longer "untouched".
+        AutoplayConfirmBridge.clearParkedFinished()
         controller?.seekTo(target)
     }
 
@@ -2736,8 +2880,10 @@ class PlayerController(private val context: Context) {
             app.db.episodeKabodDao().getForPack(kabodMeta.packId)
         }
         val doneGuids = withContext(Dispatchers.IO) {
+            // Durable completion: a part the listener finished and later
+            // dipped back into (playhead mid-way) is still done.
             dao.getByGuids(pack.episodes.map { it.guid })
-                .filter { it.durationMs > 0 && it.positionMs >= it.durationMs - 5_000 }
+                .filter { it.completedAt > 0 }
                 .map { it.guid }
                 .toSet()
         }
@@ -2753,7 +2899,17 @@ class PlayerController(private val context: Context) {
             ?.let { KabodNextPart(it, pack) }
     }
 
-    private suspend fun advanceToNextInQueue(excluding: String?) {
+    /**
+     * Queue -> kabod part order -> feed-next. Returns true when a next
+     * episode was started. [announceStop] = false suppresses the
+     * "Autoplay stopped" snackbars (the external-PLAY-at-finished-end path
+     * runs this from a car or headset press, possibly with no UI showing;
+     * its dead ends are recorded in diagnostics instead).
+     */
+    private suspend fun advanceToNextInQueue(
+        excluding: String?,
+        announceStop: Boolean = true,
+    ): Boolean {
         val app = context.applicationContext as LofiPodApp
 
         val queueNext = withContext(Dispatchers.IO) {
@@ -2762,7 +2918,17 @@ class PlayerController(private val context: Context) {
         }
 
         if (queueNext != null) {
+            // Same hydrate-then-kabod-fallback lookup the feed-next walk
+            // below uses: a bare cached() misses whenever this process
+            // hasn't primed the feed yet (the service outlived the UI, a
+            // car-triggered advance after a cold start) and kabod packs
+            // are never in the RSS cache — the queued episode then played
+            // from the stub below with an empty podcast title and no
+            // description. The stub stays as the last resort.
+            app.repo.hydrateFromDisk()
             val cached = app.repo.cached(queueNext.feedUrl)
+                ?: app.kabodLoader.takeIf { it.isKabodFeed(queueNext.feedUrl) }
+                    ?.loadIntoCache(queueNext.feedUrl)
             val ep = cached?.episodes?.find { it.guid == queueNext.guid } ?: Episode(
                 guid = queueNext.guid,
                 feedUrl = queueNext.feedUrl,
@@ -2776,7 +2942,7 @@ class PlayerController(private val context: Context) {
             )
             lastPlayWasAutoplay = true
             playEpisode(ep, cached?.title ?: "", cached?.artworkUrl ?: queueNext.artworkUrl)
-            return
+            return true
         }
 
         // Queue empty — fall back to the next episode in the same feed if the
@@ -2785,7 +2951,7 @@ class PlayerController(private val context: Context) {
         val enabled = settings.autoPlayNextInFeed.first()
         if (!enabled || excluding == null) {
             if (!enabled) recordAutoplayStop("autoPlayNextInFeed is off")
-            return
+            return false
         }
 
         // Kabod packs advance by PART ORDER, not pubDate. An exposition
@@ -2802,24 +2968,25 @@ class PlayerController(private val context: Context) {
             if (next != null) {
                 lastPlayWasAutoplay = true
                 playEpisode(next.episode, next.pack.title, next.pack.artworkUrl)
+                return true
             } else {
                 recordAutoplayStop(
                     "end of kabod pack ${kabodMeta?.packId} " +
                         "(or pack asset unreadable) after part ${kabodMeta?.partNumber}"
                 )
-                _transientMessages.tryEmit("Autoplay stopped: end of the pack.")
+                if (announceStop) _transientMessages.tryEmit("Autoplay stopped: end of the pack.")
             }
             // End of the pack (or pack asset unreadable): stop rather than
             // falling through — the pubDate walk is never a valid order for
             // a numbered series, and a completed series shouldn't loop back
             // through itself in date order.
-            return
+            return false
         }
 
         val finishedFeedUrl = withContext(Dispatchers.IO) { dao.get(excluding)?.feedUrl }
             ?: run {
                 recordAutoplayStop("no episode_state row for finished guid $excluding")
-                return
+                return false
             }
         // The walk needs the feed's episode list. A bare cached() lookup was
         // the original code here, and it left feed-next silently dead in two
@@ -2837,15 +3004,16 @@ class PlayerController(private val context: Context) {
                 ?.loadIntoCache(finishedFeedUrl)
             ?: run {
                 recordAutoplayStop("feed not loaded: $finishedFeedUrl")
-                return
+                return false
             }
 
         val playedGuids = withContext(Dispatchers.IO) {
             // Anything previously played to completion gets skipped — keeps the
             // auto-advance from looping the user back through episodes they
-            // already finished.
+            // already finished. Durable completedAt: replaying a finished
+            // episode for a minute no longer makes it "unplayed" again.
             dao.getByGuids(pod.episodes.map { it.guid })
-                .filter { it.durationMs > 0 && it.positionMs >= it.durationMs - 5_000 }
+                .filter { it.completedAt > 0 }
                 .map { it.guid }
                 .toSet()
         }
@@ -2889,14 +3057,17 @@ class PlayerController(private val context: Context) {
                 "no ${if (directionUp) "newer" else "older"} unplayed episode " +
                     "after $excluding in $finishedFeedUrl"
             )
-            _transientMessages.tryEmit(
-                "Autoplay stopped: no unplayed episode left in that direction."
-            )
-            return
+            if (announceStop) {
+                _transientMessages.tryEmit(
+                    "Autoplay stopped: no unplayed episode left in that direction."
+                )
+            }
+            return false
         }
 
         lastPlayWasAutoplay = true
         playEpisode(candidate, pod.title, pod.artworkUrl)
+        return true
     }
 
     /**
@@ -2985,12 +3156,32 @@ class PlayerController(private val context: Context) {
          *  without false-positive on legitimate buffering. */
         private const val STALL_THRESHOLD_MS = 6_000L
 
-        /** Arm E gate: a frozen position within this of a known duration
-         *  is a wedged END of stream, not a mid-stream stall. Wide enough
-         *  to catch a sink freezing a breath short of the end; far
-         *  narrower than any position a genuine mid-episode stall could
-         *  occupy. */
-        private const val END_WEDGE_PROXIMITY_MS = 3_000L
+        /**
+         * THE "at the end" tolerance, shared by every end-aware decision:
+         * togglePlay's replay-at-end branch, the end-wedge arm E gate, and
+         * the service's parked-finished bookkeeping (a seek landing
+         * further than this before the end means the listener moved off
+         * the finished end). These used to disagree (2 s vs 3 s), so a
+         * position 2.5 s short of the end was "at the end" to the
+         * watchdog but "mid-episode" to the play button — which resumed
+         * the last seconds instead of replaying. Wide enough to catch a
+         * sink freezing a breath short of the end; far narrower than any
+         * position a genuine mid-episode stall could occupy.
+         */
+        const val END_PROXIMITY_MS = 3_000L
+
+        /** Arm E gate — an alias of [END_PROXIMITY_MS], kept by name for
+         *  the watchdog code that reads it. */
+        private const val END_WEDGE_PROXIMITY_MS = END_PROXIMITY_MS
+
+        /**
+         * How far before the end a FINISHED episode is parked on a
+         * cold-start restore. Inside [END_PROXIMITY_MS] so an in-app play
+         * reads it as "at the end" and replays from the top, yet short of
+         * the end so the restored player prepares to READY (paused, with
+         * a real position to show) instead of racing straight to ENDED.
+         */
+        private const val RESTORE_FINISHED_BACKOFF_MS = 1_500L
 
         /** How long [PlayerState.isStalled] stays true after a recovery
          *  seek before it's auto-cleared. Long enough for the user to see

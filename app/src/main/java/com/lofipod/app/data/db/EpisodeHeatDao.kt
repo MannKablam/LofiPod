@@ -20,6 +20,11 @@ interface EpisodeHeatDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(row: EpisodeHeatEntity)
 
+    /** Every heat row — read once by the v23 furthest-reached backfill
+     *  (ProgressBackfill). ~600 bytes per listened episode. */
+    @Query("SELECT * FROM episode_heat")
+    suspend fun getAll(): List<EpisodeHeatEntity>
+
     @Query("DELETE FROM episode_heat WHERE guid = :guid")
     suspend fun delete(guid: String)
 }

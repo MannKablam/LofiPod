@@ -82,9 +82,9 @@ fun MetricsScreen(
                     author = pod?.author,
                     artworkUrl = artOverride ?: pod?.artworkUrl,
                     episodeCount = pod?.episodes?.size ?: 0,
-                    playedCount = episodes.count {
-                        it.durationMs > 0 && it.positionMs >= it.durationMs - 5_000
-                    },
+                    // Durable completion: a finished episode the listener
+                    // is replaying still counts as played.
+                    playedCount = episodes.count { it.completedAt > 0 },
                     noteCount = episodes.sumOf { notesByGuid[it.guid] ?: 0 },
                     lastPlayedMillis = episodes.maxOf { it.lastPlayedMillis },
                     totalListenedMs = episodes.sumOf { it.cumulativeListenMs },

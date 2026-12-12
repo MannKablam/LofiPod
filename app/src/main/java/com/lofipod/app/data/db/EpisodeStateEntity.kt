@@ -20,6 +20,13 @@ data class EpisodeStateEntity(
     val artworkUrl: String?,
     /** 0 = none, 1 = Excellent, 2 = Most-excellent. */
     val favoriteTier: Int = 0,
+    /**
+     * Where the playhead IS — the resume point. Deliberately volatile:
+     * every save tick, pause, replay and seek rewrites it, so it says
+     * nothing about how much of the episode the listener has heard. That
+     * question belongs to [furthestMs] and [completedAt], which no
+     * playhead write ever touches.
+     */
     val positionMs: Long = 0L,
     val durationMs: Long = 0L,
     val lastPlayedMillis: Long = 0L,
@@ -51,7 +58,36 @@ data class EpisodeStateEntity(
      * (Briefly deprecated in v0.6.11 when EQ moved to podcast-level; the
      * v0.6.12 reshape brings it back as the override layer.)
      */
-    val eqBandsCsvOverride: String? = null
+    val eqBandsCsvOverride: String? = null,
+    /**
+     * Furthest point (media ms) the listener has genuinely REACHED — a
+     * high-water mark that only ever rises, except through an explicit
+     * "Mark as unplayed" (or an Undo restoring a captured value). Raised
+     * during playback by PlaybackService's
+     * [com.lofipod.app.player.FurthestTracker], which credits continuous
+     * listening only: backward seeks never lower it, and an accidental
+     * forward jump only counts once the listener keeps listening at the
+     * landing point for 30 s. Every completion lifts it to the duration;
+     * a backup restore MAX-merges it. Capped at [durationMs] when known.
+     * Written only through targeted MAX / latch UPDATEs, never a REPLACE.
+     *
+     * Exists because "how far did I get" used to be read off [positionMs],
+     * which a replay, a cold-start restore, a car reconnect or one stray
+     * scrubber tap silently overwrote (v22 -> v23 migration; backfilled
+     * from the old position, the playback checkpoints and, once, the
+     * replay heatmap).
+     */
+    val furthestMs: Long = 0L,
+    /**
+     * Epoch ms when the episode was first completed; 0 = never. THE
+     * durable "played" flag — every surface (episode list styling, the
+     * hide-played filter, auto-archive, auto-download expiry, autoplay
+     * skip lists, Metrics, resume-from-zero) reads `completedAt > 0`.
+     * Set by a natural STATE_ENDED, the end-wedge forced end, and the
+     * mark-played actions; cleared only by "Mark as unplayed". Replaying
+     * a finished episode moves [positionMs] but never un-finishes it.
+     */
+    val completedAt: Long = 0L,
 )
 
 object FavoriteTier {

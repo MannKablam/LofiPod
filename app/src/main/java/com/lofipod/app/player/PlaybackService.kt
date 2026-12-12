@@ -47,6 +47,13 @@ class PlaybackService : MediaSessionService() {
     private val heatRecorder by lazy {
         com.lofipod.app.data.EpisodeHeatRecorder((application as LofiPodApp).db)
     }
+    // Furthest-reached write-side (episode_state.furthestMs). Same lazy
+    // rule as the heat recorder; the delegate is kept so onDestroy can
+    // close it only if it was ever created.
+    private val furthestTrackerLazy = lazy {
+        FurthestTracker((application as LofiPodApp).db.episodeStateDao(), persistScope)
+    }
+    private val furthestTracker by furthestTrackerLazy
 
     /**
      * Held while the player is actively playing. Acquiring a PARTIAL_WAKE_LOCK
@@ -106,6 +113,18 @@ class PlaybackService : MediaSessionService() {
         // via Settings.pauseSkipSensitivity.
         val sharedPauseTap = com.lofipod.app.audio.PauseTapProcessor()
         private const val SAVE_INTERVAL_MS = 10_000L
+
+        /**
+         * Process-lifetime IO scope for progress persistence (playhead
+         * saves, heat ticks, the furthest tracker). Deliberately NOT the
+         * service's [scope]: onDestroy saves the final position and then
+         * cancels [scope] — a write launched on it was cancelled before it
+         * ever ran, so the destroy-time save (the one that matters most
+         * when the system tears the service down) silently never landed.
+         * Writes here outlive the service instance; each is a short Room
+         * statement, so nothing accumulates.
+         */
+        private val persistScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
         /**
          * Volatile snapshot of whether the playback wake lock is currently
@@ -280,7 +299,14 @@ class PlaybackService : MediaSessionService() {
                 if (guid != null) {
                     val startMs = player.currentPosition
                     scope.launch(Dispatchers.IO) { heatRecorder.rebase(guid, startMs) }
+                    // Furthest tracking: a new run begins where the item
+                    // starts (same-id swaps continue the current run).
+                    furthestTracker.onItemStart(guid, startMs)
                 }
+                // A different episode replacing a parked finished one ends
+                // the car-PLAY guard; a same-id swap (download handoff, the
+                // cold-start restore's own load) keeps it.
+                AutoplayConfirmBridge.onMediaItemChanged(guid)
             }
 
             override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
@@ -337,6 +363,29 @@ class PlaybackService : MediaSessionService() {
                     val landedMs = newPosition.positionMs
                     scope.launch(Dispatchers.IO) { heatRecorder.rebase(guid, landedMs) }
                 }
+                // Furthest tracking: credit the listening between the last
+                // save tick and the jump (the heatmap drops it), then start
+                // a new run at the landing point — trusted only if it lands
+                // at or behind the furthest mark.
+                furthestTracker.onDiscontinuity(
+                    oldGuid = oldPosition.mediaItem?.mediaId,
+                    oldPosMs = oldPosition.positionMs,
+                    newGuid = guid,
+                    newPosMs = newPosition.positionMs,
+                    ceilingMs = (SAVE_INTERVAL_MS * player.playbackParameters.speed * 1.6f).toLong(),
+                )
+                // A seek that moves a parked finished episode away from its
+                // end (notification seekbar, a Bluetooth rewind) is a
+                // deliberate re-entry: a later PLAY resumes from there
+                // instead of being treated as "play at the finished end".
+                if (reason == Player.DISCONTINUITY_REASON_SEEK && guid != null &&
+                    AutoplayConfirmBridge.isParkedFinished(guid)
+                ) {
+                    val dur = player.duration
+                    if (dur <= 0 || newPosition.positionMs < dur - PlayerController.END_PROXIMITY_MS) {
+                        AutoplayConfirmBridge.clearParkedFinished()
+                    }
+                }
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
@@ -351,14 +400,12 @@ class PlaybackService : MediaSessionService() {
                     // which must hold even when no activity (and therefore no
                     // PlayerController) is alive to run the autoplay advance:
                     //
-                    // 1. Mark the episode played. The isPlaying=false save
-                    //    above covers most ends, but a BUFFERING -> ENDED hop
-                    //    (isPlaying was already false when the source ran
-                    //    out) fires no save at all, leaving the newest row a
-                    //    ticker write up to 10 s short of the end — outside
-                    //    the 5 s completion window. Write the final position
-                    //    explicitly, pinned to the best-known duration, so
-                    //    the derived completion predicate always holds.
+                    // 1. Mark the episode played: latch the durable
+                    //    completion (completedAt, furthest = duration) and
+                    //    pin the playhead to the end. The isPlaying=false
+                    //    save above is skipped at ENDED, and a BUFFERING ->
+                    //    ENDED hop fires no save at all, so this is the one
+                    //    authoritative end write.
                     saveEnded(player)
                     // 2. Leave the playing state. ExoPlayer parks at ENDED
                     //    with playWhenReady still true — "wants to play, has
@@ -374,6 +421,13 @@ class PlaybackService : MediaSessionService() {
                     //    picks a next episode it calls play() a beat later,
                     //    exactly as if the user had tapped it.
                     player.pause()
+                    // 3. Park it as finished: from here until a deliberate
+                    //    action (or a different episode), an EXTERNAL play
+                    //    — a car reconnecting, a headset key — advances
+                    //    instead of replaying (FinishedEndGuardPlayer). An
+                    //    end for an item that was already parked is noted
+                    //    as a repeat so the controller doesn't advance twice.
+                    player.currentMediaItem?.mediaId?.let { AutoplayConfirmBridge.noteEndOfStream(it) }
                 }
             }
 
@@ -516,7 +570,13 @@ class PlaybackService : MediaSessionService() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
-        mediaSession = MediaSession.Builder(this, player)
+        // The session drives the ExoPlayer through FinishedEndGuardPlayer so
+        // a remote PLAY on a finished episode parked at its end can be told
+        // apart from a PAUSE and routed to the advance chain instead of
+        // Media3's replay-from-0 (see FinishedEndGuard.kt). Every other call
+        // forwards untouched; the service's own listener stays on the raw
+        // ExoPlayer above.
+        mediaSession = MediaSession.Builder(this, FinishedEndGuardPlayer(player) { mediaSession })
             .setSessionActivity(sessionActivity)
             .setCallback(AutoplayConfirmCallback)
             .build()
@@ -564,6 +624,21 @@ class PlaybackService : MediaSessionService() {
      * default handling. Only true remote controllers hit the intercept.
      */
     private object AutoplayConfirmCallback : MediaSession.Callback {
+        /**
+         * Media-button keys (Bluetooth / car / headset). The one place the
+         * REAL remote caller of a key is known — if the key passes, Media3
+         * re-dispatches it as the own-uid notification controller. A PLAY
+         * key on a parked finished episode is consumed here and handed to
+         * the advance hook (FinishedEndGuardPlayer.interceptMediaButton).
+         * Everything else falls through to Media3's default handling
+         * (false), including the autoplay-confirm intercept below.
+         */
+        override fun onMediaButtonEvent(
+            session: MediaSession,
+            controllerInfo: MediaSession.ControllerInfo,
+            intent: Intent,
+        ): Boolean = FinishedEndGuardPlayer.interceptMediaButton(session, controllerInfo, intent)
+
         // Media3 1.5 deprecated this MediaSession.Callback.onPlayerCommandRequest
         // override in favor of a slightly different signature. The functional
         // behavior of intercepting COMMAND_PLAY_PAUSE while the autoplay-
@@ -629,6 +704,12 @@ class PlaybackService : MediaSessionService() {
      */
     private fun saveCurrent(player: Player, listenDelta: Long) {
         val id = player.currentMediaItem?.mediaId ?: return
+        // A finished episode parked at its end has nothing to save: its end
+        // was persisted when it finished (or it was restored that way), and
+        // its live playhead is not a listening position — the cold-start
+        // restore parks it at dur - 1.5 s, and a swipe-away or destroy
+        // used to write that (or 0:00 after a car replay) back over the row.
+        if (AutoplayConfirmBridge.isParkedFinished(id)) return
         val pos = player.currentPosition
         val dur = player.duration.takeIf { it > 0 } ?: 0L
         val now = System.currentTimeMillis()
@@ -638,7 +719,11 @@ class PlaybackService : MediaSessionService() {
         // rest of the player state.
         val heatMaxSpanMs =
             (SAVE_INTERVAL_MS * player.playbackParameters.speed * 1.6f).toLong()
-        scope.launch(Dispatchers.IO) {
+        // Furthest tracking sees every save (ticks AND pause saves): the
+        // span since the previous one is credited when it is plausible
+        // continuous listening.
+        furthestTracker.onObserve(id, pos, heatMaxSpanMs)
+        persistScope.launch {
             val dao = (application as LofiPodApp).db.episodeStateDao()
             val row = dao.get(id)
             if (row != null) {
@@ -663,10 +748,11 @@ class PlaybackService : MediaSessionService() {
 
     /**
      * Final save for a stream that reached STATE_ENDED. Companion to
-     * [saveCurrent] with end-of-stream semantics: the row's position is
-     * pinned up to the best-known duration so the derived completion
-     * predicate (positionMs >= durationMs - 5s) holds no matter how the
-     * last live snapshot landed.
+     * [saveCurrent] with end-of-stream semantics: the durable completion
+     * is latched (completedAt + furthest = duration, through the furthest
+     * tracker so its cached mark agrees), and the row's playhead is pinned
+     * up to the best-known duration so a later resume reads as "at the
+     * end" no matter how the last live snapshot landed.
      *
      * Two realities this compensates for:
      *   - isPlaying can already be false when ENDED arrives (a
@@ -689,7 +775,10 @@ class PlaybackService : MediaSessionService() {
         val pos = player.currentPosition
         val dur = player.duration.takeIf { it > 0 } ?: 0L
         val now = System.currentTimeMillis()
-        scope.launch(Dispatchers.IO) {
+        // dur 0 = unknown live duration: markCompleted then falls back to
+        // the stored one for the furthest mark.
+        furthestTracker.onCompleted(id, dur)
+        persistScope.launch {
             val dao = (application as LofiPodApp).db.episodeStateDao()
             val row = dao.get(id) ?: return@launch
             val endDur = if (dur > 0) dur else row.durationMs
@@ -705,8 +794,9 @@ class PlaybackService : MediaSessionService() {
         if (player != null) {
             // Parked at ENDED, the final write must stay pinned to the
             // duration (saveEnded), not overwritten with the raw parked
-            // position (saveCurrent) — otherwise a swipe-from-recents after
-            // an episode finished un-marks it as played.
+            // position (saveCurrent). A finished episode parked at its end
+            // without ENDED (cold-start restore, forced end) writes nothing
+            // — saveCurrent skips parked items.
             if (player.playbackState == Player.STATE_ENDED) {
                 saveEnded(player)
             } else {
@@ -721,9 +811,13 @@ class PlaybackService : MediaSessionService() {
     override fun onDestroy() {
         mediaSession?.player?.let {
             // Preserve the completion pin at end-of-stream (see onTaskRemoved).
+            // Both writes run on persistScope, so the scope.cancel() below
+            // no longer cancels them before they commit.
             if (it.playbackState == Player.STATE_ENDED) saveEnded(it)
             else saveCurrent(it, listenDelta = 0L)
         }
+        // The tracker's consumer drains the events just queued, then ends.
+        if (furthestTrackerLazy.isInitialized()) furthestTracker.close()
         stopSaveTicker()
         releasePlaybackWakeLock()
         mediaSession?.run {

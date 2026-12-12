@@ -1,6 +1,7 @@
 package com.lofipod.app.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
@@ -45,11 +46,30 @@ private data class EpisodeUiState(
     val archivedAt: Long = 0L,
     val positionMs: Long = 0L,
     val durationMs: Long = 0L,
+    /** High-water mark of genuine listening (episode_state.furthestMs). */
+    val furthestMs: Long = 0L,
+    /** Durable completion time; 0 = never finished. */
+    val completedAt: Long = 0L,
+    val lastPlayedMillis: Long = 0L,
 ) {
-    /** Played to completion — within 5s of the end with a known duration. */
+    /**
+     * Played = finished at some point (durable completedAt), NOT "the
+     * playhead happens to sit near the end". Replaying a finished episode
+     * keeps it played; only Mark as unplayed clears it.
+     */
     val isPlayed: Boolean
-        get() = durationMs > 0 && positionMs >= durationMs - 5_000
+        get() = completedAt > 0
 }
+
+private fun EpisodeStateEntity.toUiState() = EpisodeUiState(
+    favoriteTier = favoriteTier,
+    archivedAt = archivedAt,
+    positionMs = positionMs,
+    durationMs = durationMs,
+    furthestMs = furthestMs,
+    completedAt = completedAt,
+    lastPlayedMillis = lastPlayedMillis,
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -182,15 +202,6 @@ fun EpisodesScreen(
                     }
                 }
             }
-            for (ep in pod.episodes) {
-                val s = dao.get(ep.guid) ?: continue
-                episodeStates[ep.guid] = EpisodeUiState(
-                    favoriteTier = s.favoriteTier,
-                    archivedAt = s.archivedAt,
-                    positionMs = s.positionMs,
-                    durationMs = s.durationMs,
-                )
-            }
             // Mark the feed as visited — clears the new-episodes badge on Catalog.
             app.db.feedVisitDao().upsert(
                 com.lofipod.app.data.db.FeedVisitEntity(
@@ -199,6 +210,30 @@ fun EpisodesScreen(
             )
         }
     }
+
+    // Live per-episode state. A Room Flow over this feed's rows replaces
+    // the old one-shot dao.get loop, which froze every row at its
+    // screen-entry snapshot: an episode finishing (or its "Reached" mark
+    // advancing) while the list was open never showed until the screen
+    // was re-entered. Only rows whose UI snapshot actually changed are
+    // written, so a 10 s position tick on the playing episode touches one
+    // map entry. The optimistic writes in the action handlers below still
+    // land first; the observer then confirms them from the DB.
+    LaunchedEffect(pod) {
+        val p = pod ?: return@LaunchedEffect
+        val guids = p.episodes.mapTo(HashSet()) { it.guid }
+        app.db.episodeStateDao().observeForFeed(feedUrl).collect { rows ->
+            for (row in rows) {
+                if (row.guid !in guids) continue
+                val ui = row.toUiState()
+                if (episodeStates[row.guid] != ui) episodeStates[row.guid] = ui
+            }
+        }
+    }
+    // Finished episode parked at its end (car-PLAY guard) — such a row
+    // reads as finished ("Replay" + check), not as the generic current row.
+    val parkedFinishedGuid by com.lofipod.app.player.AutoplayConfirmBridge
+        .parkedFinishedGuid.collectAsState()
 
     val downloadsByGuid by app.downloadsApi.byId.collectAsState()
     val queueGuids by app.db.queueEntryDao().observeAll()
@@ -419,43 +454,42 @@ fun EpisodesScreen(
                                 modifier = Modifier.size(26.dp),
                             )
                         }
-                        // Bulk mark-played. Pins position to duration so the
-                        // isPlayed check (positionMs >= durationMs - 5_000)
-                        // returns true and the row fades / line-throughs.
-                        // Undo restores each row's full prior (position,
-                        // duration, lastPlayed) triple — updatePosition
-                        // overwrites all three, so all three are captured.
+                        // Bulk mark-played. Latches the durable completion
+                        // (completedAt; furthest = duration) — the playhead
+                        // and recency are left alone. Undo restores each
+                        // row's full prior progress (position, duration,
+                        // lastPlayed, furthest, completedAt).
                         IconButton(onClick = {
                             val targets = selection.toList()
                             selection = emptySet()
                             scope.launch {
                                 val priorUi = targets.associateWith { episodeStates[it] }
+                                val now = System.currentTimeMillis()
                                 val (priorRows, written) = withContext(Dispatchers.IO) {
                                     val dao = app.db.episodeStateDao()
                                     val prior = dao.getByGuids(targets).associateBy { it.guid }
-                                    val now = System.currentTimeMillis()
                                     val written = mutableMapOf<String, Long>()
                                     for (g in targets) {
                                         val ep = pod?.episodes?.find { it.guid == g } ?: continue
                                         upsertState(app, ep, pod)
+                                        // 0 = unknown: markCompleted keeps
+                                        // the stored duration in that case.
                                         val dur = (prior[g]?.durationMs?.takeIf { it > 0 })
                                             ?: (episodeStates[g]?.durationMs?.takeIf { it > 0 })
                                             ?: ep.durationSeconds?.let { it * 1000L }
-                                            ?: 1L
-                                        dao.updatePosition(
-                                            guid = g,
-                                            pos = dur,
-                                            dur = dur,
-                                            now = now,
-                                            listenDelta = 0L,
-                                        )
+                                            ?: 0L
+                                        dao.markCompleted(g, now, dur)
                                         written[g] = dur
                                     }
                                     Pair(prior, written)
                                 }
                                 for ((g, dur) in written) {
                                     val s = episodeStates[g] ?: EpisodeUiState()
-                                    episodeStates[g] = s.copy(positionMs = dur, durationMs = dur)
+                                    episodeStates[g] = s.copy(
+                                        completedAt = s.completedAt.takeIf { it > 0 } ?: now,
+                                        furthestMs = maxOf(s.furthestMs, dur),
+                                        durationMs = if (dur > 0) dur else s.durationMs,
+                                    )
                                 }
                                 val result = snackbarHostState.showSnackbar(
                                     "Marked ${written.size} played",
@@ -467,15 +501,15 @@ fun EpisodesScreen(
                                         val dao = app.db.episodeStateDao()
                                         for ((g, dur) in written) {
                                             val p = priorRows[g]
-                                            if (p != null) dao.updatePosition(
+                                            if (p != null) dao.restoreProgress(
                                                 g, p.positionMs, p.durationMs,
-                                                p.lastPlayedMillis, 0L,
+                                                p.lastPlayedMillis, p.furthestMs, p.completedAt,
                                             )
                                             // Row created by this action:
-                                            // back to never-played (pos 0,
-                                            // lastPlayed 0; keeping the
-                                            // learned duration is harmless).
-                                            else dao.updatePosition(g, 0L, dur, 0L, 0L)
+                                            // back to never-played (keeping
+                                            // the learned duration is
+                                            // harmless).
+                                            else dao.restoreProgress(g, 0L, dur, 0L, 0L, 0L)
                                         }
                                     }
                                     for (g in written.keys) {
@@ -523,34 +557,22 @@ fun EpisodesScreen(
                                         val priorRows = withContext(Dispatchers.IO) {
                                             val dao = app.db.episodeStateDao()
                                             val prior = dao.getByGuids(targets).associateBy { it.guid }
-                                            val now = System.currentTimeMillis()
                                             for (g in targets) {
                                                 val ep = pod?.episodes?.find { it.guid == g } ?: continue
                                                 upsertState(app, ep, pod)
-                                                // Position back to zero; PRESERVE the
-                                                // known duration (updatePosition writes
-                                                // durationMs unconditionally, and the DB
-                                                // often knows a duration the UI-state
-                                                // map doesn't — zeroing it would break
-                                                // isPlayed/progress/auto-archive for
-                                                // this episode permanently).
-                                                val dur = prior[g]?.durationMs?.takeIf { it > 0 }
-                                                    ?: episodeStates[g]?.durationMs?.takeIf { it > 0 }
-                                                    ?: ep.durationSeconds?.let { it * 1000L }
-                                                    ?: 0L
-                                                dao.updatePosition(
-                                                    guid = g,
-                                                    pos = 0L,
-                                                    dur = dur,
-                                                    now = now,
-                                                    listenDelta = 0L,
-                                                )
+                                                // Forget completion AND the furthest
+                                                // mark; playhead back to zero. The
+                                                // duration and recency stay.
+                                                dao.clearProgress(g)
                                             }
                                             prior
                                         }
                                         for (g in targets) {
+                                            com.lofipod.app.player.AutoplayConfirmBridge.clearParkedFinishedIf(g)
                                             val s = episodeStates[g] ?: EpisodeUiState()
-                                            episodeStates[g] = s.copy(positionMs = 0L)
+                                            episodeStates[g] = s.copy(
+                                                positionMs = 0L, furthestMs = 0L, completedAt = 0L,
+                                            )
                                         }
                                         val result = snackbarHostState.showSnackbar(
                                             "Marked ${targets.size} unplayed",
@@ -562,9 +584,9 @@ fun EpisodesScreen(
                                                 val dao = app.db.episodeStateDao()
                                                 for (g in targets) {
                                                     val p = priorRows[g] ?: continue
-                                                    dao.updatePosition(
+                                                    dao.restoreProgress(
                                                         g, p.positionMs, p.durationMs,
-                                                        p.lastPlayedMillis, 0L,
+                                                        p.lastPlayedMillis, p.furthestMs, p.completedAt,
                                                     )
                                                 }
                                             }
@@ -796,6 +818,7 @@ fun EpisodesScreen(
                     download = downloadsByGuid[ep.guid],
                     isCurrent = isCurrent,
                     isPlaying = isCurrent && playerState.isPlaying,
+                    isParkedFinished = isCurrent && parkedFinishedGuid == ep.guid,
                     autoplayDirectionUp = autoplayDirectionUp,
                     inSelectionMode = inSelectionMode,
                     isSelected = isSelected,
@@ -912,41 +935,40 @@ fun EpisodesScreen(
                         }
                     },
                     onMarkPlayed = {
-                        // Mark-as-played: pin position to the duration so the
-                        // isPlayed check (positionMs >= durationMs - 5_000)
-                        // returns true. Stamps lastPlayedMillis so the
-                        // auto-archive sweep can pick this row up.
+                        // Mark-as-played: latch the durable completion
+                        // (completedAt — also the auto-archive clock —
+                        // and furthest = duration). The playhead and
+                        // lastPlayedMillis are left alone: nothing was
+                        // listened to, and the next tap replays from 0
+                        // because the episode is finished.
                         val dur = s.durationMs.takeIf { it > 0 }
                             ?: ep.durationSeconds?.let { it * 1000L }
                             ?: 0L
-                        val newDur = if (dur > 0) dur else 1L
-                        episodeStates[ep.guid] = s.copy(positionMs = newDur, durationMs = newDur)
+                        val now = System.currentTimeMillis()
+                        episodeStates[ep.guid] = s.copy(
+                            completedAt = s.completedAt.takeIf { it > 0 } ?: now,
+                            furthestMs = maxOf(s.furthestMs, dur),
+                            durationMs = if (dur > 0) dur else s.durationMs,
+                        )
                         scope.launch {
                             withContext(Dispatchers.IO) {
                                 upsertState(app, ep, pod)
-                                app.db.episodeStateDao().updatePosition(
-                                    guid = ep.guid,
-                                    pos = newDur,
-                                    dur = newDur,
-                                    now = System.currentTimeMillis(),
-                                    listenDelta = 0L
-                                )
+                                app.db.episodeStateDao().markCompleted(ep.guid, now, dur)
                             }
                             snackbarHostState.showSnackbar("Marked as played")
                         }
                     },
                     onMarkUnplayed = {
-                        episodeStates[ep.guid] = s.copy(positionMs = 0L)
+                        // Forget completion and the furthest mark; playhead
+                        // back to the start. Duration and recency stay.
+                        episodeStates[ep.guid] = s.copy(
+                            positionMs = 0L, furthestMs = 0L, completedAt = 0L,
+                        )
+                        com.lofipod.app.player.AutoplayConfirmBridge.clearParkedFinishedIf(ep.guid)
                         scope.launch {
                             withContext(Dispatchers.IO) {
                                 upsertState(app, ep, pod)
-                                app.db.episodeStateDao().updatePosition(
-                                    guid = ep.guid,
-                                    pos = 0L,
-                                    dur = s.durationMs,
-                                    now = System.currentTimeMillis(),
-                                    listenDelta = 0L
-                                )
+                                app.db.episodeStateDao().clearProgress(ep.guid)
                             }
                             snackbarHostState.showSnackbar("Marked as unplayed")
                         }
@@ -1021,6 +1043,10 @@ private fun EpisodeRow(
     download: LofiDownload?,
     isCurrent: Boolean,
     isPlaying: Boolean,
+    /** The loaded episode is a finished one parked at its end (paused, the
+     *  car-PLAY guard armed) — shown as finished ("Replay" + check) rather
+     *  than as the generic "Resume" current row. */
+    isParkedFinished: Boolean,
     autoplayDirectionUp: Boolean,
     /** v0.10.15+: true when ANY row on the screen is selected.
      *  Drives the card's interaction model (taps toggle selection rather
@@ -1050,6 +1076,14 @@ private fun EpisodeRow(
     var expanded by remember { mutableStateOf(false) }
     val isArchived = state.archivedAt > 0
     val isPlayed = state.isPlayed
+    // Current + finished + not playing + parked at its end (natural end,
+    // forced end, or a cold-start restore of a finished row): the row means
+    // "you finished this" — the check and "Replay" (togglePlay's parked
+    // at-end branch replays from 0), not the now-playing glyph and
+    // "Resume". Keyed on the parked flag rather than the playhead so the
+    // label always matches what the tap will do.
+    val atFinishedEnd = isCurrent && !isPlaying && isPlayed && isParkedFinished
+    val progressLine = episodeProgressLine(state, atFinishedEnd)
 
     // Played-but-not-active rows fade to a softer surface and dim the text so
     // the user's eye skips them when scanning. The "playing now" tint always
@@ -1109,7 +1143,7 @@ private fun EpisodeRow(
                                 )
                                 Spacer(Modifier.width(4.dp))
                             }
-                            isCurrent -> {
+                            isCurrent && !atFinishedEnd -> {
                                 Icon(
                                     painterResource(R.drawable.graphic_eq_24),
                                     contentDescription = "Now playing",
@@ -1172,6 +1206,36 @@ private fun EpisodeRow(
                             maxLines = 1,
                         )
                     }
+                    // Durable progress: "Reached 56:29 of 1:02:50" /
+                    // "Finished" / "Finished · now at 12:34" (a replay in
+                    // progress), with a 2dp hairline of the furthest
+                    // fraction under an unfinished row.
+                    progressLine?.let {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                .copy(alpha = textAlpha),
+                            maxLines = 1,
+                        )
+                    }
+                    if (!isPlayed && state.furthestMs > 0 && state.durationMs > 0) {
+                        val fraction = (state.furthestMs.toFloat() / state.durationMs).coerceIn(0f, 1f)
+                        Spacer(Modifier.height(3.dp))
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(2.dp)
+                                .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.18f))
+                        ) {
+                            Box(
+                                Modifier
+                                    .fillMaxWidth(fraction)
+                                    .fillMaxHeight()
+                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.75f))
+                            )
+                        }
+                    }
                 }
                 Icon(
                     if (expanded) painterResource(R.drawable.expand_less_24) else painterResource(R.drawable.expand_more_24),
@@ -1204,6 +1268,7 @@ private fun EpisodeRow(
                     Spacer(Modifier.width(4.dp))
                     Text(when {
                         isPlaying -> "Pause"
+                        atFinishedEnd -> "Replay"
                         isCurrent -> "Resume"
                         isPlayed -> "Replay"
                         else -> "Play"
@@ -1487,7 +1552,17 @@ private fun String.stripHtml(): String =
         .replace(Regex("\\s+"), " ")
         .trim()
 
-/** Read-modify-write for episode state. Runs on IO. */
+/**
+ * Make sure [ep] has an episode_state row (INSERT OR IGNORE), then apply
+ * [newTier] with a targeted UPDATE. Runs on IO.
+ *
+ * Used to be a read-modify-write REPLACE of the whole row: a heart or
+ * archive tap that read the row just before a playback save tick, a
+ * furthest credit or a completion landed would REPLACE it with the stale
+ * snapshot — silently rewinding the resume point and un-finishing the
+ * episode. Insert-if-missing + column-targeted UPDATEs can't lose a
+ * concurrent write.
+ */
 private suspend fun upsertState(
     app: LofiPodApp,
     ep: Episode,
@@ -1495,15 +1570,48 @@ private suspend fun upsertState(
     newTier: Int? = null
 ) = withContext(Dispatchers.IO) {
     val dao = app.db.episodeStateDao()
-    val existing = dao.get(ep.guid)
-    val merged = (existing ?: EpisodeStateEntity(
-        guid = ep.guid,
-        feedUrl = ep.feedUrl,
-        title = ep.title,
-        audioUrl = ep.audioUrl,
-        artworkUrl = ep.episodeArtworkUrl ?: pod.artworkUrl
-    )).copy(
-        favoriteTier = newTier ?: existing?.favoriteTier ?: 0
+    dao.insertIfAbsent(
+        EpisodeStateEntity(
+            guid = ep.guid,
+            feedUrl = ep.feedUrl,
+            title = ep.title,
+            audioUrl = ep.audioUrl,
+            artworkUrl = ep.episodeArtworkUrl ?: pod.artworkUrl
+        )
     )
-    dao.upsert(merged)
+    if (newTier != null) dao.setFavoriteTier(ep.guid, newTier)
+}
+
+/**
+ * The row's durable-progress line, or null when there's nothing to say
+ * (never started). Finished rows say so — plus where a replay currently
+ * is, when one is under way (the playhead moved after the completion and
+ * sits away from the end). Unfinished rows show how far the listener has
+ * genuinely REACHED, not where the playhead happens to be.
+ */
+private fun episodeProgressLine(state: EpisodeUiState, atFinishedEnd: Boolean): String? {
+    val dur = state.durationMs
+    return when {
+        state.isPlayed -> {
+            val pos = state.positionMs
+            val replaying = !atFinishedEnd &&
+                state.lastPlayedMillis > state.completedAt &&
+                pos > 0 &&
+                (dur <= 0 || pos < dur - PlayerController.END_PROXIMITY_MS)
+            if (replaying) "Finished · now at ${formatProgressTime(pos)}" else "Finished"
+        }
+        state.furthestMs > 0 ->
+            if (dur > 0) "Reached ${formatProgressTime(state.furthestMs)} of ${formatProgressTime(dur)}"
+            else "Reached ${formatProgressTime(state.furthestMs)}"
+        else -> null
+    }
+}
+
+/** h:mm:ss past an hour, m:ss below. */
+private fun formatProgressTime(ms: Long): String {
+    val total = (ms / 1000L).coerceAtLeast(0L)
+    val h = total / 3600
+    val m = (total % 3600) / 60
+    val s = total % 60
+    return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
 }

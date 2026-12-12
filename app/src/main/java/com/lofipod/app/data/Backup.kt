@@ -1,5 +1,6 @@
 package com.lofipod.app.data
 
+import androidx.room.withTransaction
 import com.lofipod.app.data.db.AppDatabase
 import com.lofipod.app.data.db.EpisodeKabodEntity
 import com.lofipod.app.data.db.EpisodeNoteEntryEntity
@@ -28,8 +29,20 @@ object Backup {
      * - v8 adds kabodPacks[] + episodeKabod[] for Kabod Pack metadata.
      *   v8 backups are still readable on v7 builds — the arrays are ignored.
      *   Cached transcripts are NOT exported — they re-fetch on demand.
+     * - v9 adds episodeState furthestMs + completedAt (durable progress, DB
+     *   v23) and the per-episode eqBandsCsvOverride (the one-off EQ branch,
+     *   which earlier schemas silently dropped). v9 backups are still
+     *   readable on v8 builds — the extra keys are ignored.
      */
-    const val CURRENT_SCHEMA = 8
+    const val CURRENT_SCHEMA = 9
+
+    /**
+     * Pre-v9 backups carry no completion flag; "played" was then derived
+     * as "playhead within this of a known duration". Used ONLY to decode
+     * those old files (the same rule the v22 -> v23 migration applies) —
+     * nothing in the live app derives completion from the playhead.
+     */
+    private const val LEGACY_PLAYED_TOLERANCE_MS = 5_000L
 
     fun export(
         episodes: List<EpisodeStateEntity>,
@@ -59,6 +72,9 @@ object Backup {
                         put("cumulativeListenMs", e.cumulativeListenMs)
                         if (e.eqDisabled) put("eqDisabled", true)
                         if (e.archivedAt > 0) put("archivedAt", e.archivedAt)
+                        if (e.eqBandsCsvOverride != null) put("eqBandsCsvOverride", e.eqBandsCsvOverride)
+                        put("furthestMs", e.furthestMs)
+                        put("completedAt", e.completedAt)
                     })
                 }
             })
@@ -154,7 +170,11 @@ object Backup {
         val episodeKabodDao = db.episodeKabodDao()
 
         var epRestored = 0
-        obj.optJSONArray("episodeState")?.let { arr ->
+        // One transaction for the whole read-merge-write pass: Room's write
+        // transaction serializes against the playback service's IO writes
+        // (position ticks, furthest credits), so a merge can't interleave
+        // with — and REPLACE over — a write that landed after its read.
+        obj.optJSONArray("episodeState")?.let { arr -> db.withTransaction {
             for (i in 0 until arr.length()) {
                 val e = arr.getJSONObject(i)
                 // Tier comes from the new field if present; otherwise convert
@@ -171,25 +191,67 @@ object Backup {
                         else -> 0
                     }
                 }
+                val guid = e.getString("guid")
+                val pos = e.optLong("positionMs", 0L)
+                val dur = e.optLong("durationMs", 0L)
+                val lastPlayed = e.optLong("lastPlayedMillis", 0L)
+                // Durable progress. v9+ carries it; older files derive it
+                // exactly like the v23 migration did (completion from the
+                // old playhead rule, furthest = the saved playhead).
+                val backupCompletedAt = if (e.has("completedAt")) {
+                    e.optLong("completedAt", 0L)
+                } else if (dur > 0 && pos >= dur - LEGACY_PLAYED_TOLERANCE_MS) {
+                    maxOf(lastPlayed, 1L)
+                } else 0L
+                val backupFurthest = when {
+                    e.has("furthestMs") -> e.optLong("furthestMs", 0L)
+                    backupCompletedAt > 0 && dur > 0 -> dur
+                    else -> pos
+                }
+                val existing = stateDao.get(guid)
+                // Merge, never regress. A restore can only ADD progress:
+                // the furthest mark is MAX-merged and an existing
+                // completion is kept (an old backup must not un-finish an
+                // episode finished since). The playhead / duration /
+                // recency come from whichever side was played more
+                // recently, so restoring yesterday's file doesn't rewind
+                // today's listening. Listening time is MAX-merged too.
+                // User flags (tier, archive, EQ) are the backup's — that's
+                // what restoring a backup means — except a one-off EQ the
+                // backup doesn't carry (pre-v9 file), which is kept.
+                val backupIsNewer = existing == null || lastPlayed >= existing.lastPlayedMillis
+                val mergedDur = if (backupIsNewer && dur > 0) dur else existing?.durationMs ?: dur
+                val mergedFurthest = maxOf(backupFurthest, existing?.furthestMs ?: 0L).let {
+                    if (mergedDur > 0) it.coerceAtMost(mergedDur) else it
+                }
+                val mergedCompletedAt = existing?.completedAt?.takeIf { it > 0 } ?: backupCompletedAt
                 stateDao.upsert(
                     EpisodeStateEntity(
-                        guid = e.getString("guid"),
+                        guid = guid,
                         feedUrl = e.getString("feedUrl"),
                         title = e.getString("title"),
                         audioUrl = e.getString("audioUrl"),
-                        artworkUrl = e.optStringOrNull("artworkUrl"),
+                        artworkUrl = e.optStringOrNull("artworkUrl") ?: existing?.artworkUrl,
                         favoriteTier = tier,
-                        positionMs = e.optLong("positionMs", 0L),
-                        durationMs = e.optLong("durationMs", 0L),
-                        lastPlayedMillis = e.optLong("lastPlayedMillis", 0L),
-                        cumulativeListenMs = e.optLong("cumulativeListenMs", 0L),
+                        positionMs = if (backupIsNewer) pos else existing!!.positionMs,
+                        durationMs = mergedDur,
+                        lastPlayedMillis = maxOf(lastPlayed, existing?.lastPlayedMillis ?: 0L),
+                        cumulativeListenMs = maxOf(
+                            e.optLong("cumulativeListenMs", 0L),
+                            existing?.cumulativeListenMs ?: 0L,
+                        ),
                         eqDisabled = e.optBoolean("eqDisabled", false),
-                        archivedAt = e.optLong("archivedAt", 0L)
+                        archivedAt = e.optLong("archivedAt", 0L),
+                        eqBandsCsvOverride = if (e.has("eqBandsCsvOverride")) {
+                            e.optStringOrNull("eqBandsCsvOverride")
+                        } else existing?.eqBandsCsvOverride,
+                        furthestMs = mergedFurthest,
+                        completedAt = mergedCompletedAt,
                     )
                 )
                 epRestored++
             }
-        }
+        } }
 
         var notesRestored = 0
         // Schema 4+ shape — multi-entry notes.

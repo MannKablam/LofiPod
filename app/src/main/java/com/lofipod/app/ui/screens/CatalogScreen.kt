@@ -740,9 +740,9 @@ private fun NewEpisodesBadge(count: Int) {
 /**
  * Undo snapshot for [markAllPlayed]: every row as it stood before the
  * sweep (for rows that already existed) plus the duration written for
- * rows the sweep created — enough to put back the exact (position,
- * duration, lastPlayed) triple that updatePosition overwrote, or to
- * return a created row to never-played.
+ * rows the sweep created — enough to put back each row's exact progress
+ * (position, duration, lastPlayed, furthest, completedAt), or to return a
+ * created row to never-played.
  */
 private class MarkAllPlayedUndo(
     val prior: Map<String, EpisodeStateEntity>,
@@ -753,9 +753,10 @@ private class MarkAllPlayedUndo(
 
 /**
  * Mark every episode of [pod] played: ensure each has an episode_state
- * row, then pin position to the best-known duration so the derived
- * completion predicate (positionMs >= durationMs - 5s) holds — the same
- * mechanics as the Episodes screen's bulk mark-played, feed-wide. One
+ * row (INSERT OR IGNORE — never a REPLACE over a row playback may be
+ * writing), then latch the durable completion (completedAt; furthest =
+ * the best-known duration) — the same mechanics as the Episodes screen's
+ * bulk mark-played, feed-wide. Playheads and recency are left alone. One
  * transaction: a deep archive is a thousand-plus rows, and row-at-a-time
  * commits would turn a tap into seconds of jank. Returns the undo
  * snapshot; [undoMarkAllPlayed] reverses the whole sweep.
@@ -770,7 +771,7 @@ private suspend fun markAllPlayed(app: LofiPodApp, pod: Podcast): MarkAllPlayedU
             for (ep in pod.episodes) {
                 val existing = dao.get(ep.guid)
                 if (existing == null) {
-                    dao.upsert(
+                    dao.insertIfAbsent(
                         EpisodeStateEntity(
                             guid = ep.guid,
                             feedUrl = ep.feedUrl,
@@ -782,10 +783,11 @@ private suspend fun markAllPlayed(app: LofiPodApp, pod: Podcast): MarkAllPlayedU
                 } else {
                     prior[ep.guid] = existing
                 }
+                // 0 = unknown: markCompleted keeps the stored duration.
                 val dur = existing?.durationMs?.takeIf { it > 0 }
                     ?: ep.durationSeconds?.let { it * 1000L }
-                    ?: 1L
-                dao.updatePosition(ep.guid, dur, dur, now, 0L)
+                    ?: 0L
+                dao.markCompleted(ep.guid, now, dur)
                 written[ep.guid] = dur
             }
         }
@@ -793,8 +795,8 @@ private suspend fun markAllPlayed(app: LofiPodApp, pod: Podcast): MarkAllPlayedU
     }
 
 /** Reverse one [markAllPlayed] sweep: previously-existing rows get their
- *  captured triple back; rows the sweep created return to never-played
- *  (position 0, lastPlayed 0 — keeping the learned duration is harmless). */
+ *  captured progress back; rows the sweep created return to never-played
+ *  (keeping the learned duration is harmless). */
 private suspend fun undoMarkAllPlayed(app: LofiPodApp, undo: MarkAllPlayedUndo) =
     withContext(Dispatchers.IO) {
         val dao = app.db.episodeStateDao()
@@ -802,9 +804,12 @@ private suspend fun undoMarkAllPlayed(app: LofiPodApp, undo: MarkAllPlayedUndo) 
             for ((guid, dur) in undo.written) {
                 val p = undo.prior[guid]
                 if (p != null) {
-                    dao.updatePosition(guid, p.positionMs, p.durationMs, p.lastPlayedMillis, 0L)
+                    dao.restoreProgress(
+                        guid, p.positionMs, p.durationMs, p.lastPlayedMillis,
+                        p.furthestMs, p.completedAt,
+                    )
                 } else {
-                    dao.updatePosition(guid, 0L, dur, 0L, 0L)
+                    dao.restoreProgress(guid, 0L, dur, 0L, 0L, 0L)
                 }
             }
         }
