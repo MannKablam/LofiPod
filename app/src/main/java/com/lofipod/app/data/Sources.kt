@@ -74,6 +74,16 @@ object Sources {
      * packId must match the bundled file at `assets/kabod/<packId>.kabod`.
      */
     val KABOD_PACKS: List<SourceEntry> = listOf(
+        // Multi-preacher pack, passage by passage through John (Piper, Durbin,
+        // Morrison, Washer, Twiss, White, Baucham). Built by
+        // tools/build-john-pack.py from tools/john-catalog.json; its preacher
+        // chips hide whole voices. A few items are YouTube-only
+        // (lofipod-yt:// enclosures, resolved at play time), and Morrison's
+        // items reuse the Agape feed's guids so progress is shared.
+        SourceEntry(
+            feedUrl = "kabod://gospel-of-john",
+            displayName = null
+        ),
         SourceEntry(
             feedUrl = "kabod://desiringgod-piper-romans",
             displayName = null  // pack file's own title wins

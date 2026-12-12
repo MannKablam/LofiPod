@@ -1,0 +1,2071 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:kabod="https://lofipod.app/ns/kabod/1">
+  <channel>
+    <title>The Gospel of John</title>
+    <link>https://www.desiringgod.org/series/the-gospel-of-john</link>
+    <description>Sermons on the Gospel of John from several preachers, arranged passage by passage: James White, John Piper, Jeff Durbin, Paul Washer, Paul Twiss, Mike Morrison, Voddie Baucham. Use the preacher chips to choose whose sermons are listed.</description>
+    <language>en-US</language>
+    <itunes:author>Various preachers</itunes:author>
+    <kabod:packId>gospel-of-john</kabod:packId>
+    <kabod:archived>false</kabod:archived>
+    <kabod:speaker>Various preachers</kabod:speaker>
+    <kabod:bookOfBible>John</kabod:bookOfBible>
+    <kabod:sourceSite>https://www.desiringgod.org/series/the-gospel-of-john</kabod:sourceSite>
+    <kabod:seriesStart>2004-09-16</kabod:seriesStart>
+    <kabod:seriesEnd>2026-12-06</kabod:seriesEnd>
+    <kabod:packSchemaVersion>2</kabod:packSchemaVersion>
+    <kabod:packVersion>1</kabod:packVersion>
+    <kabod:packRevisionDate>2026-12-12</kabod:packRevisionDate>
+    <kabod:partTotal>156</kabod:partTotal>
+    <kabod:advertisedTotal>156</kabod:advertisedTotal>
+    <kabod:contentNotes>v1 (2026-12-12): 156 sermons on the Gospel of John in passage order — James White 8, John Piper 70, Jeff Durbin 22, Paul Washer 14, Paul Twiss 13, Mike Morrison 21, Voddie Baucham 8. 149 direct MP3s (Desiring God, Apologia Church podcast, SermonAudio, SermonIndex, church podcasts) and 7 YouTube-only sermons resolved in-app. Cross-listed sermons share their source feed's guid.</kabod:contentNotes>
+    <item>
+      <title>John 1:1 - The Objections</title>
+      <pubDate>Sun, 12 Jul 2026 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-apologia-vzbOCSi_uRI</guid>
+      <enclosure url="https://cdn.simplecast.com/media/audio/transcoded/71c13226-57fb-4a21-89ac-fe33f062e4aa/1186fae9-c53d-49ee-9676-b914426bf45f/episodes/audio/group/72f3f126-03b4-4b43-a9ff-eaeaa11dedd7/group-item/5e0a1bf6-f7f8-420d-b87d-249962e321a9/128_default_tc.mp3?aid=rss_feed&amp;feed=73rxH5i9" type="audio/mpeg" length="65733964"/>
+      <itunes:duration>1:08:22</itunes:duration>
+      <itunes:image href="https://i.ytimg.com/vi/vzbOCSi_uRI/hqdefault.jpg"/>
+      <description>James White on John 1:1. Apologia Church, Tempe, Arizona. Series: St. John's Gospel - He Walked Among Us, sermon 2. Preached 2026-07-12.</description>
+      <kabod:partNumber>1</kabod:partNumber>
+      <kabod:speaker>James White</kabod:speaker>
+      <kabod:scripture>John 1:1</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="1" startV="1" endCh="1" endV="1"/>
+    </item>
+    <item>
+      <title>In the Beginning Was the Word</title>
+      <pubDate>Sun, 21 Sep 2008 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-in-the-beginning-was-the-word</guid>
+      <enclosure url="https://audio.desiringgod.org/20080921-en-in-the-beginning-was-the-word.mp3" type="audio/mpeg" length="15977854"/>
+      <itunes:duration>0:52:12</itunes:duration>
+      <description>John Piper on John 1:1–3. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2008-09-21. Whatever else you may enjoy about Jesus, John’s Gospel wants you to know and treasure Jesus in his infinite majesty.</description>
+      <kabod:partNumber>2</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 1:1–3</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="1" startV="1" endCh="1" endV="3"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/in-the-beginning-was-the-word</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>St. John's Gospel: Jesus, The Eternal God and Creator</title>
+      <pubDate>Sun, 05 Jul 2026 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-apologia-PJ4eirZa7Js</guid>
+      <enclosure url="https://cdn.simplecast.com/media/audio/transcoded/71c13226-57fb-4a21-89ac-fe33f062e4aa/1186fae9-c53d-49ee-9676-b914426bf45f/episodes/audio/group/04f44871-110b-4061-995a-d8e9cca216cb/group-item/789eea76-d3aa-40f7-909a-a2da927a72c6/128_default_tc.mp3?aid=rss_feed&amp;feed=73rxH5i9" type="audio/mpeg" length="74090237"/>
+      <itunes:duration>1:17:04</itunes:duration>
+      <itunes:image href="https://i.ytimg.com/vi/PJ4eirZa7Js/hqdefault.jpg"/>
+      <description>Jeff Durbin on John 1:1–3. Apologia Church, Tempe, Arizona. Series: St. John's Gospel - He Walked Among Us, sermon 1. Preached 2026-07-05.</description>
+      <kabod:partNumber>3</kabod:partNumber>
+      <kabod:speaker>Jeff Durbin</kabod:speaker>
+      <kabod:scripture>John 1:1–3</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="1" startV="1" endCh="1" endV="3"/>
+    </item>
+    <item>
+      <title>The Son of God in Glory, Part 1</title>
+      <guid isPermaLink="false">john-sa-1230917422</guid>
+      <enclosure url="https://cloud.sermonaudio.com/media/audio/high/1230917422.mp3" type="audio/mpeg" length="7900287"/>
+      <itunes:duration>0:32:55</itunes:duration>
+      <description>Paul Washer on John 1:1–4. Grace Community Church, San Antonio, Texas (HeartCry intern teaching sessions through Washer's workbook "Journey into the Gospel" / "The Gospel of Our Salvation"). Preached about November 2008 (exact date not recorded).</description>
+      <kabod:partNumber>4</kabod:partNumber>
+      <kabod:speaker>Paul Washer</kabod:speaker>
+      <kabod:scripture>John 1:1–4</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="1" startV="1" endCh="1" endV="4"/>
+    </item>
+    <item>
+      <title>God from God, Light from Light</title>
+      <pubDate>Sun, 21 Dec 2025 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-bethany-14b307b0-e053-11f0-af53-b7e74d25223b</guid>
+      <enclosure url="https://d2114hmso7dut1.cloudfront.net/customers/b644a1dc-9a80-11ec-9c45-0614187498c1/sites/b65149dc-9a80-11ec-b904-0614187498c1/files/14b307b0-e053-11f0-af53-b7e74d25223b/original/file.mp3" type="audio/mpeg" length="58679632"/>
+      <itunes:duration>0:40:45</itunes:duration>
+      <description>Paul Twiss on John 1:1–5. Bethany Bible Church, Thousand Oaks, California. Series: Christmas 2025: John 1 prologue trio (in Bethany cross-year "Christmas" collection). Preached 2025-12-21. Labelled “1 John 1:1-5” at the source; the sermon is on the Gospel of John's prologue.</description>
+      <kabod:partNumber>5</kabod:partNumber>
+      <kabod:speaker>Paul Twiss</kabod:speaker>
+      <kabod:scripture>John 1:1–5</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="1" startV="1" endCh="1" endV="5"/>
+    </item>
+    <item>
+      <title>The Son of God in Glory Part 3 and 4 &amp; Evangelism of the Jehovah's Witness</title>
+      <guid isPermaLink="false">john-sa-127091239527</guid>
+      <enclosure url="https://cloud.sermonaudio.com/media/audio/high/127091239527.mp3" type="audio/mpeg" length="16908352"/>
+      <itunes:duration>1:10:27</itunes:duration>
+      <description>Paul Washer on John 1:1–5. Grace Community Church, San Antonio, Texas (HeartCry intern teaching sessions through Washer's workbook "Journey into the Gospel" / "The Gospel of Our Salvation"). Preached about November 2008 (exact date not recorded).</description>
+      <kabod:partNumber>6</kabod:partNumber>
+      <kabod:speaker>Paul Washer</kabod:speaker>
+      <kabod:scripture>John 1:1–5</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="1" startV="1" endCh="1" endV="5"/>
+    </item>
+    <item>
+      <title>In Him Was Life</title>
+      <pubDate>Sun, 05 Oct 2008 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-in-him-was-life</guid>
+      <enclosure url="https://audio.desiringgod.org/20081005-en-in-him-was-life.mp3" type="audio/mpeg" length="13764284"/>
+      <itunes:duration>0:44:49</itunes:duration>
+      <description>John Piper on John 1:1–13. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2008-10-05. Not only is Jesus the Life that created all material life, but he is the Life that creates all eternal life.</description>
+      <kabod:partNumber>7</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 1:1–13</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="1" startV="1" endCh="1" endV="13"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/in-him-was-life</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>God Became Flesh</title>
+      <pubDate>Sun, 19 Jul 2026 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-apologia-PI23JMDcHA0</guid>
+      <enclosure url="https://cdn.simplecast.com/media/audio/transcoded/71c13226-57fb-4a21-89ac-fe33f062e4aa/1186fae9-c53d-49ee-9676-b914426bf45f/episodes/audio/group/f90b88c7-9f9d-4d8d-88ea-9e9c68c01e5e/group-item/eaa403fd-1617-4f25-9950-e8fc44979ef5/128_default_tc.mp3?aid=rss_feed&amp;feed=73rxH5i9" type="audio/mpeg" length="72321828"/>
+      <itunes:duration>1:15:13</itunes:duration>
+      <itunes:image href="https://i.ytimg.com/vi/PI23JMDcHA0/hqdefault.jpg"/>
+      <description>Jeff Durbin on John 1:1–14. Apologia Church, Tempe, Arizona. Series: St. John's Gospel - He Walked Among Us, sermon 3. Preached 2026-07-19.</description>
+      <kabod:partNumber>8</kabod:partNumber>
+      <kabod:speaker>Jeff Durbin</kabod:speaker>
+      <kabod:scripture>John 1:1–14</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="1" startV="1" endCh="1" endV="14"/>
+    </item>
+    <item>
+      <title>A Glimpse Into Eternity</title>
+      <pubDate>Sun, 10 Aug 2025 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-apologia-_hr8EC-GhRg</guid>
+      <enclosure url="https://cdn.simplecast.com/audio/1186fae9-c53d-49ee-9676-b914426bf45f/episodes/0b142372-a1e5-46ac-bfc2-75edfdf04fe8/audio/71e7aaf0-b2d0-433c-a2f3-85d6376cb236/default_tc.mp3?aid=rss_feed&amp;feed=73rxH5i9" type="audio/mpeg" length="58426623"/>
+      <itunes:duration>1:00:45</itunes:duration>
+      <itunes:image href="https://i.ytimg.com/vi/_hr8EC-GhRg/hqdefault.jpg"/>
+      <description>James White on John 1:1–18. Apologia Church, Tempe, Arizona. Preached 2025-08-10.</description>
+      <kabod:partNumber>9</kabod:partNumber>
+      <kabod:speaker>James White</kabod:speaker>
+      <kabod:scripture>John 1:1–18</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="1" startV="1" endCh="1" endV="18"/>
+    </item>
+    <item>
+      <title>The Life &amp; Power of John the Baptist</title>
+      <pubDate>Sun, 26 Jul 2026 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-apologia-NU6PAm4-WvA</guid>
+      <enclosure url="https://cdn.simplecast.com/media/audio/transcoded/71c13226-57fb-4a21-89ac-fe33f062e4aa/1186fae9-c53d-49ee-9676-b914426bf45f/episodes/audio/group/987a08fb-26a6-4269-b7c6-508a30732c1e/group-item/1a1a2e90-132e-4edb-9e9d-82ff2caebe49/128_default_tc.mp3?aid=rss_feed&amp;feed=73rxH5i9" type="audio/mpeg" length="67902355"/>
+      <itunes:duration>1:10:37</itunes:duration>
+      <itunes:image href="https://i.ytimg.com/vi/NU6PAm4-WvA/hqdefault.jpg"/>
+      <description>Jeff Durbin on John 1:6–8. Apologia Church, Tempe, Arizona. Series: St. John's Gospel - He Walked Among Us, sermon 4. Preached 2026-07-26. Passage inferred from the sermon (not stated by the church).</description>
+      <kabod:partNumber>10</kabod:partNumber>
+      <kabod:speaker>Jeff Durbin</kabod:speaker>
+      <kabod:scripture>John 1:6–8</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="1" startV="6" endCh="1" endV="8"/>
+    </item>
+    <item>
+      <title>Truly Children of God</title>
+      <pubDate>Wed, 24 Dec 2025 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-bethany-cac2da10-e294-11f0-aa66-3d7e4cdff373</guid>
+      <enclosure url="https://d2114hmso7dut1.cloudfront.net/customers/b644a1dc-9a80-11ec-9c45-0614187498c1/sites/b65149dc-9a80-11ec-b904-0614187498c1/files/cac2da10-e294-11f0-aa66-3d7e4cdff373/original/file.mp3" type="audio/mpeg" length="35071110"/>
+      <itunes:duration>0:24:21</itunes:duration>
+      <description>Paul Twiss on John 1:6–13. Bethany Bible Church, Thousand Oaks, California. Series: Christmas 2025: John 1 prologue trio (in Bethany cross-year "Christmas" collection). Preached 2025-12-24.</description>
+      <kabod:partNumber>11</kabod:partNumber>
+      <kabod:speaker>Paul Twiss</kabod:speaker>
+      <kabod:scripture>John 1:6–13</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="1" startV="6" endCh="1" endV="13"/>
+    </item>
+    <item>
+      <title>John Was Not the Light, but a Witness to the Light</title>
+      <pubDate>Sun, 12 Oct 2008 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-john-was-not-the-light-but-a-witness-to-the-light</guid>
+      <enclosure url="https://audio.desiringgod.org/20081012-en-john-was-not-the-light-but-a-witness-to-the-light.mp3" type="audio/mpeg" length="12760470"/>
+      <itunes:duration>0:41:29</itunes:duration>
+      <description>John Piper on John 1:6–36. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2008-10-12. Let's join John the Baptist in saying, “Jesus must increase, but I must decrease.”</description>
+      <kabod:partNumber>12</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 1:6–36</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="1" startV="6" endCh="1" endV="36"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/john-was-not-the-light-but-a-witness-to-the-light</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>Are You A True Disciple?</title>
+      <pubDate>Tue, 02 Dec 2008 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-sa-122081214317</guid>
+      <enclosure url="https://cloud.sermonaudio.com/media/audio/high/122081214317.mp3" type="audio/mpeg" length="18212699"/>
+      <itunes:duration>1:15:53</itunes:duration>
+      <description>Paul Washer on John 1:11–12. Faith Bible Church, Springfield, Illinois. Preached 2008-12-02.</description>
+      <kabod:partNumber>13</kabod:partNumber>
+      <kabod:speaker>Paul Washer</kabod:speaker>
+      <kabod:scripture>John 1:11–12</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="1" startV="11" endCh="1" endV="12"/>
+    </item>
+    <item>
+      <title>The Divine Birth Given By God</title>
+      <pubDate>Sun, 02 Aug 2026 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-apologia-Y6Kdin7hTVU</guid>
+      <enclosure url="https://cdn.simplecast.com/media/audio/transcoded/71c13226-57fb-4a21-89ac-fe33f062e4aa/1186fae9-c53d-49ee-9676-b914426bf45f/episodes/audio/group/f87fbddc-379c-4cd5-8380-1e1018aab4f5/group-item/2f9e1cf6-19c7-462c-8e76-d55fb58ccfc3/128_default_tc.mp3?aid=rss_feed&amp;feed=73rxH5i9" type="audio/mpeg" length="59089433"/>
+      <itunes:duration>1:01:26</itunes:duration>
+      <itunes:image href="https://i.ytimg.com/vi/Y6Kdin7hTVU/hqdefault.jpg"/>
+      <description>Jeff Durbin on John 1:12–13. Apologia Church, Tempe, Arizona. Series: St. John's Gospel - He Walked Among Us, sermon 5. Preached 2026-08-02.</description>
+      <kabod:partNumber>14</kabod:partNumber>
+      <kabod:speaker>Jeff Durbin</kabod:speaker>
+      <kabod:scripture>John 1:12–13</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="1" startV="12" endCh="1" endV="13"/>
+    </item>
+    <item>
+      <title>We Beheld His Glory, Full of Grace and Truth</title>
+      <pubDate>Sun, 02 Nov 2008 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-we-beheld-his-glory-full-of-grace-and-truth</guid>
+      <enclosure url="https://audio.desiringgod.org/20081102-en-we-beheld-his-glory-full-of-grace-and-truth.mp3" type="audio/mpeg" length="13605964"/>
+      <itunes:duration>0:44:18</itunes:duration>
+      <description>John Piper on John 1:14–18. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2008-11-02. By becoming a man, Jesus shows us the glory of God.</description>
+      <kabod:partNumber>15</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 1:14–18</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="1" startV="14" endCh="1" endV="18"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/we-beheld-his-glory-full-of-grace-and-truth</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>From His Fullness We Have All Received, Grace Upon Grace</title>
+      <pubDate>Sun, 09 Nov 2008 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-from-his-fullness-we-have-all-received-grace-upon-grace--2</guid>
+      <enclosure url="https://audio.desiringgod.org/20081109-en-from-his-fullness-we-have-all-received-grace-upon-grace.mp3" type="audio/mpeg" length="14755489"/>
+      <itunes:duration>0:48:08</itunes:duration>
+      <description>John Piper on John 1:14–18. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2008-11-09. Those who by grace are born of God have seen the glory of God that Moses asked to see but wasn't permitted.</description>
+      <kabod:partNumber>16</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 1:14–18</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="1" startV="14" endCh="1" endV="18"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/from-his-fullness-we-have-all-received-grace-upon-grace--2</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>We Have Seen His Glory</title>
+      <pubDate>Thu, 25 Dec 2025 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-bethany-62083710-e297-11f0-aa66-3d7e4cdff373</guid>
+      <enclosure url="https://d2114hmso7dut1.cloudfront.net/customers/b644a1dc-9a80-11ec-9c45-0614187498c1/sites/b65149dc-9a80-11ec-b904-0614187498c1/files/62083710-e297-11f0-aa66-3d7e4cdff373/original/file.mp3" type="audio/mpeg" length="16996808"/>
+      <itunes:duration>0:11:48</itunes:duration>
+      <description>Paul Twiss on John 1:14–18. Bethany Bible Church, Thousand Oaks, California. Series: Christmas 2025: John 1 prologue trio. Preached 2025-12-25.</description>
+      <kabod:partNumber>17</kabod:partNumber>
+      <kabod:speaker>Paul Twiss</kabod:speaker>
+      <kabod:scripture>John 1:14–18</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="1" startV="14" endCh="1" endV="18"/>
+    </item>
+    <item>
+      <title>Jesus, Full Of Grace &amp; Truth</title>
+      <pubDate>Sun, 09 Aug 2026 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-apologia-j2rZct7cT10</guid>
+      <enclosure url="https://cdn.simplecast.com/media/audio/transcoded/71c13226-57fb-4a21-89ac-fe33f062e4aa/1186fae9-c53d-49ee-9676-b914426bf45f/episodes/audio/group/28a1efef-9d7d-4457-99e2-db7d5d4ec92a/group-item/aba6b376-b1bf-4e7d-adbe-179f35833edb/128_default_tc.mp3?aid=rss_feed&amp;feed=73rxH5i9" type="audio/mpeg" length="66659037"/>
+      <itunes:duration>1:09:25</itunes:duration>
+      <itunes:image href="https://i.ytimg.com/vi/j2rZct7cT10/hqdefault.jpg"/>
+      <description>Jeff Durbin on John 1:14–18. Apologia Church, Tempe, Arizona. Series: St. John's Gospel - He Walked Among Us, sermon 6. Preached 2026-08-09.</description>
+      <kabod:partNumber>18</kabod:partNumber>
+      <kabod:speaker>Jeff Durbin</kabod:speaker>
+      <kabod:scripture>John 1:14–18</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="1" startV="14" endCh="1" endV="18"/>
+    </item>
+    <item>
+      <title>The Only Begotten Son</title>
+      <pubDate>Tue, 07 Jul 2009 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-sa-71209203675</guid>
+      <enclosure url="https://cloud.sermonaudio.com/media/audio/high/71209203675.mp3" type="audio/mpeg" length="16243171"/>
+      <itunes:duration>1:07:40</itunes:duration>
+      <description>Paul Washer on John 1:18. Grace Community Church, San Antonio, Texas (HeartCry intern teaching sessions through Washer's workbook "Journey into the Gospel" / "The Gospel of Our Salvation"). Preached 2009-07-07.</description>
+      <kabod:partNumber>19</kabod:partNumber>
+      <kabod:speaker>Paul Washer</kabod:speaker>
+      <kabod:scripture>John 1:18</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="1" startV="18" endCh="1" endV="18"/>
+    </item>
+    <item>
+      <title>The Son in the Father's Bosom</title>
+      <pubDate>Tue, 07 Jul 2009 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-sa-716091245540</guid>
+      <enclosure url="https://cloud.sermonaudio.com/media/audio/high/716091245540.mp3" type="audio/mpeg" length="11324418"/>
+      <itunes:duration>0:47:11</itunes:duration>
+      <description>Paul Washer on John 1:18. Grace Community Church, San Antonio, Texas (HeartCry intern teaching sessions through Washer's workbook "Journey into the Gospel" / "The Gospel of Our Salvation"). Preached 2009-07-07.</description>
+      <kabod:partNumber>20</kabod:partNumber>
+      <kabod:speaker>Paul Washer</kabod:speaker>
+      <kabod:scripture>John 1:18</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="1" startV="18" endCh="1" endV="18"/>
+    </item>
+    <item>
+      <title>A Voice Crying Out</title>
+      <pubDate>Sun, 27 Oct 2019 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-sa-3822162732310</guid>
+      <enclosure url="https://cloud.sermonaudio.com/media/audio/high/3822162732310.mp3" type="audio/mpeg" length="31015195"/>
+      <itunes:duration>0:42:55</itunes:duration>
+      <description>Paul Twiss on John 1:19–28. Trinity Bible Church of Dallas. Series: The Gospel of John (Trinity Bible Church of Dallas, multi-preacher series; SermonAudio series 160211). Preached 2019-10-27.</description>
+      <kabod:partNumber>21</kabod:partNumber>
+      <kabod:speaker>Paul Twiss</kabod:speaker>
+      <kabod:scripture>John 1:19–28</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="1" startV="19" endCh="1" endV="28"/>
+    </item>
+    <item>
+      <title>Behold the Lamb of God</title>
+      <pubDate>Sun, 16 Nov 2008 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-behold-the-lamb-of-god</guid>
+      <enclosure url="https://audio.desiringgod.org/20081116-en-behold-the-lamb-of-god.mp3" type="audio/mpeg" length="12727870"/>
+      <itunes:duration>0:41:22</itunes:duration>
+      <description>John Piper on John 1:19–34. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2008-11-16. Those who embrace Jesus as their Lamb and their Lord will be sheltered from God's otherwise inescapable wrath.</description>
+      <kabod:partNumber>22</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 1:19–34</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="1" startV="19" endCh="1" endV="34"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/behold-the-lamb-of-god</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>Behold, the Lamb of God</title>
+      <pubDate>Sun, 16 Aug 2026 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-apologia-eDPaD0hZcxk</guid>
+      <enclosure url="https://cdn.simplecast.com/media/audio/transcoded/71c13226-57fb-4a21-89ac-fe33f062e4aa/1186fae9-c53d-49ee-9676-b914426bf45f/episodes/audio/group/fa9cbed2-b2e8-40ab-bd0c-a890ca001a8c/group-item/e5c5c96d-f8de-498b-a903-b376311d1ed2/128_default_tc.mp3?aid=rss_feed&amp;feed=73rxH5i9" type="audio/mpeg" length="68194610"/>
+      <itunes:duration>1:11:01</itunes:duration>
+      <itunes:image href="https://i.ytimg.com/vi/eDPaD0hZcxk/hqdefault.jpg"/>
+      <description>Jeff Durbin on John 1:19–34. Apologia Church, Tempe, Arizona. Series: St. John's Gospel - He Walked Among Us, sermon 7. Preached 2026-08-16. Passage inferred from the sermon (not stated by the church).</description>
+      <kabod:partNumber>23</kabod:partNumber>
+      <kabod:speaker>Jeff Durbin</kabod:speaker>
+      <kabod:scripture>John 1:19–34</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="1" startV="19" endCh="1" endV="34"/>
+    </item>
+    <item>
+      <title>Christ's Early Judean Ministry</title>
+      <pubDate>Sun, 14 Mar 2021 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">55148f12e4b0179c6ec5cdf9:5de715af379f6e349512ee57:604e7eae0529a632208594c3</guid>
+      <enclosure url="https://static1.squarespace.com/static/55148f12e4b0179c6ec5cdf9/t/60580e795d995e534a8b882b/1616383650418/20210314pm.mp3" type="audio/mpeg" length="17000883"/>
+      <itunes:duration>0:34:09</itunes:duration>
+      <description>Mike Morrison on John 1:19–51. Agape Baptist Church, Mebane, North Carolina. Series: The Life of Christ (evening series). Preached 2021-03-14. Passage inferred from the series (the church did not state it).</description>
+      <kabod:partNumber>24</kabod:partNumber>
+      <kabod:speaker>Mike Morrison</kabod:speaker>
+      <kabod:scripture>John 1:19–51</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="1" startV="19" endCh="1" endV="51"/>
+    </item>
+    <item>
+      <title>Christ's Early Judean Ministry, Part 2</title>
+      <pubDate>Sun, 21 Mar 2021 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">55148f12e4b0179c6ec5cdf9:5de715af379f6e349512ee57:6057fbf77ff8335e3a175c93</guid>
+      <enclosure url="https://static1.squarespace.com/static/55148f12e4b0179c6ec5cdf9/t/6058149ebdb6bd707cc5144e/1616385239324/20210321pm.mp3" type="audio/mpeg" length="19619795"/>
+      <itunes:duration>0:40:04</itunes:duration>
+      <description>Mike Morrison on John 1:19–51. Agape Baptist Church, Mebane, North Carolina. Series: The Life of Christ (evening series). Preached 2021-03-21. Passage inferred from the series (the church did not state it).</description>
+      <kabod:partNumber>25</kabod:partNumber>
+      <kabod:speaker>Mike Morrison</kabod:speaker>
+      <kabod:scripture>John 1:19–51</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="1" startV="19" endCh="1" endV="51"/>
+    </item>
+    <item>
+      <title>This Is He Who Baptizes with the Holy Spirit</title>
+      <pubDate>Sun, 23 Nov 2008 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-this-is-he-who-baptizes-with-the-holy-spirit</guid>
+      <enclosure url="https://audio.desiringgod.org/20081123-en-this-is-he-who-baptizes-with-the-holy-spirit.mp3" type="audio/mpeg" length="14786416"/>
+      <itunes:duration>0:48:14</itunes:duration>
+      <description>John Piper on John 1:25–34. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2008-11-23. “Baptism with the Spirit” in John is not a technical term for one experience of the Christian life, but a general term for all that the Holy Spirit does for us because of Christ.</description>
+      <kabod:partNumber>26</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 1:25–34</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="1" startV="25" endCh="1" endV="34"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/this-is-he-who-baptizes-with-the-holy-spirit</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>We Have Found the Messiah</title>
+      <pubDate>Sun, 30 Nov 2008 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-we-have-found-the-messiah</guid>
+      <enclosure url="https://audio.desiringgod.org/20081130-en-we-have-found-the-messiah.mp3" type="audio/mpeg" length="11858959"/>
+      <itunes:duration>0:38:28</itunes:duration>
+      <description>John Piper on John 1:35–51. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2008-11-30. 7 ways John shows us the glory of Jesus.</description>
+      <kabod:partNumber>27</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 1:35–51</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="1" startV="35" endCh="1" endV="51"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/we-have-found-the-messiah</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>Heaven Has Opened</title>
+      <pubDate>Sun, 23 Aug 2026 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-apologia-yvkPhtWgEiI</guid>
+      <enclosure url="https://cdn.simplecast.com/media/audio/transcoded/71c13226-57fb-4a21-89ac-fe33f062e4aa/1186fae9-c53d-49ee-9676-b914426bf45f/episodes/audio/group/33ef661e-10f0-442b-bd96-683bd1acb7ef/group-item/f6a1107f-a07a-46fd-bc4d-c0ee1f360b99/128_default_tc.mp3?aid=rss_feed&amp;feed=73rxH5i9" type="audio/mpeg" length="70461078"/>
+      <itunes:duration>1:13:17</itunes:duration>
+      <itunes:image href="https://i.ytimg.com/vi/yvkPhtWgEiI/hqdefault.jpg"/>
+      <description>Jeff Durbin on John 1:35–51. Apologia Church, Tempe, Arizona. Series: St. John's Gospel - He Walked Among Us, sermon 8. Preached 2026-08-23. Passage inferred from the sermon (not stated by the church).</description>
+      <kabod:partNumber>28</kabod:partNumber>
+      <kabod:speaker>Jeff Durbin</kabod:speaker>
+      <kabod:scripture>John 1:35–51</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="1" startV="35" endCh="1" endV="51"/>
+    </item>
+    <item>
+      <title>Son of God, Son of Man, King of Israel</title>
+      <pubDate>Sun, 07 Dec 2008 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-son-of-god-son-of-man-king-of-israel</guid>
+      <enclosure url="https://audio.desiringgod.org/20081207-en-son-of-god-son-of-man-king-of-israel.mp3" type="audio/mpeg" length="11960395"/>
+      <itunes:duration>0:38:49</itunes:duration>
+      <description>John Piper on John 1:43–51. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2008-12-07. Jesus’s many titles show his divinity and universal rule, yet his identity is what drove man’s wickedness to reject and kill him.</description>
+      <kabod:partNumber>29</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 1:43–51</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="1" startV="43" endCh="1" endV="51"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/son-of-god-son-of-man-king-of-israel</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>Obedient Son, Ultimate Purifier, All-Providing Bridegroom</title>
+      <pubDate>Sun, 14 Dec 2008 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-obedient-son-ultimate-purifier-all-providing-bridegroom</guid>
+      <enclosure url="https://audio.desiringgod.org/20081214-en-obedient-son-ultimate-purifier-all-providing-bridegroom.mp3" type="audio/mpeg" length="12252057"/>
+      <itunes:duration>0:39:47</itunes:duration>
+      <description>John Piper on John 2:1–11. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2008-12-14. 3 of Christ's glories on display in John 2.</description>
+      <kabod:partNumber>30</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 2:1–11</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="2" startV="1" endCh="2" endV="11"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/obedient-son-ultimate-purifier-all-providing-bridegroom</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>Christ's First Miracle</title>
+      <pubDate>Sun, 28 Mar 2021 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">55148f12e4b0179c6ec5cdf9:5de715af379f6e349512ee57:60614c820720934f0640c20e</guid>
+      <enclosure url="https://static1.squarespace.com/static/55148f12e4b0179c6ec5cdf9/t/60614cfc1052d72d0412079e/1616989552963/20210328pm.mp3" type="audio/mpeg" length="18606470"/>
+      <itunes:duration>0:36:56</itunes:duration>
+      <description>Mike Morrison on John 2:1–11. Agape Baptist Church, Mebane, North Carolina. Series: The Life of Christ (evening series). Preached 2021-03-28.</description>
+      <kabod:partNumber>31</kabod:partNumber>
+      <kabod:speaker>Mike Morrison</kabod:speaker>
+      <kabod:scripture>John 2:1–11</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="2" startV="1" endCh="2" endV="11"/>
+    </item>
+    <item>
+      <title>The Wedding in Cana</title>
+      <pubDate>Sun, 30 Aug 2026 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-apologia-q79hrQe9abc</guid>
+      <enclosure url="https://cdn.simplecast.com/media/audio/transcoded/71c13226-57fb-4a21-89ac-fe33f062e4aa/1186fae9-c53d-49ee-9676-b914426bf45f/episodes/audio/group/f84fdb2b-3e75-4b8f-9b55-875f18dd96ce/group-item/74e7745b-8e9b-43ad-8e18-c5073b669faa/128_default_tc.mp3?aid=rss_feed&amp;feed=73rxH5i9" type="audio/mpeg" length="56791714"/>
+      <itunes:duration>0:59:03</itunes:duration>
+      <itunes:image href="https://i.ytimg.com/vi/q79hrQe9abc/hqdefault.jpg"/>
+      <description>James White on John 2:1–12. Apologia Church, Tempe, Arizona. Series: St. John's Gospel - He Walked Among Us, sermon 9. Preached 2026-08-30.</description>
+      <kabod:partNumber>32</kabod:partNumber>
+      <kabod:speaker>James White</kabod:speaker>
+      <kabod:scripture>John 2:1–12</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="2" startV="1" endCh="2" endV="12"/>
+    </item>
+    <item>
+      <title>Destroy This Temple, and in Three Days I Will Raise It Up</title>
+      <pubDate>Sun, 21 Dec 2008 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-destroy-this-temple-and-in-three-days-i-will-raise-it-up</guid>
+      <enclosure url="https://audio.desiringgod.org/20081221-en-destroy-this-temple-and-in-three-days-i-will-raise-it-up.mp3" type="audio/mpeg" length="13331938"/>
+      <itunes:duration>0:43:23</itunes:duration>
+      <description>John Piper on John 2:12–22. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2008-12-21. Jesus is the new temple. Authentic worship is no longer attached to
+any place. It is attached to Jesus.</description>
+      <kabod:partNumber>33</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 2:12–22</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="2" startV="12" endCh="2" endV="22"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/destroy-this-temple-and-in-three-days-i-will-raise-it-up</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>Christ Cleanses the Temple</title>
+      <pubDate>Sun, 11 Apr 2021 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">yt:2mmt7aMXqOg</guid>
+      <enclosure url="lofipod-yt://video/2mmt7aMXqOg" type="audio/mp4"/>
+      <itunes:duration>0:38:00</itunes:duration>
+      <itunes:image href="https://i.ytimg.com/vi/2mmt7aMXqOg/hqdefault.jpg"/>
+      <description>Mike Morrison on John 2:13–25. Agape Baptist Church, Mebane, North Carolina. Series: The Life of Christ (evening series). Preached 2021-04-11. Passage inferred from the series (the church did not state it).</description>
+      <kabod:partNumber>34</kabod:partNumber>
+      <kabod:speaker>Mike Morrison</kabod:speaker>
+      <kabod:scripture>John 2:13–25</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="2" startV="13" endCh="2" endV="25"/>
+    </item>
+    <item>
+      <title>Confronting False Faith</title>
+      <pubDate>Sun, 06 Sep 2026 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-apologia-U1BKDmYPoQM</guid>
+      <enclosure url="https://cdn.simplecast.com/media/audio/transcoded/71c13226-57fb-4a21-89ac-fe33f062e4aa/1186fae9-c53d-49ee-9676-b914426bf45f/episodes/audio/group/824fa5b9-3cef-4fc6-81f4-2ce928d86f25/group-item/046884ac-3909-46a3-aa5b-68dd937fbd1a/128_default_tc.mp3?aid=rss_feed&amp;feed=73rxH5i9" type="audio/mpeg" length="61298161"/>
+      <itunes:duration>1:03:44</itunes:duration>
+      <itunes:image href="https://i.ytimg.com/vi/U1BKDmYPoQM/hqdefault.jpg"/>
+      <description>James White on John 2:13–25. Apologia Church, Tempe, Arizona. Series: St. John's Gospel - He Walked Among Us, sermon 10. Preached 2026-09-06.</description>
+      <kabod:partNumber>35</kabod:partNumber>
+      <kabod:speaker>James White</kabod:speaker>
+      <kabod:scripture>John 2:13–25</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="2" startV="13" endCh="2" endV="25"/>
+    </item>
+    <item>
+      <title>He Knew What Was in Man</title>
+      <pubDate>Sun, 11 Jan 2009 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-he-knew-what-was-in-man</guid>
+      <enclosure url="https://audio.desiringgod.org/20090111-en-he-knew-what-was-in-man.mp3" type="audio/mpeg" length="14007913"/>
+      <itunes:duration>0:45:38</itunes:duration>
+      <description>John Piper on John 2:23–25. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2009-01-11. Jesus knows everything about everyone and is still willing to love those who trust in him.</description>
+      <kabod:partNumber>36</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 2:23–25</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="2" startV="23" endCh="2" endV="25"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/he-knew-what-was-in-man</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>Believing Unbelief</title>
+      <pubDate>Sun, 08 Dec 2019 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-sa-3822161245291</guid>
+      <enclosure url="https://cloud.sermonaudio.com/media/audio/high/3822161245291.mp3" type="audio/mpeg" length="29742492"/>
+      <itunes:duration>0:41:09</itunes:duration>
+      <description>Paul Twiss on John 2:23–25. Trinity Bible Church of Dallas. Series: The Gospel of John (Trinity Bible Church of Dallas, multi-preacher series; SermonAudio series 160211). Preached 2019-12-08.</description>
+      <kabod:partNumber>37</kabod:partNumber>
+      <kabod:speaker>Paul Twiss</kabod:speaker>
+      <kabod:scripture>John 2:23–25</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="2" startV="23" endCh="2" endV="25"/>
+    </item>
+    <item>
+      <title>Christ and Nicodemus</title>
+      <pubDate>Sun, 18 Apr 2021 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">55148f12e4b0179c6ec5cdf9:5de715af379f6e349512ee57:607cf83712650f14726689ea</guid>
+      <enclosure url="https://static1.squarespace.com/static/55148f12e4b0179c6ec5cdf9/t/607e4247db63ee562a2258a2/1618887290584/20210418pm.mp3" type="audio/mpeg" length="21052480"/>
+      <itunes:duration>0:42:31</itunes:duration>
+      <description>Mike Morrison on John 3:1–8. Agape Baptist Church, Mebane, North Carolina. Series: The Life of Christ (evening series). Preached 2021-04-18.</description>
+      <kabod:partNumber>38</kabod:partNumber>
+      <kabod:speaker>Mike Morrison</kabod:speaker>
+      <kabod:scripture>John 3:1–8</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="3" startV="1" endCh="3" endV="8"/>
+    </item>
+    <item>
+      <title>The Free Will of the Wind</title>
+      <pubDate>Sun, 26 Apr 2009 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-the-free-will-of-the-wind</guid>
+      <enclosure url="https://audio.desiringgod.org/20090426-en-the-free-will-of-the-wind.mp3" type="audio/mpeg" length="45861346"/>
+      <itunes:duration>0:52:11</itunes:duration>
+      <description>John Piper on John 3:1–10. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2009-04-26. The wind of God’s Spirit gives new birth to whomever he pleases.</description>
+      <kabod:partNumber>39</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 3:1–10</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="3" startV="1" endCh="3" endV="10"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/the-free-will-of-the-wind</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>You Must Be Born Again</title>
+      <pubDate>Sun, 13 Sep 2026 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-apologia-FLR2pcF80TM</guid>
+      <enclosure url="https://cdn.simplecast.com/media/audio/transcoded/71c13226-57fb-4a21-89ac-fe33f062e4aa/1186fae9-c53d-49ee-9676-b914426bf45f/episodes/audio/group/9e45123a-db27-4922-acc4-7ceff576dc42/group-item/a7296e2f-9d41-4c84-8ff0-9b91b8f060b3/128_default_tc.mp3?aid=rss_feed&amp;feed=73rxH5i9" type="audio/mpeg" length="50189783"/>
+      <itunes:duration>0:52:10</itunes:duration>
+      <itunes:image href="https://i.ytimg.com/vi/FLR2pcF80TM/hqdefault.jpg"/>
+      <description>Jeff Durbin on John 3:1–10. Apologia Church, Tempe, Arizona. Series: St. John's Gospel - He Walked Among Us, sermon 11. Preached 2026-09-13. Passage inferred from the sermon (not stated by the church).</description>
+      <kabod:partNumber>40</kabod:partNumber>
+      <kabod:speaker>Jeff Durbin</kabod:speaker>
+      <kabod:scripture>John 3:1–10</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="3" startV="1" endCh="3" endV="10"/>
+    </item>
+    <item>
+      <title>The Son of Man Must Be Lifted Up — Like the Serpent</title>
+      <pubDate>Sun, 05 Apr 2009 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-the-son-of-man-must-be-lifted-up-like-the-serpent</guid>
+      <enclosure url="https://audio.desiringgod.org/20090405-en-the-son-of-man-must-be-lifted-up-like-the-serpent.mp3" type="audio/mpeg" length="38892378"/>
+      <itunes:duration>0:43:53</itunes:duration>
+      <description>John Piper on John 3:1–15. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2009-04-05. Jesus saves us by becoming a curse for us. Only in this substitution can we find blessing.</description>
+      <kabod:partNumber>41</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 3:1–15</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="3" startV="1" endCh="3" endV="15"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/the-son-of-man-must-be-lifted-up-like-the-serpent</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>John 3 &amp; Calvinism</title>
+      <pubDate>Sun, 27 Sep 2026 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-apologia-pputbv7lcQI</guid>
+      <enclosure url="https://cdn.simplecast.com/media/audio/transcoded/71c13226-57fb-4a21-89ac-fe33f062e4aa/1186fae9-c53d-49ee-9676-b914426bf45f/episodes/audio/group/d7d6831c-351e-4e81-ae5a-8de3cb5716c9/group-item/33b50ee1-5c16-45f7-9ae7-bd738a8b233f/128_default_tc.mp3?aid=rss_feed&amp;feed=73rxH5i9" type="audio/mpeg" length="58354472"/>
+      <itunes:duration>1:00:40</itunes:duration>
+      <itunes:image href="https://i.ytimg.com/vi/pputbv7lcQI/hqdefault.jpg"/>
+      <description>Jeff Durbin on John 3:1–21. Apologia Church, Tempe, Arizona. Series: St. John's Gospel - He Walked Among Us, sermon 13. Preached 2026-09-27.</description>
+      <kabod:partNumber>42</kabod:partNumber>
+      <kabod:speaker>Jeff Durbin</kabod:speaker>
+      <kabod:scripture>John 3:1–21</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="3" startV="1" endCh="3" endV="21"/>
+    </item>
+    <item>
+      <title>God So Loved the World</title>
+      <pubDate>Sun, 03 May 2009 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-god-so-loved-the-world-part-1</guid>
+      <enclosure url="https://audio.desiringgod.org/20090503-en-god-so-loved-the-world-part-1.mp3" type="audio/mpeg" length="42984294"/>
+      <itunes:duration>0:48:45</itunes:duration>
+      <description>John Piper on John 3:9–18. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2009-05-03. We have eternal life because Christ died in our place and because in him is life. He removes God’s wrath, and he supplies the everlasting life we don’t have.</description>
+      <kabod:partNumber>43</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 3:9–18</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="3" startV="9" endCh="3" endV="18"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/god-so-loved-the-world-part-1</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>Christ and Nicodemus, Part 2</title>
+      <pubDate>Sun, 02 May 2021 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">55148f12e4b0179c6ec5cdf9:5de715af379f6e349512ee57:6095ebc97912ce3f29f6e468</guid>
+      <enclosure url="https://static1.squarespace.com/static/55148f12e4b0179c6ec5cdf9/t/6095ec3a890bfb3aac7bdc02/1620438117167/20210502pm.mp3" type="audio/mpeg" length="17701993"/>
+      <itunes:duration>0:35:25</itunes:duration>
+      <description>Mike Morrison on John 3:9–21. Agape Baptist Church, Mebane, North Carolina. Series: The Life of Christ (evening series). Preached 2021-05-02.</description>
+      <kabod:partNumber>44</kabod:partNumber>
+      <kabod:speaker>Mike Morrison</kabod:speaker>
+      <kabod:scripture>John 3:9–21</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="3" startV="9" endCh="3" endV="21"/>
+    </item>
+    <item>
+      <title>How To Have Eternal Life</title>
+      <pubDate>Sun, 20 Sep 2026 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-apologia-3VQBB2F4IPI</guid>
+      <enclosure url="https://cdn.simplecast.com/media/audio/transcoded/71c13226-57fb-4a21-89ac-fe33f062e4aa/1186fae9-c53d-49ee-9676-b914426bf45f/episodes/audio/group/12e8eee2-5ecf-4727-b0b3-64dd4f30130b/group-item/be11a585-7a7c-4f2c-8c06-5ad06f2c353d/128_default_tc.mp3?aid=rss_feed&amp;feed=73rxH5i9" type="audio/mpeg" length="67938702"/>
+      <itunes:duration>1:10:39</itunes:duration>
+      <itunes:image href="https://i.ytimg.com/vi/3VQBB2F4IPI/hqdefault.jpg"/>
+      <description>Jeff Durbin on John 3:11–21. Apologia Church, Tempe, Arizona. Series: St. John's Gospel - He Walked Among Us, sermon 12. Preached 2026-09-20.</description>
+      <kabod:partNumber>45</kabod:partNumber>
+      <kabod:speaker>Jeff Durbin</kabod:speaker>
+      <kabod:scripture>John 3:11–21</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="3" startV="11" endCh="3" endV="21"/>
+    </item>
+    <item>
+      <title>God So Loved the World</title>
+      <pubDate>Sun, 10 May 2009 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-god-so-loved-the-world-part-2</guid>
+      <enclosure url="https://audio.desiringgod.org/20090510-en-god-so-loved-the-world-part-2.mp3" type="audio/mpeg" length="41832297"/>
+      <itunes:duration>0:47:23</itunes:duration>
+      <description>John Piper on John 3:14–18. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2009-05-10. John 3:16 represents a glorious love, but there is more to God’s love than the free offer of the gospel.</description>
+      <kabod:partNumber>46</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 3:14–18</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="3" startV="14" endCh="3" endV="18"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/god-so-loved-the-world-part-2</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>This Is the Judgment: Light Has Come into the World</title>
+      <pubDate>Sun, 17 May 2009 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-this-is-the-judgment-light-has-come-into-the-world</guid>
+      <enclosure url="https://audio.desiringgod.org/20090517-en-this-is-the-judgment-light-has-come-into-the-world.mp3" type="audio/mpeg" length="14336905"/>
+      <itunes:duration>0:46:44</itunes:duration>
+      <description>John Piper on John 3:16–21. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2009-05-17. Jesus didn't come to a neutral world. He came to those already dead and guilty to make some alive and free.</description>
+      <kabod:partNumber>47</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 3:16–21</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="3" startV="16" endCh="3" endV="21"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/this-is-the-judgment-light-has-come-into-the-world</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>The Gospel According To Jesus</title>
+      <pubDate>Sun, 04 Oct 2026 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-apologia-hrfrkS_w5qA</guid>
+      <enclosure url="https://cdn.simplecast.com/media/audio/transcoded/71c13226-57fb-4a21-89ac-fe33f062e4aa/1186fae9-c53d-49ee-9676-b914426bf45f/episodes/audio/group/ae631d1a-cc2d-415a-8a5f-4d43c20f75fc/group-item/a8336761-e75b-48ac-864b-0b9babc3fcef/128_default_tc.mp3?aid=rss_feed&amp;feed=73rxH5i9" type="audio/mpeg" length="50447944"/>
+      <itunes:duration>0:52:26</itunes:duration>
+      <itunes:image href="https://i.ytimg.com/vi/hrfrkS_w5qA/hqdefault.jpg"/>
+      <description>Jeff Durbin on John 3:16–21. Apologia Church, Tempe, Arizona. Series: St. John's Gospel - He Walked Among Us, sermon 14. Preached 2026-10-04.</description>
+      <kabod:partNumber>48</kabod:partNumber>
+      <kabod:speaker>Jeff Durbin</kabod:speaker>
+      <kabod:scripture>John 3:16–21</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="3" startV="16" endCh="3" endV="21"/>
+    </item>
+    <item>
+      <title>He Must Increase, I Must Decrease</title>
+      <pubDate>Sun, 24 May 2009 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-he-must-increase-i-must-decrease</guid>
+      <enclosure url="https://audio.desiringgod.org/20090524-en-he-must-increase-i-must-decrease.mp3" type="audio/mpeg" length="13987891"/>
+      <itunes:duration>0:45:34</itunes:duration>
+      <description>John Piper on John 3:22–30. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2009-05-24. Only when we decrease and Christ increases will we have full joy.</description>
+      <kabod:partNumber>49</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 3:22–30</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="3" startV="22" endCh="3" endV="30"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/he-must-increase-i-must-decrease</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>John the Baptist Completes His Work as the Forerunner</title>
+      <pubDate>Sun, 16 May 2021 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">55148f12e4b0179c6ec5cdf9:5de715af379f6e349512ee57:60aaa46b37e8a82d34639848</guid>
+      <enclosure url="https://static1.squarespace.com/static/55148f12e4b0179c6ec5cdf9/t/60aaa514521b425e8218e8c1/1621796163505/20210516pm.mp3" type="audio/mpeg" length="18001008"/>
+      <itunes:duration>0:35:48</itunes:duration>
+      <description>Mike Morrison on John 3:22–36. Agape Baptist Church, Mebane, North Carolina. Series: The Life of Christ (evening series). Preached 2021-05-16.</description>
+      <kabod:partNumber>50</kabod:partNumber>
+      <kabod:speaker>Mike Morrison</kabod:speaker>
+      <kabod:scripture>John 3:22–36</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="3" startV="22" endCh="3" endV="36"/>
+    </item>
+    <item>
+      <title>John the Baptist Completes His Work as the Forerunner, Part 2</title>
+      <pubDate>Sun, 23 May 2021 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">55148f12e4b0179c6ec5cdf9:5de715af379f6e349512ee57:60ab0226442557630dfa2203</guid>
+      <enclosure url="https://static1.squarespace.com/static/55148f12e4b0179c6ec5cdf9/t/60ab024ecc1bab2f8cf2bca1/1621820025213/20210523pm.mp3" type="audio/mpeg" length="16286138"/>
+      <itunes:duration>0:32:27</itunes:duration>
+      <description>Mike Morrison on John 3:22–36. Agape Baptist Church, Mebane, North Carolina. Series: The Life of Christ (evening series). Preached 2021-05-23.</description>
+      <kabod:partNumber>51</kabod:partNumber>
+      <kabod:speaker>Mike Morrison</kabod:speaker>
+      <kabod:scripture>John 3:22–36</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="3" startV="22" endCh="3" endV="36"/>
+    </item>
+    <item>
+      <title>The Father Has Given All Things into Jesus’s Hands</title>
+      <pubDate>Sun, 31 May 2009 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-the-father-has-given-all-things-into-jesuss-hands</guid>
+      <enclosure url="https://audio.desiringgod.org/20090531-en-the-father-has-given-all-things-into-jesus-s-hands.mp3" type="audio/mpeg" length="13932238"/>
+      <itunes:duration>0:45:23</itunes:duration>
+      <description>John Piper on John 3:31–36. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2009-05-31. The Gospel of John lifts Jesus up as coming from God, being full of God, and speaking and ruling as God.</description>
+      <kabod:partNumber>52</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 3:31–36</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="3" startV="31" endCh="3" endV="36"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/the-father-has-given-all-things-into-jesuss-hands</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>You Will Never Be Thirsty Again</title>
+      <pubDate>Sun, 14 Jun 2009 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-you-will-never-be-thirsty-again</guid>
+      <enclosure url="https://audio.desiringgod.org/20090614-en-you-will-never-be-thirsty-again.mp3" type="audio/mpeg" length="46034455"/>
+      <itunes:duration>0:45:50</itunes:duration>
+      <description>John Piper on John 4:1–15. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2009-06-14. Jesus reveals our woeful condition that causes our thirst, and then offers his cup of grace so we never have to thirst again.</description>
+      <kabod:partNumber>53</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 4:1–15</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="4" startV="1" endCh="4" endV="15"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/you-will-never-be-thirsty-again</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>Jesus and the Samaritan Woman</title>
+      <pubDate>Sun, 30 May 2021 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">55148f12e4b0179c6ec5cdf9:5de715af379f6e349512ee57:60b6d9d40e44b70db4d564c1</guid>
+      <enclosure url="https://static1.squarespace.com/static/55148f12e4b0179c6ec5cdf9/t/60b6db50e0b9d64d41e43a42/1622596515435/20210530pm.mp3" type="audio/mpeg" length="19225739"/>
+      <itunes:duration>0:38:48</itunes:duration>
+      <description>Mike Morrison on John 4:1–26. Agape Baptist Church, Mebane, North Carolina. Series: The Life of Christ (evening series). Preached 2021-05-30.</description>
+      <kabod:partNumber>54</kabod:partNumber>
+      <kabod:speaker>Mike Morrison</kabod:speaker>
+      <kabod:scripture>John 4:1–26</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="4" startV="1" endCh="4" endV="26"/>
+    </item>
+    <item>
+      <title>Jesus and the Samaritan Woman, Part 2</title>
+      <pubDate>Sun, 13 Jun 2021 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">55148f12e4b0179c6ec5cdf9:5de715af379f6e349512ee57:60cd3cb142cedf4d40d8c026</guid>
+      <enclosure url="https://static1.squarespace.com/static/55148f12e4b0179c6ec5cdf9/t/60cd3cf6bd16051ed938cac9/1624063278259/20210613pm.mp3" type="audio/mpeg" length="18536828"/>
+      <itunes:duration>0:38:20</itunes:duration>
+      <description>Mike Morrison on John 4:1–26. Agape Baptist Church, Mebane, North Carolina. Series: The Life of Christ (evening series). Preached 2021-06-13.</description>
+      <kabod:partNumber>55</kabod:partNumber>
+      <kabod:speaker>Mike Morrison</kabod:speaker>
+      <kabod:scripture>John 4:1–26</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="4" startV="1" endCh="4" endV="26"/>
+    </item>
+    <item>
+      <title>Come &amp; Drink the Water of Life</title>
+      <pubDate>Sun, 11 Oct 2026 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">yt:2E7ZYWlLmDg</guid>
+      <enclosure url="lofipod-yt://video/2E7ZYWlLmDg" type="audio/mp4"/>
+      <itunes:duration>1:06:52</itunes:duration>
+      <itunes:image href="https://i.ytimg.com/vi/2E7ZYWlLmDg/hqdefault.jpg"/>
+      <description>Jeff Durbin on John 4:1–26. Apologia Church, Tempe, Arizona. Series: St. John's Gospel - He Walked Among Us, sermon 15. Preached 2026-10-11.</description>
+      <kabod:partNumber>56</kabod:partNumber>
+      <kabod:speaker>Jeff Durbin</kabod:speaker>
+      <kabod:scripture>John 4:1–26</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="4" startV="1" endCh="4" endV="26"/>
+    </item>
+    <item>
+      <title>The Tragic Cost of Her Cavernous Thirst</title>
+      <pubDate>Sun, 21 Jun 2009 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-the-tragic-cost-of-her-cavernous-thirst</guid>
+      <enclosure url="https://audio.desiringgod.org/20090621-en-the-tragic-cost-of-her-cavernous-thirst.mp3" type="audio/mpeg" length="44808526"/>
+      <itunes:duration>0:50:55</itunes:duration>
+      <description>John Piper on John 4:16–26. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2009-06-21. Our hearts wander to the sewer even though Jesus offers living water. Only he can transform and satisfy our deepest desires.</description>
+      <kabod:partNumber>57</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 4:16–26</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="4" startV="16" endCh="4" endV="26"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/the-tragic-cost-of-her-cavernous-thirst</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>Not in This or That Mount, but in Spirit and Truth</title>
+      <pubDate>Sun, 28 Jun 2009 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-not-in-this-or-that-mount-but-in-spirit-and-truth</guid>
+      <enclosure url="https://audio.desiringgod.org/20090628-en-not-in-this-or-that-mount-but-in-spirit-and-truth.mp3" type="audio/mpeg" length="42918570"/>
+      <itunes:duration>0:48:40</itunes:duration>
+      <description>John Piper on John 4:16–30. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2009-06-28. Only those who know Jesus have the Spirit and know the truth that makes real worship possible.</description>
+      <kabod:partNumber>58</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 4:16–30</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="4" startV="16" endCh="4" endV="30"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/not-in-this-or-that-mount-but-in-spirit-and-truth</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>The Food of Christ Is to Give Eternal Life</title>
+      <pubDate>Sun, 09 Aug 2009 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-the-food-of-christ-is-to-give-eternal-life</guid>
+      <enclosure url="https://audio.desiringgod.org/20090809-en-the-food-of-christ-is-to-give-eternal-life.mp3" type="audio/mpeg" length="13725484"/>
+      <itunes:duration>0:44:42</itunes:duration>
+      <description>John Piper on John 4:27–42. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2009-08-09. The natural timeframe of sowing and reaping does not pertain to Jesus and his saving power.</description>
+      <kabod:partNumber>59</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 4:27–42</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="4" startV="27" endCh="4" endV="42"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/the-food-of-christ-is-to-give-eternal-life</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>Read It And Reap</title>
+      <pubDate>Sun, 18 Oct 2026 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-apologia-yzMHNHvuG3Q</guid>
+      <enclosure url="https://cdn.simplecast.com/media/audio/transcoded/71c13226-57fb-4a21-89ac-fe33f062e4aa/1186fae9-c53d-49ee-9676-b914426bf45f/episodes/audio/group/48fff60c-a390-459f-b6ef-6346586c4b7b/group-item/197b62bc-26a9-402b-bd34-ce3e8605ad3a/128_default_tc.mp3?aid=rss_feed&amp;feed=73rxH5i9" type="audio/mpeg" length="66256526"/>
+      <itunes:duration>1:09:00</itunes:duration>
+      <itunes:image href="https://i.ytimg.com/vi/yzMHNHvuG3Q/hqdefault.jpg"/>
+      <description>Jeff Durbin on John 4:27–42. Apologia Church, Tempe, Arizona. Series: St. John's Gospel - He Walked Among Us, sermon 16. Preached 2026-10-18.</description>
+      <kabod:partNumber>60</kabod:partNumber>
+      <kabod:speaker>Jeff Durbin</kabod:speaker>
+      <kabod:scripture>John 4:27–42</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="4" startV="27" endCh="4" endV="42"/>
+    </item>
+    <item>
+      <title>The Samaritan Harvest</title>
+      <pubDate>Sun, 11 Jul 2021 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">55148f12e4b0179c6ec5cdf9:5de715af379f6e349512ee57:60ecd29867465052541dcec2</guid>
+      <enclosure url="https://static1.squarespace.com/static/55148f12e4b0179c6ec5cdf9/t/60ecd31640059423a32b171e/1626133300155/20210711pm.mp3" type="audio/mpeg" length="13324771"/>
+      <itunes:duration>0:27:33</itunes:duration>
+      <description>Mike Morrison on John 4:31–38. Agape Baptist Church, Mebane, North Carolina. Series: The Life of Christ (evening series). Preached 2021-07-11.</description>
+      <kabod:partNumber>61</kabod:partNumber>
+      <kabod:speaker>Mike Morrison</kabod:speaker>
+      <kabod:scripture>John 4:31–38</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="4" startV="31" endCh="4" endV="38"/>
+    </item>
+    <item>
+      <title>From Samaria to Galilee</title>
+      <pubDate>Sun, 18 Jul 2021 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">55148f12e4b0179c6ec5cdf9:5de715af379f6e349512ee57:60f4b0d1730b252c8824bfa1</guid>
+      <enclosure url="https://static1.squarespace.com/static/55148f12e4b0179c6ec5cdf9/t/60f4e389b84a576e6c12682b/1626661816365/20210718pm.mp3" type="audio/mpeg" length="16923888"/>
+      <itunes:duration>0:34:48</itunes:duration>
+      <description>Mike Morrison on John 4:39–45. Agape Baptist Church, Mebane, North Carolina. Series: The Life of Christ (evening series). Preached 2021-07-18. Passage inferred from the series (the church did not state it).</description>
+      <kabod:partNumber>62</kabod:partNumber>
+      <kabod:speaker>Mike Morrison</kabod:speaker>
+      <kabod:scripture>John 4:39–45</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="4" startV="39" endCh="4" endV="45"/>
+    </item>
+    <item>
+      <title>Go, Your Son Will Live</title>
+      <pubDate>Sun, 16 Aug 2009 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-go-your-son-will-live</guid>
+      <enclosure url="https://audio.desiringgod.org/20090816-en-go-your-son-will-live.mp3" type="audio/mpeg" length="14249347"/>
+      <itunes:duration>0:46:26</itunes:duration>
+      <description>John Piper on John 4:43–54. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2009-08-16. What do Jesus' miracles say about Jesus?</description>
+      <kabod:partNumber>63</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 4:43–54</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="4" startV="43" endCh="4" endV="54"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/go-your-son-will-live</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>Do You Need a Sign From God?</title>
+      <pubDate>Sun, 25 Oct 2026 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-apologia-W6rluuPfYvE</guid>
+      <enclosure url="https://cdn.simplecast.com/media/audio/transcoded/71c13226-57fb-4a21-89ac-fe33f062e4aa/1186fae9-c53d-49ee-9676-b914426bf45f/episodes/audio/group/e8b1d598-1846-4773-beb6-2869b6f50bb7/group-item/f1415968-e6c0-4976-9f72-d41028df5a50/128_default_tc.mp3?aid=rss_feed&amp;feed=73rxH5i9" type="audio/mpeg" length="62440030"/>
+      <itunes:duration>1:04:56</itunes:duration>
+      <itunes:image href="https://i.ytimg.com/vi/W6rluuPfYvE/hqdefault.jpg"/>
+      <description>Jeff Durbin on John 4:43–54. Apologia Church, Tempe, Arizona. Series: St. John's Gospel - He Walked Among Us, sermon 17. Preached 2026-10-25.</description>
+      <kabod:partNumber>64</kabod:partNumber>
+      <kabod:speaker>Jeff Durbin</kabod:speaker>
+      <kabod:scripture>John 4:43–54</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="4" startV="43" endCh="4" endV="54"/>
+    </item>
+    <item>
+      <title>God Vs. Superstition</title>
+      <pubDate>Sun, 01 Nov 2026 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-apologia-6xk08aKL9iE</guid>
+      <enclosure url="https://cdn.simplecast.com/media/audio/transcoded/71c13226-57fb-4a21-89ac-fe33f062e4aa/1186fae9-c53d-49ee-9676-b914426bf45f/episodes/audio/group/b9f9e845-cf35-44dc-bb45-afbc8e25388c/group-item/34cdeafd-4976-460d-8b69-c55f6ddb5aba/128_default_tc.mp3?aid=rss_feed&amp;feed=73rxH5i9" type="audio/mpeg" length="55748912"/>
+      <itunes:duration>0:57:57</itunes:duration>
+      <itunes:image href="https://i.ytimg.com/vi/6xk08aKL9iE/hqdefault.jpg"/>
+      <description>Jeff Durbin on John 5:1–8. Apologia Church, Tempe, Arizona. Series: St. John's Gospel - He Walked Among Us, sermon 18. Preached 2026-11-01.</description>
+      <kabod:partNumber>65</kabod:partNumber>
+      <kabod:speaker>Jeff Durbin</kabod:speaker>
+      <kabod:scripture>John 5:1–8</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="5" startV="1" endCh="5" endV="8"/>
+    </item>
+    <item>
+      <title>Healed for the Sake of Holiness</title>
+      <pubDate>Sun, 23 Aug 2009 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-healed-for-the-sake-of-holiness</guid>
+      <enclosure url="https://audio.desiringgod.org/20090823-en-healed-for-the-sake-of-holiness.mp3" type="audio/mpeg" length="40737949"/>
+      <itunes:duration>0:48:24</itunes:duration>
+      <description>John Piper on John 5:1–18. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2009-08-23. Jesus healed a few but left many more unhealed. Until he comes back, the main issue is not that we have perfect physical health, but that we meet him in our brokenness.</description>
+      <kabod:partNumber>66</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 5:1–18</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="5" startV="1" endCh="5" endV="18"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/healed-for-the-sake-of-holiness</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>God Vs. Superstition, Pt. 2</title>
+      <pubDate>Sun, 08 Nov 2026 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-apologia-qoeVLCARWs0</guid>
+      <enclosure url="https://cdn.simplecast.com/media/audio/transcoded/71c13226-57fb-4a21-89ac-fe33f062e4aa/1186fae9-c53d-49ee-9676-b914426bf45f/episodes/audio/group/82387ac0-c1d1-4675-b493-04137245125f/group-item/73917cd5-78fa-4244-b05e-e97c15def129/128_default_tc.mp3?aid=rss_feed&amp;feed=73rxH5i9" type="audio/mpeg" length="54894192"/>
+      <itunes:duration>0:57:04</itunes:duration>
+      <itunes:image href="https://i.ytimg.com/vi/qoeVLCARWs0/hqdefault.jpg"/>
+      <description>Jeff Durbin on John 5:1–18. Apologia Church, Tempe, Arizona. Series: St. John's Gospel - He Walked Among Us, sermon 19. Preached 2026-11-08.</description>
+      <kabod:partNumber>67</kabod:partNumber>
+      <kabod:speaker>Jeff Durbin</kabod:speaker>
+      <kabod:scripture>John 5:1–18</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="5" startV="1" endCh="5" endV="18"/>
+    </item>
+    <item>
+      <title>Jesus: Equal With God</title>
+      <pubDate>Sun, 06 Sep 2009 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-jesus-equal-with-god</guid>
+      <enclosure url="https://audio.desiringgod.org/20090906-en-jesus-equal-with-god.mp3" type="audio/mpeg" length="12402192"/>
+      <itunes:duration>0:40:17</itunes:duration>
+      <description>John Piper on John 5:1–24. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2009-09-06. John 5:1-24 has at least 3 extraordinary things to teach us about Jesus.</description>
+      <kabod:partNumber>68</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 5:1–24</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="5" startV="1" endCh="5" endV="24"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/jesus-equal-with-god</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>Honor the Son</title>
+      <pubDate>Sun, 15 Nov 2026 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-apologia-7ryzwZhnyos</guid>
+      <enclosure url="https://cdn.simplecast.com/media/audio/transcoded/71c13226-57fb-4a21-89ac-fe33f062e4aa/1186fae9-c53d-49ee-9676-b914426bf45f/episodes/audio/group/ffe443b7-2222-43b8-986b-677dcf74be7e/group-item/c49d09e4-8c6a-40f0-8cb8-4744135bf581/128_default_tc.mp3?aid=rss_feed&amp;feed=73rxH5i9" type="audio/mpeg" length="61119802"/>
+      <itunes:duration>1:03:39</itunes:duration>
+      <itunes:image href="https://i.ytimg.com/vi/7ryzwZhnyos/hqdefault.jpg"/>
+      <description>James White on John 5:19–23. Apologia Church, Tempe, Arizona. Series: St. John's Gospel - He Walked Among Us, sermon 20. Preached 2026-11-15.</description>
+      <kabod:partNumber>69</kabod:partNumber>
+      <kabod:speaker>James White</kabod:speaker>
+      <kabod:scripture>John 5:19–23</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="5" startV="19" endCh="5" endV="23"/>
+    </item>
+    <item>
+      <title>Do You Want Eternal Life?</title>
+      <pubDate>Sun, 29 Nov 2026 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-apologia-yKwm6ADEqBs</guid>
+      <enclosure url="https://cdn.simplecast.com/media/audio/transcoded/71c13226-57fb-4a21-89ac-fe33f062e4aa/1186fae9-c53d-49ee-9676-b914426bf45f/episodes/audio/group/11947a25-1855-4c9c-b932-ed5fd42452c5/group-item/09abb95f-322c-4b32-91e6-8ae0fdfcf692/128_default_tc.mp3?aid=rss_feed&amp;feed=73rxH5i9" type="audio/mpeg" length="59498849"/>
+      <itunes:duration>1:01:52</itunes:duration>
+      <itunes:image href="https://i.ytimg.com/vi/yKwm6ADEqBs/hqdefault.jpg"/>
+      <description>Jeff Durbin on John 5:24. Apologia Church, Tempe, Arizona. Series: St. John's Gospel - He Walked Among Us, sermon 21. Preached 2026-11-29.</description>
+      <kabod:partNumber>70</kabod:partNumber>
+      <kabod:speaker>Jeff Durbin</kabod:speaker>
+      <kabod:scripture>John 5:24</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="5" startV="24" endCh="5" endV="24"/>
+    </item>
+    <item>
+      <title>The Life-Giving Voice of the Son of God</title>
+      <pubDate>Sun, 13 Sep 2009 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-the-life-giving-voice-of-the-son-of-god</guid>
+      <enclosure url="https://audio.desiringgod.org/20090913-en-the-life-giving-voice-of-the-son-of-god.mp3" type="audio/mpeg" length="15480487"/>
+      <itunes:duration>0:50:33</itunes:duration>
+      <description>John Piper on John 5:25–29. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2009-09-13. At least six observations about the final judgment can be made from John 5:25-29.</description>
+      <kabod:partNumber>71</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 5:25–29</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="5" startV="25" endCh="5" endV="29"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/the-life-giving-voice-of-the-son-of-god</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>The Final Judgement Is Coming</title>
+      <pubDate>Sun, 06 Dec 2026 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-apologia-afh4w8oUd0o</guid>
+      <enclosure url="https://cdn.simplecast.com/media/audio/transcoded/71c13226-57fb-4a21-89ac-fe33f062e4aa/1186fae9-c53d-49ee-9676-b914426bf45f/episodes/audio/group/6a45b354-e217-4975-99f6-8fd6dbfcf1c5/group-item/ed5a7ae3-07d4-411d-926f-ea73e7dc891a/128_default_tc.mp3?aid=rss_feed&amp;feed=73rxH5i9" type="audio/mpeg" length="55436937"/>
+      <itunes:duration>0:57:38</itunes:duration>
+      <itunes:image href="https://i.ytimg.com/vi/afh4w8oUd0o/hqdefault.jpg"/>
+      <description>Jeff Durbin on John 5:25–30. Apologia Church, Tempe, Arizona. Series: St. John's Gospel - He Walked Among Us, sermon 22. Preached 2026-12-06. Passage inferred from the sermon (not stated by the church).</description>
+      <kabod:partNumber>72</kabod:partNumber>
+      <kabod:speaker>Jeff Durbin</kabod:speaker>
+      <kabod:scripture>John 5:25–30</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="5" startV="25" endCh="5" endV="30"/>
+    </item>
+    <item>
+      <title>The Love of Human Praise as the Root of Unbelief</title>
+      <pubDate>Sun, 20 Sep 2009 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-the-love-of-human-praise-as-the-root-of-unbelief</guid>
+      <enclosure url="https://audio.desiringgod.org/20090920-en-the-love-of-human-praise-as-the-root-of-unbelief.mp3" type="audio/mpeg" length="41458267"/>
+      <itunes:duration>0:46:56</itunes:duration>
+      <description>John Piper on John 5:30–47. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2009-09-20. The dry root of unbelief is the desire for self-praise, but true faith seeks satisfaction in Christ, the fount of living waters.</description>
+      <kabod:partNumber>73</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 5:30–47</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="5" startV="30" endCh="5" endV="47"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/the-love-of-human-praise-as-the-root-of-unbelief</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>The Testimony and Truth Concerning Jesus</title>
+      <pubDate>Sun, 02 Feb 2020 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-sa-38221552345681</guid>
+      <enclosure url="https://cloud.sermonaudio.com/media/audio/high/38221552345681.mp3" type="audio/mpeg" length="34191408"/>
+      <itunes:duration>0:47:19</itunes:duration>
+      <description>Paul Twiss on John 5:30–47. Trinity Bible Church of Dallas. Series: The Gospel of John (Trinity Bible Church of Dallas, multi-preacher series; SermonAudio series 160211). Preached 2020-02-02.</description>
+      <kabod:partNumber>74</kabod:partNumber>
+      <kabod:speaker>Paul Twiss</kabod:speaker>
+      <kabod:scripture>John 5:30–47</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="5" startV="30" endCh="5" endV="47"/>
+    </item>
+    <item>
+      <title>If You Believed Moses, You Would Believe Me, for He Wrote of Me</title>
+      <pubDate>Sun, 04 Oct 2009 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-if-you-believed-moses-you-would-believe-me-for-he-wrote-of-me</guid>
+      <enclosure url="https://audio.desiringgod.org/20091004-en-if-you-believed-moses-you-would-believe-me-for-he-wrote-of-me.mp3" type="audio/mpeg" length="13035122"/>
+      <itunes:duration>0:35:20</itunes:duration>
+      <description>John Piper on John 5:33–47. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2009-10-04. Wherever God is revealed in the Old Testament, Jesus is revealed.</description>
+      <kabod:partNumber>75</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 5:33–47</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="5" startV="33" endCh="5" endV="47"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/if-you-believed-moses-you-would-believe-me-for-he-wrote-of-me</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>The All-Providing King Who Would Not Be King</title>
+      <pubDate>Sun, 01 Nov 2009 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-the-all-providing-king-who-would-not-be-king</guid>
+      <enclosure url="https://audio.desiringgod.org/20091101-en-the-all-providing-king-who-would-not-be-king.mp3" type="audio/mpeg" length="15600087"/>
+      <itunes:duration>0:42:27</itunes:duration>
+      <description>John Piper on John 6:1–15. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2009-11-01. Jesus came not mainly to give bread but to be bread. He became the all-satisfying bread of life when he gave himself up for us.</description>
+      <kabod:partNumber>76</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 6:1–15</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="6" startV="1" endCh="6" endV="15"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/the-all-providing-king-who-would-not-be-king</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>Twelve Baskets of Bread and the Walk on Water</title>
+      <pubDate>Sun, 08 Nov 2009 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-twelve-baskets-of-bread-and-the-walk-on-water</guid>
+      <enclosure url="https://audio.desiringgod.org/20091108-en-twelve-baskets-of-bread-and-the-walk-on-water.mp3" type="audio/mpeg" length="16479211"/>
+      <itunes:duration>0:44:54</itunes:duration>
+      <description>John Piper on John 6:16–29. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2009-11-08. Jesus’ presence brings the kind of fullness that produces generosity and risk-taking in his church.</description>
+      <kabod:partNumber>77</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 6:16–29</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="6" startV="16" endCh="6" endV="29"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/twelve-baskets-of-bread-and-the-walk-on-water</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>Do Not Labor for the Food That Perishes</title>
+      <pubDate>Sun, 15 Nov 2009 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-do-not-labor-for-the-food-that-perishes</guid>
+      <enclosure url="https://audio.desiringgod.org/20091115-en-do-not-labor-for-the-food-that-perishes.mp3" type="audio/mpeg" length="36960279"/>
+      <itunes:duration>0:41:35</itunes:duration>
+      <description>John Piper on John 6:22–29. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2009-11-15. Jesus offers himself to us freely as the food that endures to eternal life. No amount of working for God can make you taste him for the feast he is.</description>
+      <kabod:partNumber>78</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 6:22–29</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="6" startV="22" endCh="6" endV="29"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/do-not-labor-for-the-food-that-perishes</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>Behold, Believe, Be Raised</title>
+      <pubDate>Sun, 22 Nov 2009 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-behold-believe-be-raised</guid>
+      <enclosure url="https://audio.desiringgod.org/20091122-en-behold-believe-be-raised.mp3" type="audio/mpeg" length="44832236"/>
+      <itunes:duration>0:50:57</itunes:duration>
+      <description>John Piper on John 6:27–40. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2009-11-22. We should hunger and thirst for God and all he has done in Jesus more than anything else in this world.</description>
+      <kabod:partNumber>79</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 6:27–40</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="6" startV="27" endCh="6" endV="40"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/behold-believe-be-raised</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>Skeptical Grumbling and Sovereign Grace</title>
+      <pubDate>Sun, 29 Nov 2009 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-skeptical-grumbling-and-sovereign-grace</guid>
+      <enclosure url="https://audio.desiringgod.org/20091129-en-skeptical-grumbling-and-sovereign-grace.mp3" type="audio/mpeg" length="43614473"/>
+      <itunes:duration>0:49:30</itunes:duration>
+      <description>John Piper on John 6:41–51. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2009-11-29. When we come to Jesus, we come voluntarily and freely. And behind that change in us is a decisive work of the Father.</description>
+      <kabod:partNumber>80</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 6:41–51</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="6" startV="41" endCh="6" endV="51"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/skeptical-grumbling-and-sovereign-grace</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>They Will All Be Taught of God</title>
+      <pubDate>Sun, 06 Dec 2009 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-they-will-all-be-taught-of-god</guid>
+      <enclosure url="https://audio.desiringgod.org/20091206-en-they-will-all-be-taught-of-god.mp3" type="audio/mpeg" length="15389571"/>
+      <itunes:duration>0:41:52</itunes:duration>
+      <description>John Piper on John 6:41–51. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2009-12-06. We come to God not because we merely made a decision, but because God has called us, drawn us, and taught us who Jesus really is.</description>
+      <kabod:partNumber>81</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 6:41–51</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="6" startV="41" endCh="6" endV="51"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/they-will-all-be-taught-of-god</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>It Is the Spirit That Gives Life</title>
+      <pubDate>Sun, 13 Dec 2009 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-it-is-the-spirit-that-gives-life</guid>
+      <enclosure url="https://audio.desiringgod.org/20091213-en-it-is-the-spirit-that-gives-life.mp3" type="audio/mpeg" length="15662023"/>
+      <itunes:duration>0:51:09</itunes:duration>
+      <description>John Piper on John 6:52–71. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2009-12-13. As once-adoring followers disappear, Jesus’s message becomes clearer and clearer: their resistance itself is in God’s hands.</description>
+      <kabod:partNumber>82</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 6:52–71</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="6" startV="52" endCh="6" endV="71"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/it-is-the-spirit-that-gives-life</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>You Have the Words of Eternal Life</title>
+      <pubDate>Sun, 20 Dec 2009 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-you-have-the-words-of-eternal-life</guid>
+      <enclosure url="https://audio.desiringgod.org/20091220-en-you-have-the-words-of-eternal-life.mp3" type="audio/mpeg" length="38126526"/>
+      <itunes:duration>0:42:58</itunes:duration>
+      <description>John Piper on John 6:60–71. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2009-12-20. Christmas is for salvation. God sent his Son into the world to save it, not condemn it.</description>
+      <kabod:partNumber>83</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 6:60–71</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="6" startV="60" endCh="6" endV="71"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/you-have-the-words-of-eternal-life</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>Christ's Unbelieving Brothers</title>
+      <pubDate>Sun, 01 May 2022 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">55148f12e4b0179c6ec5cdf9:5de715af379f6e349512ee57:626f4d63c03a917369f2a12f</guid>
+      <enclosure url="https://static1.squarespace.com/static/55148f12e4b0179c6ec5cdf9/t/62798ec28f4a3d1eff6cb9c0/1652133597316/20220501pm.mp3" type="audio/mpeg" length="11922360"/>
+      <itunes:duration>0:27:30</itunes:duration>
+      <description>Mike Morrison on John 7:1–9. Agape Baptist Church, Mebane, North Carolina. Series: The Life of Christ (evening series). Preached 2022-05-01. Passage inferred from the series (the church did not state it).</description>
+      <kabod:partNumber>84</kabod:partNumber>
+      <kabod:speaker>Mike Morrison</kabod:speaker>
+      <kabod:scripture>John 7:1–9</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="7" startV="1" endCh="7" endV="9"/>
+    </item>
+    <item>
+      <title>The Common Root of Unbelief in the Brothers of Jesus and the Jewish Crowds</title>
+      <pubDate>Sun, 30 Jan 2011 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-the-common-root-of-unbelief-in-the-brothers-of-jesus-and-the-jewish-crowds</guid>
+      <enclosure url="https://audio.desiringgod.org/20110130-en-the-common-root-of-unbelief-in-the-brothers-of-jesus-and-the-jewish-crowds.mp3" type="audio/mpeg" length="43850289"/>
+      <itunes:duration>0:45:26</itunes:duration>
+      <description>John Piper on John 7:1–24. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2011-01-30. Faith, at its core, is despairing of human approval and being glad in the God of grace.</description>
+      <kabod:partNumber>85</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 7:1–24</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="7" startV="1" endCh="7" endV="24"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/the-common-root-of-unbelief-in-the-brothers-of-jesus-and-the-jewish-crowds</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>Willing God’s Will as a Way of Knowing Christ’s Word</title>
+      <pubDate>Mon, 14 Feb 2011 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-willing-gods-will-as-a-way-of-knowing-christs-word</guid>
+      <enclosure url="https://audio.desiringgod.org/20110214-en-willing-god-s-will-as-a-way-of-knowing-christ-s-word.mp3" type="audio/mpeg" length="37836337"/>
+      <itunes:duration>0:42:38</itunes:duration>
+      <description>John Piper on John 7:1–24. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2011-02-14. You can’t know Jesus until your will is to do God’s will. And God’s will is to make much of himself.</description>
+      <kabod:partNumber>86</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 7:1–24</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="7" startV="1" endCh="7" endV="24"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/willing-gods-will-as-a-way-of-knowing-christs-word</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>The Feast of Tabernacles</title>
+      <pubDate>Sun, 15 May 2022 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">55148f12e4b0179c6ec5cdf9:5de715af379f6e349512ee57:62898d74fffc732c0c776c3c</guid>
+      <enclosure url="https://static1.squarespace.com/static/55148f12e4b0179c6ec5cdf9/t/62898d83e2c6791c94dd10ab/1653181860004/20220515pm.mp3" type="audio/mpeg" length="13052133"/>
+      <itunes:duration>0:29:32</itunes:duration>
+      <description>Mike Morrison on John 7:10–36. Agape Baptist Church, Mebane, North Carolina. Series: The Life of Christ (evening series). Preached 2022-05-15. Passage inferred from the series (the church did not state it).</description>
+      <kabod:partNumber>87</kabod:partNumber>
+      <kabod:speaker>Mike Morrison</kabod:speaker>
+      <kabod:scripture>John 7:10–36</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="7" startV="10" endCh="7" endV="36"/>
+    </item>
+    <item>
+      <title>Out of Your Heart Will Flow Rivers of Living Water</title>
+      <pubDate>Sun, 20 Feb 2011 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-out-of-your-heart-will-flow-rivers-of-living-water</guid>
+      <enclosure url="https://audio.desiringgod.org/20110220-en-out-of-your-heart-will-flow-rivers-of-living-water.mp3" type="audio/mpeg" length="50977175"/>
+      <itunes:duration>0:51:00</itunes:duration>
+      <description>John Piper on John 7:25–39. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2011-02-20. Every river of joy in your soul will flow from Jesus. When you come to him, you get him. And he never leaves.</description>
+      <kabod:partNumber>88</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 7:25–39</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="7" startV="25" endCh="7" endV="39"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/out-of-your-heart-will-flow-rivers-of-living-water</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>Jesus the Living Water</title>
+      <pubDate>Sun, 22 May 2022 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">55148f12e4b0179c6ec5cdf9:5de715af379f6e349512ee57:628ee26b7775921a854e35fe</guid>
+      <enclosure url="https://static1.squarespace.com/static/55148f12e4b0179c6ec5cdf9/t/628ee2fd7c8f2857d0a17fda/1653531413187/20220522pm.mp3" type="audio/mpeg" length="12331591"/>
+      <itunes:duration>0:27:44</itunes:duration>
+      <description>Mike Morrison on John 7:37–39. Agape Baptist Church, Mebane, North Carolina. Series: The Life of Christ (evening series). Preached 2022-05-22. Passage inferred from the series (the church did not state it).</description>
+      <kabod:partNumber>89</kabod:partNumber>
+      <kabod:speaker>Mike Morrison</kabod:speaker>
+      <kabod:scripture>John 7:37–39</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="7" startV="37" endCh="7" endV="39"/>
+    </item>
+    <item>
+      <title>The Festival of Tabernacles</title>
+      <pubDate>Sun, 12 Jun 2022 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">55148f12e4b0179c6ec5cdf9:5de715af379f6e349512ee57:62b7ba6d98512d3818eaf26c</guid>
+      <enclosure url="https://static1.squarespace.com/static/55148f12e4b0179c6ec5cdf9/t/62b7d483fd8b381bc837307e/1656214780462/20220612pm.mp3" type="audio/mpeg" length="11478620"/>
+      <itunes:duration>0:26:06</itunes:duration>
+      <description>Mike Morrison on John 7:40–44. Agape Baptist Church, Mebane, North Carolina. Series: The Life of Christ (evening series). Preached 2022-06-12. Passage inferred from the series (the church did not state it).</description>
+      <kabod:partNumber>90</kabod:partNumber>
+      <kabod:speaker>Mike Morrison</kabod:speaker>
+      <kabod:scripture>John 7:40–44</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="7" startV="40" endCh="7" endV="44"/>
+    </item>
+    <item>
+      <title>No One Ever Spoke Like This Man</title>
+      <pubDate>Sun, 27 Feb 2011 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-no-one-ever-spoke-like-this-man</guid>
+      <enclosure url="https://audio.desiringgod.org/20110227-en-no-one-ever-spoke-like-this-man.mp3" type="audio/mpeg" length="59054779"/>
+      <itunes:duration>0:41:00</itunes:duration>
+      <description>John Piper on John 7:40–52. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2011-02-27. Jesus will not allow you to call him merely interesting, intelligent, or instructive. Everyone must reckon with his actual claims.</description>
+      <kabod:partNumber>91</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 7:40–52</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="7" startV="40" endCh="7" endV="52"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/no-one-ever-spoke-like-this-man</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>An Attempt to Arrest Christ</title>
+      <pubDate>Sun, 26 Jun 2022 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">55148f12e4b0179c6ec5cdf9:5de715af379f6e349512ee57:62c23633ffe09e651c1b240d</guid>
+      <enclosure url="https://static1.squarespace.com/static/55148f12e4b0179c6ec5cdf9/t/62c23779a8ee162e9575922a/1656895392294/20220626pm.mp3" type="audio/mpeg" length="17039651"/>
+      <itunes:duration>0:38:58</itunes:duration>
+      <description>Mike Morrison on John 7:45–52. Agape Baptist Church, Mebane, North Carolina. Series: The Life of Christ (evening series). Preached 2022-06-26. Passage inferred from the series (the church did not state it).</description>
+      <kabod:partNumber>92</kabod:partNumber>
+      <kabod:speaker>Mike Morrison</kabod:speaker>
+      <kabod:scripture>John 7:45–52</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="7" startV="45" endCh="7" endV="52"/>
+    </item>
+    <item>
+      <title>Neither Do I Condemn You</title>
+      <pubDate>Sun, 06 Mar 2011 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-neither-do-i-condemn-you--3</guid>
+      <enclosure url="https://audio.desiringgod.org/20110306-en-neither-do-i-condemn-you.mp3" type="audio/mpeg" length="35984499"/>
+      <itunes:duration>0:40:25</itunes:duration>
+      <description>John Piper on John 7:53–8:11. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2011-03-06. The Bible has unrivaled historical evidence. You can trust this book with your life because God has kept his word pure through the ages.</description>
+      <kabod:partNumber>93</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 7:53–8:11</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="7" startV="53" endCh="8" endV="11"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/neither-do-i-condemn-you--3</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>Jesus and the Adulterous Woman</title>
+      <pubDate>Sun, 10 Jul 2022 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">55148f12e4b0179c6ec5cdf9:5de715af379f6e349512ee57:62cf711f12d40116d649ca0c</guid>
+      <enclosure url="https://static1.squarespace.com/static/55148f12e4b0179c6ec5cdf9/t/62cf715ce82317226a3bae2e/1657762171477/20220710pm.mp3" type="audio/mpeg" length="16136418"/>
+      <itunes:duration>0:36:51</itunes:duration>
+      <description>Mike Morrison on John 7:53–8:11. Agape Baptist Church, Mebane, North Carolina. Series: The Life of Christ (evening series). Preached 2022-07-10. Passage inferred from the series (the church did not state it).</description>
+      <kabod:partNumber>94</kabod:partNumber>
+      <kabod:speaker>Mike Morrison</kabod:speaker>
+      <kabod:scripture>John 7:53–8:11</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="7" startV="53" endCh="8" endV="11"/>
+    </item>
+    <item>
+      <title>Jesus, the Light of the World</title>
+      <pubDate>Sun, 17 Jul 2022 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">55148f12e4b0179c6ec5cdf9:5de715af379f6e349512ee57:62d8b5e55e1d937af0bcda23</guid>
+      <enclosure url="https://static1.squarespace.com/static/55148f12e4b0179c6ec5cdf9/t/62d8b6249dc13b27a174e7de/1658369603636/20220717pm.mp3" type="audio/mpeg" length="15767423"/>
+      <itunes:duration>0:36:08</itunes:duration>
+      <description>Mike Morrison on John 8:12–20. Agape Baptist Church, Mebane, North Carolina. Series: The Life of Christ (evening series). Preached 2022-07-17. Passage inferred from the series (the church did not state it).</description>
+      <kabod:partNumber>95</kabod:partNumber>
+      <kabod:speaker>Mike Morrison</kabod:speaker>
+      <kabod:scripture>John 8:12–20</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="8" startV="12" endCh="8" endV="20"/>
+    </item>
+    <item>
+      <title>I Am the Light of the World</title>
+      <pubDate>Sat, 12 Mar 2011 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-i-am-the-light-of-the-world</guid>
+      <enclosure url="https://audio.desiringgod.org/20110312-en-i-am-the-light-of-the-world.mp3" type="audio/mpeg" length="40032505"/>
+      <itunes:duration>0:39:36</itunes:duration>
+      <description>John Piper on John 8:12–30. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2011-03-12. There is no light besides Jesus. It’s Jesus or darkness. It’s life or death. Choose this day whom you shall serve.</description>
+      <kabod:partNumber>96</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 8:12–30</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="8" startV="12" endCh="8" endV="30"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/i-am-the-light-of-the-world</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>The Fallout to Jesus' Claim</title>
+      <pubDate>Sun, 24 Jul 2022 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">55148f12e4b0179c6ec5cdf9:5de715af379f6e349512ee57:62e6e121fcef775152cdf04c</guid>
+      <enclosure url="https://static1.squarespace.com/static/55148f12e4b0179c6ec5cdf9/t/62e6e7f1b676bf41444f8239/1659299855149/20220724pm.mp3" type="audio/mpeg" length="14825570"/>
+      <itunes:duration>0:32:30</itunes:duration>
+      <description>Mike Morrison on John 8:21–59. Agape Baptist Church, Mebane, North Carolina. Series: The Life of Christ (evening series). Preached 2022-07-24. Passage inferred from the series (the church did not state it).</description>
+      <kabod:partNumber>97</kabod:partNumber>
+      <kabod:speaker>Mike Morrison</kabod:speaker>
+      <kabod:scripture>John 8:21–59</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="8" startV="21" endCh="8" endV="59"/>
+    </item>
+    <item>
+      <title>The Great I Am</title>
+      <pubDate>Sun, 05 Nov 2023 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-apologia-qPME662ZERE</guid>
+      <enclosure url="https://cdn.simplecast.com/audio/1186fae9-c53d-49ee-9676-b914426bf45f/episodes/14185a4b-c878-435d-9755-88cc090e1e21/audio/b7e1e7fc-5279-47c2-ade7-e7629d4afb94/default_tc.mp3?aid=rss_feed&amp;feed=73rxH5i9" type="audio/mpeg" length="47871410"/>
+      <itunes:duration>0:49:45</itunes:duration>
+      <itunes:image href="https://i.ytimg.com/vi/qPME662ZERE/hqdefault.jpg"/>
+      <description>James White on John 8:24, 58; 13:19; 18:5–6. Apologia Church, Tempe, Arizona. Preached 2023-11-05.</description>
+      <kabod:partNumber>98</kabod:partNumber>
+      <kabod:speaker>James White</kabod:speaker>
+      <kabod:scripture>John 8:24, 58; 13:19; 18:5–6</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="8" startV="24" endCh="8" endV="58"/>
+    </item>
+    <item>
+      <title>You Will Know the Truth and the Truth Will Set You Free</title>
+      <pubDate>Sat, 23 Apr 2011 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-you-will-know-the-truth-and-the-truth-will-set-you-free</guid>
+      <enclosure url="https://audio.desiringgod.org/20110423-en-you-will-know-the-truth-and-the-truth-will-set-you-free.mp3" type="audio/mpeg" length="39890427"/>
+      <itunes:duration>0:45:04</itunes:duration>
+      <description>John Piper on John 8:30–36. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2011-04-23. Jesus is light and life. Only he can set us free from the chains of sin and death.</description>
+      <kabod:partNumber>99</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 8:30–36</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="8" startV="30" endCh="8" endV="36"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/you-will-know-the-truth-and-the-truth-will-set-you-free</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>The Truth Will Set You Free</title>
+      <pubDate>Sat, 19 Mar 2011 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-the-truth-will-set-you-free</guid>
+      <enclosure url="https://audio.desiringgod.org/20110319-en-the-truth-will-set-you-free.mp3" type="audio/mpeg" length="46695982"/>
+      <itunes:duration>0:46:32</itunes:duration>
+      <description>John Piper on John 8:30–59. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2011-03-19. Self-justification won’t work. Only Jesus can free you from Satan’s chains.</description>
+      <kabod:partNumber>100</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 8:30–59</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="8" startV="30" endCh="8" endV="59"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/the-truth-will-set-you-free</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>If You Abide in My Word, You Are Truly My Disciples</title>
+      <pubDate>Sat, 16 Apr 2011 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-if-you-abide-in-my-word-you-are-truly-my-disciples</guid>
+      <enclosure url="https://audio.desiringgod.org/20110416-en-if-you-abide-in-my-word-you-are-truly-my-disciples.mp3" type="audio/mpeg" length="39781418"/>
+      <itunes:duration>0:44:56</itunes:duration>
+      <description>John Piper on John 8:31. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2011-04-16. The mark of the true disciple is lasting, enduring, persevering, and keeping on in the force field of the word.</description>
+      <kabod:partNumber>101</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 8:31</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="8" startV="31" endCh="8" endV="31"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/if-you-abide-in-my-word-you-are-truly-my-disciples</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>You Will Never See Death</title>
+      <pubDate>Sat, 14 May 2011 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-you-will-never-see-death</guid>
+      <enclosure url="https://audio.desiringgod.org/20110514-en-you-will-never-see-death.mp3" type="audio/mpeg" length="36117237"/>
+      <itunes:duration>0:40:35</itunes:duration>
+      <description>John Piper on John 8:48–59. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2011-05-14. One day your strength will fade and your body will fail, but if you are trusting in Jesus you will never see death.</description>
+      <kabod:partNumber>102</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 8:48–59</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="8" startV="48" endCh="8" endV="59"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/you-will-never-see-death</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>Why Was This Child Born Blind?</title>
+      <pubDate>Sat, 21 May 2011 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-why-was-this-child-born-blind</guid>
+      <enclosure url="https://audio.desiringgod.org/20110521-en-why-was-this-child-born-blind.mp3" type="audio/mpeg" length="48307206"/>
+      <itunes:duration>0:48:13</itunes:duration>
+      <description>John Piper on John 9:1–23. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2011-05-21. Every sorrow and every time we suffer, there is a divinely designed purpose to display God’s glory and increase our joy.</description>
+      <kabod:partNumber>103</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 9:1–23</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="9" startV="1" endCh="9" endV="23"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/why-was-this-child-born-blind</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>The Works of God and the Worship of Jesus</title>
+      <pubDate>Sat, 04 Jun 2011 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-the-works-of-god-and-the-worship-of-jesus</guid>
+      <enclosure url="https://audio.desiringgod.org/20110604-en-the-works-of-god-and-the-worship-of-jesus.mp3" type="audio/mpeg" length="39274206"/>
+      <itunes:duration>0:44:20</itunes:duration>
+      <description>John Piper on John 9:1–39. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2011-06-04. Jesus does the very works of God so that all might know that he himself is God.</description>
+      <kabod:partNumber>104</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 9:1–39</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="9" startV="1" endCh="9" endV="39"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/the-works-of-god-and-the-worship-of-jesus</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>Once I Was Blind, But Now I See</title>
+      <pubDate>Sun, 20 Dec 2020 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-apologia-6XufrwXC_Zs</guid>
+      <enclosure url="https://cdn.simplecast.com/audio/1186fae9-c53d-49ee-9676-b914426bf45f/episodes/f4882e81-b26a-4528-858a-d21e010683e2/audio/99898a6f-6b42-4b3a-a511-8c5932764ea3/default_tc.mp3?aid=rss_feed&amp;feed=73rxH5i9" type="audio/mpeg" length="47175192"/>
+      <itunes:duration>0:49:08</itunes:duration>
+      <itunes:image href="https://i.ytimg.com/vi/6XufrwXC_Zs/hqdefault.jpg"/>
+      <description>James White on John 9. Apologia Church, Tempe, Arizona. Preached 2020-12-20.</description>
+      <kabod:partNumber>105</kabod:partNumber>
+      <kabod:speaker>James White</kabod:speaker>
+      <kabod:scripture>John 9</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="9" startV="1" endCh="9" endV="41"/>
+    </item>
+    <item>
+      <title>Christ Heals the Man Born Blind</title>
+      <pubDate>Sun, 31 Jul 2022 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">55148f12e4b0179c6ec5cdf9:5de715af379f6e349512ee57:62eb2c4ef0f9a93d2acddf2f</guid>
+      <enclosure url="https://static1.squarespace.com/static/55148f12e4b0179c6ec5cdf9/t/62ec758a3c1b510f4a8d4e22/1659663781510/20220731pm.mp3" type="audio/mpeg" length="13011638"/>
+      <itunes:duration>0:29:33</itunes:duration>
+      <description>Mike Morrison on John 9:1–41. Agape Baptist Church, Mebane, North Carolina. Series: The Life of Christ (evening series). Preached 2022-07-31. Passage inferred from the series (the church did not state it).</description>
+      <kabod:partNumber>106</kabod:partNumber>
+      <kabod:speaker>Mike Morrison</kabod:speaker>
+      <kabod:scripture>John 9:1–41</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="9" startV="1" endCh="9" endV="41"/>
+    </item>
+    <item>
+      <title>For Judgment I Came into This World</title>
+      <pubDate>Sat, 11 Jun 2011 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-for-judgment-i-came-into-this-world</guid>
+      <enclosure url="https://audio.desiringgod.org/20110611-en-for-judgment-i-came-into-this-world.mp3" type="audio/mpeg" length="39598639"/>
+      <itunes:duration>0:39:08</itunes:duration>
+      <description>John Piper on John 9:35–41. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2011-06-11. Sin blinds us all. We can only stumble about in darkness until Jesus takes us by the hand, and leads us into his heavenly light.</description>
+      <kabod:partNumber>107</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 9:35–41</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="9" startV="35" endCh="9" endV="41"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/for-judgment-i-came-into-this-world</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>My Abandoned Life for Your Abundant Life</title>
+      <pubDate>Sat, 06 Aug 2011 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-my-abandoned-life-for-your-abundant-life--2</guid>
+      <enclosure url="https://audio.desiringgod.org/20110806-en-my-abandoned-life-for-your-abundant-life.mp3" type="audio/mpeg" length="34506295"/>
+      <itunes:duration>0:40:59</itunes:duration>
+      <description>John Piper on John 10:1–21. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2011-08-06. Abundant life is not about having more stuff, but about having Jesus. Only he can save, satisfy, and give life because he is is the way, the truth, and the life.</description>
+      <kabod:partNumber>108</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 10:1–21</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="10" startV="1" endCh="10" endV="21"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/my-abandoned-life-for-your-abundant-life--2</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>I Have Other Sheep That Are Not of This Fold</title>
+      <pubDate>Sat, 13 Aug 2011 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-i-have-other-sheep-that-are-not-of-this-fold--2</guid>
+      <enclosure url="https://audio.desiringgod.org/20110813-en-i-have-other-sheep-that-are-not-of-this-fold.mp3" type="audio/mpeg" length="41968418"/>
+      <itunes:duration>0:47:32</itunes:duration>
+      <description>John Piper on John 10:11–18. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2011-08-13. Everyone who believes in Jesus is a member of his flock. If you’re his, he’ll keep you safely to the end.</description>
+      <kabod:partNumber>109</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 10:11–18</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="10" startV="11" endCh="10" endV="18"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/i-have-other-sheep-that-are-not-of-this-fold--2</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>I and the Father Are One</title>
+      <pubDate>Sat, 20 Aug 2011 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-i-and-the-father-are-one</guid>
+      <enclosure url="https://audio.desiringgod.org/20110820-en-i-and-the-father-are-one.mp3" type="audio/mpeg" length="33036774"/>
+      <itunes:duration>0:45:26</itunes:duration>
+      <description>John Piper on John 10:22–42. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2011-08-20. At that time the Feast of Dedication took place at Jerusalem. It was winter, 23 and Jesus was walking in the temple, in the colonnade of Solomon. 24 So the Jews gathered around him and said to him, “How long…</description>
+      <kabod:partNumber>110</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 10:22–42</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="10" startV="22" endCh="10" endV="42"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/i-and-the-father-are-one</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>Session 2 - True Christianity</title>
+      <pubDate>Sat, 22 Apr 2006 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-sa-1121082014493</guid>
+      <enclosure url="https://cloud.sermonaudio.com/media/audio/high/1121082014493.mp3" type="audio/mpeg" length="3599384"/>
+      <itunes:duration>0:29:59</itunes:duration>
+      <description>Paul Washer on John 10:24–27. Student Discipleship Weekend, Rockport Baptist Church, Arnold, Missouri. Preached 2006-04-22.</description>
+      <kabod:partNumber>111</kabod:partNumber>
+      <kabod:speaker>Paul Washer</kabod:speaker>
+      <kabod:scripture>John 10:24–27</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="10" startV="24" endCh="10" endV="27"/>
+    </item>
+    <item>
+      <title>This Illness Is for the Glory of God</title>
+      <pubDate>Sat, 10 Sep 2011 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-this-illness-is-for-the-glory-of-god</guid>
+      <enclosure url="https://audio.desiringgod.org/20110910-en-this-illness-is-for-the-glory-of-god.mp3" type="audio/mpeg" length="33755731"/>
+      <itunes:duration>0:37:46</itunes:duration>
+      <description>John Piper on John 11:1–16. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2011-09-10. Jesus loved Lazarus so much that he allowed him to die. But he also raised Lazarus to life and promises to do the same for all who trust in him.</description>
+      <kabod:partNumber>112</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 11:1–16</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="11" startV="1" endCh="11" endV="16"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/this-illness-is-for-the-glory-of-god</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>Let Us Die with Jesus</title>
+      <pubDate>Sun, 12 Jul 2020 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-sa-372223512903</guid>
+      <enclosure url="https://cloud.sermonaudio.com/media/audio/high/372223512903.mp3" type="audio/mpeg" length="36110721"/>
+      <itunes:duration>0:49:59</itunes:duration>
+      <description>Paul Twiss on John 11:1–16. Trinity Bible Church of Dallas. Series: The Gospel of John (Trinity Bible Church of Dallas, multi-preacher series; SermonAudio series 160211). Preached 2020-07-12.</description>
+      <kabod:partNumber>113</kabod:partNumber>
+      <kabod:speaker>Paul Twiss</kabod:speaker>
+      <kabod:scripture>John 11:1–16</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="11" startV="1" endCh="11" endV="16"/>
+    </item>
+    <item>
+      <title>Jesus Is the Resurrection and the Life</title>
+      <pubDate>Sat, 17 Sep 2011 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-jesus-is-the-resurrection-and-the-life</guid>
+      <enclosure url="https://audio.desiringgod.org/20110917-en-jesus-is-the-resurrection-and-the-life.mp3" type="audio/mpeg" length="39379560"/>
+      <itunes:duration>0:44:27</itunes:duration>
+      <description>John Piper on John 11:17–44. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2011-09-17. God does not mainly love us in this life by sparing us from suffering. He mainly loves us by giving us more of himself and his glory.</description>
+      <kabod:partNumber>114</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 11:17–44</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="11" startV="17" endCh="11" endV="44"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/jesus-is-the-resurrection-and-the-life</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>Facing Death As a Christian</title>
+      <pubDate>Mon, 20 Nov 2023 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-apologia-r_gbgNOImlM</guid>
+      <enclosure url="https://cdn.simplecast.com/audio/1186fae9-c53d-49ee-9676-b914426bf45f/episodes/d3187767-d983-43b8-9a62-d1210a1fcc18/audio/0f6d4f48-c126-4d26-bf71-33c87fefd65a/default_tc.mp3?aid=rss_feed&amp;feed=73rxH5i9" type="audio/mpeg" length="65270201"/>
+      <itunes:duration>1:07:52</itunes:duration>
+      <itunes:image href="https://i.ytimg.com/vi/r_gbgNOImlM/hqdefault.jpg"/>
+      <description>Jeff Durbin on John 11:25–26. Apologia Church, Tempe, Arizona. Preached 2023-11-20.</description>
+      <kabod:partNumber>115</kabod:partNumber>
+      <kabod:speaker>Jeff Durbin</kabod:speaker>
+      <kabod:scripture>John 11:25–26</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="11" startV="25" endCh="11" endV="26"/>
+    </item>
+    <item>
+      <title>Jesus Died to Gather the Children of God</title>
+      <pubDate>Sat, 29 Oct 2011 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-jesus-died-to-gather-the-children-of-god--2</guid>
+      <enclosure url="https://audio.desiringgod.org/20111029-en-jesus-died-to-gather-the-children-of-god.mp3" type="audio/mpeg" length="49410678"/>
+      <itunes:duration>0:51:08</itunes:duration>
+      <description>John Piper on John 11:45–57. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2011-10-29. John 11:45–57 — Many of the Jews therefore, who had come with Mary and had seen what he did, believed in him, 46 but some of them went to the Pharisees and told them what Jesus had done. 47 So…</description>
+      <kabod:partNumber>116</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 11:45–57</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="11" startV="45" endCh="11" endV="57"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/jesus-died-to-gather-the-children-of-god--2</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>What Will You Do with Jesus?</title>
+      <pubDate>Sun, 23 Jan 2022 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-mcgregor-what-will-you-do-with-jesus</guid>
+      <enclosure url="https://mcdn.podbean.com/mf/web/bsa52j/John-_What_will_you_do_with_Jesus8a8qm.mp3" type="audio/mpeg" length="46686205"/>
+      <itunes:duration>0:32:23</itunes:duration>
+      <itunes:image href="https://i.ytimg.com/vi/viLgaTcEK94/hqdefault.jpg"/>
+      <description>Voddie Baucham on John 11:45–57. McGregor Baptist Church, Fort Myers, Florida, USA. Series: The Gospel of John - That You May Believe. Preached 2022-01-23.</description>
+      <kabod:partNumber>117</kabod:partNumber>
+      <kabod:speaker>Voddie Baucham</kabod:speaker>
+      <kabod:scripture>John 11:45–57</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="11" startV="45" endCh="11" endV="57"/>
+    </item>
+    <item>
+      <title>Leave Her Alone, Judas — This Is for My Burial</title>
+      <pubDate>Sat, 05 Nov 2011 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-leave-her-alone-judas-this-is-for-my-burial</guid>
+      <enclosure url="https://audio.desiringgod.org/20111105-en-leave-her-alone-judas-this-is-for-my-burial.mp3" type="audio/mpeg" length="16592000"/>
+      <itunes:duration>0:40:28</itunes:duration>
+      <description>John Piper on John 12:1–11. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2011-11-05. If Jesus is your greatest treasure, then your affections for him should be lavish and unbounded.</description>
+      <kabod:partNumber>118</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 12:1–11</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="12" startV="1" endCh="12" endV="11"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/leave-her-alone-judas-this-is-for-my-burial</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>The Entrance of the King</title>
+      <pubDate>Sun, 23 Aug 2020 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-sa-37222236563785</guid>
+      <enclosure url="https://cloud.sermonaudio.com/media/audio/high/37222236563785.mp3" type="audio/mpeg" length="35045748"/>
+      <itunes:duration>0:48:30</itunes:duration>
+      <description>Paul Twiss on John 12:12–19. Trinity Bible Church of Dallas. Series: The Gospel of John (Trinity Bible Church of Dallas, multi-preacher series; SermonAudio series 160211). Preached 2020-08-23.</description>
+      <kabod:partNumber>119</kabod:partNumber>
+      <kabod:speaker>Paul Twiss</kabod:speaker>
+      <kabod:scripture>John 12:12–19</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="12" startV="12" endCh="12" endV="19"/>
+    </item>
+    <item>
+      <title>Why Palm Sunday?</title>
+      <pubDate>Sun, 02 Apr 2023 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-bethany-10a1f3f0-d1ad-11ed-a605-81ec291fff9b</guid>
+      <enclosure url="https://d2114hmso7dut1.cloudfront.net/customers/b644a1dc-9a80-11ec-9c45-0614187498c1/sites/b65149dc-9a80-11ec-b904-0614187498c1/files/10a1f3f0-d1ad-11ed-a605-81ec291fff9b/original/file.mp3" type="audio/mpeg" length="35409595"/>
+      <itunes:duration>0:36:53</itunes:duration>
+      <description>Paul Twiss on John 12:12–19. Bethany Bible Church, Thousand Oaks, California. Preached 2023-04-02.</description>
+      <kabod:partNumber>120</kabod:partNumber>
+      <kabod:speaker>Paul Twiss</kabod:speaker>
+      <kabod:scripture>John 12:12–19</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="12" startV="12" endCh="12" endV="19"/>
+    </item>
+    <item>
+      <title>If a Grain of Wheat Dies, It Bears Much Fruit</title>
+      <pubDate>Sat, 12 Nov 2011 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-if-a-grain-of-wheat-dies-it-bears-much-fruit</guid>
+      <enclosure url="https://audio.desiringgod.org/20111112-en-if-a-grain-of-wheat-dies-it-bears-much-fruit.mp3" type="audio/mpeg" length="39590747"/>
+      <itunes:duration>0:44:43</itunes:duration>
+      <description>John Piper on John 12:12–26. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2011-11-12. The Christian life is far from being easy. It’s no stroll in the park. But God guarantees that our journey will end in glory.</description>
+      <kabod:partNumber>121</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 12:12–26</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="12" startV="12" endCh="12" endV="26"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/if-a-grain-of-wheat-dies-it-bears-much-fruit</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>For This Purpose I Have Come to This Hour</title>
+      <pubDate>Sat, 03 Dec 2011 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-for-this-purpose-i-have-come-to-this-hour</guid>
+      <enclosure url="https://audio.desiringgod.org/20111203-en-for-this-purpose-i-have-come-to-this-hour.mp3" type="audio/mpeg" length="18887108"/>
+      <itunes:duration>0:35:08</itunes:duration>
+      <description>John Piper on John 12:27–36. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2011-12-03. “Now is my soul troubled. And what shall I say? ‘Father, save me from this hour’? But for this purpose I have come to this hour. 28 Father, glorify your name.” Then a voice came from heaven: “I have glorified…</description>
+      <kabod:partNumber>122</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 12:27–36</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="12" startV="27" endCh="12" endV="36"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/for-this-purpose-i-have-come-to-this-hour</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>Belief in Jesus</title>
+      <pubDate>Sat, 10 Dec 2011 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-belief-in-jesus</guid>
+      <enclosure url="https://audio.desiringgod.org/20111210-en-belief-in-jesus-its-barriers-and-blessings.mp3" type="audio/mpeg" length="25169879"/>
+      <itunes:duration>0:48:14</itunes:duration>
+      <description>John Piper on John 12:37–50. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2011-12-10. God is sovereign not only over our belief, but also our unbelief. He plans both for his glory in all things.</description>
+      <kabod:partNumber>123</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 12:37–50</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="12" startV="37" endCh="12" endV="50"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/belief-in-jesus</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>For His Sake and for Your Joy, Go Low</title>
+      <pubDate>Sat, 17 Dec 2011 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-for-his-sake-and-for-your-joy-go-low</guid>
+      <enclosure url="https://audio.desiringgod.org/20111217-en-for-his-sake-and-for-your-joy-go-low.mp3" type="audio/mpeg" length="44687080"/>
+      <itunes:duration>0:50:47</itunes:duration>
+      <description>John Piper on John 13:1–20. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2011-12-17. All Christians have the high, spiritual status of being a child of God. And with this high standing, there is a call to go low.</description>
+      <kabod:partNumber>124</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 13:1–20</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="13" startV="1" endCh="13" endV="20"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/for-his-sake-and-for-your-joy-go-low</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>John 13:1–20</title>
+      <pubDate>Sun, 27 Sep 2020 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-sa-372222104571</guid>
+      <enclosure url="https://cloud.sermonaudio.com/media/audio/high/372222104571.mp3" type="audio/mpeg" length="30817186"/>
+      <itunes:duration>0:42:38</itunes:duration>
+      <description>Paul Twiss on John 13:1–20. Trinity Bible Church of Dallas. Series: The Gospel of John (Trinity Bible Church of Dallas, multi-preacher series; SermonAudio series 160211). Preached 2020-09-27.</description>
+      <kabod:partNumber>125</kabod:partNumber>
+      <kabod:speaker>Paul Twiss</kabod:speaker>
+      <kabod:scripture>John 13:1–20</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="13" startV="1" endCh="13" endV="20"/>
+    </item>
+    <item>
+      <title>You Cannot Follow Me Now</title>
+      <pubDate>Sat, 10 Mar 2012 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-you-cannot-follow-me-now</guid>
+      <enclosure url="https://audio.desiringgod.org/20120310-en-you-cannot-follow-me-now.mp3" type="audio/mpeg" length="43901489"/>
+      <itunes:duration>0:43:34</itunes:duration>
+      <description>John Piper on John 13:21–38. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2012-03-10. Only Jesus could do the saving work we needed. Only he could bear the awesome weight of our sin.</description>
+      <kabod:partNumber>126</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 13:21–38</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="13" startV="21" endCh="13" endV="38"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/you-cannot-follow-me-now</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>As I Have Loved You, Love One Another</title>
+      <pubDate>Sat, 17 Mar 2012 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-as-i-have-loved-you-love-one-another</guid>
+      <enclosure url="https://audio.desiringgod.org/20120317-en-as-i-have-loved-you-love-one-another.mp3" type="audio/mpeg" length="45360053"/>
+      <itunes:duration>0:45:09</itunes:duration>
+      <description>John Piper on John 13:31–38. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2012-03-17. John 13:31–38 When [Judas] had gone out, Jesus said, “Now is the Son of Man glorified, and God is glorified in him. 32 If God is glorified in him, God will also glorify him in himself, and glorify him at…</description>
+      <kabod:partNumber>127</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 13:31–38</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="13" startV="31" endCh="13" endV="38"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/as-i-have-loved-you-love-one-another</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>I Am the Way, the Truth, and the Life</title>
+      <pubDate>Fri, 23 Mar 2012 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-i-am-the-way-the-truth-and-the-life</guid>
+      <enclosure url="https://audio.desiringgod.org/20120323-en-i-am-the-way-the-truth-and-the-life.mp3" type="audio/mpeg" length="42109159"/>
+      <itunes:duration>0:41:45</itunes:duration>
+      <description>John Piper on John 14:1–11. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2012-03-23. Jesus prepares a place in paradise for all his people. Trust him now, and you’ll reap untold riches — now and forever.</description>
+      <kabod:partNumber>128</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 14:1–11</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="14" startV="1" endCh="14" endV="11"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/i-am-the-way-the-truth-and-the-life</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>The Believer's Hope of Heaven</title>
+      <pubDate>Sun, 09 Dec 2018 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-sa-121018414442101</guid>
+      <enclosure url="https://cloud.sermonaudio.com/media/audio/high/121018414442101.mp3" type="audio/mpeg" length="33376942"/>
+      <itunes:duration>0:46:08</itunes:duration>
+      <description>Voddie Baucham on John 14. Kabwata Baptist Church, Lusaka, Zambia. Series: The Doctrines of Grace. Preached 2018-12-09.</description>
+      <kabod:partNumber>129</kabod:partNumber>
+      <kabod:speaker>Voddie Baucham</kabod:speaker>
+      <kabod:scripture>John 14</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="14" startV="1" endCh="14" endV="31"/>
+    </item>
+    <item>
+      <title>Exposition on John 14</title>
+      <pubDate>Sun, 03 Aug 2025 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-apologia-hh96kgmQEtc</guid>
+      <enclosure url="https://cdn.simplecast.com/audio/1186fae9-c53d-49ee-9676-b914426bf45f/episodes/5f7d25b3-3ba1-4441-9595-c889085d4d79/audio/d884d3d5-ec73-4f79-86ff-7480adb79a63/default_tc.mp3?aid=rss_feed&amp;feed=73rxH5i9" type="audio/mpeg" length="57925864"/>
+      <itunes:duration>1:00:13</itunes:duration>
+      <itunes:image href="https://i.ytimg.com/vi/hh96kgmQEtc/hqdefault.jpg"/>
+      <description>James White on John 14. Apologia Church, Tempe, Arizona. Preached 2025-08-03.</description>
+      <kabod:partNumber>130</kabod:partNumber>
+      <kabod:speaker>James White</kabod:speaker>
+      <kabod:scripture>John 14</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="14" startV="1" endCh="14" endV="31"/>
+    </item>
+    <item>
+      <title>Doing the Works of Jesus and Greater Works</title>
+      <pubDate>Sat, 21 Apr 2012 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-doing-the-works-of-jesus-and-greater-works</guid>
+      <enclosure url="https://audio.desiringgod.org/20120421-en-doing-the-works-of-jesus-and-greater-works.mp3" type="audio/mpeg" length="38911799"/>
+      <itunes:duration>0:43:54</itunes:duration>
+      <description>John Piper on John 14:12–14. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2012-04-21. God equips his people with everything we need to serve him. And we will do even greater works than Jesus himself.</description>
+      <kabod:partNumber>131</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 14:12–14</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="14" startV="12" endCh="14" endV="14"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/doing-the-works-of-jesus-and-greater-works</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>Resolved For Christ</title>
+      <pubDate>Sun, 01 Jan 2023 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-apologia-v3HlDuP3mJU</guid>
+      <enclosure url="https://cdn.simplecast.com/audio/1186fae9-c53d-49ee-9676-b914426bf45f/episodes/1fc48714-f133-4c3c-8de2-62758c9ee09c/audio/e0aecfd7-8650-4e49-a4bc-e34319cb8614/default_tc.mp3?aid=rss_feed&amp;feed=73rxH5i9" type="audio/mpeg" length="55479999"/>
+      <itunes:duration>0:57:46</itunes:duration>
+      <itunes:image href="https://i.ytimg.com/vi/v3HlDuP3mJU/hqdefault.jpg"/>
+      <description>Jeff Durbin on John 14:15. Apologia Church, Tempe, Arizona. Preached 2023-01-01.</description>
+      <kabod:partNumber>132</kabod:partNumber>
+      <kabod:speaker>Jeff Durbin</kabod:speaker>
+      <kabod:scripture>John 14:15</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="14" startV="15" endCh="14" endV="15"/>
+    </item>
+    <item>
+      <title>If Anyone Loves Me, He Will Keep My Word</title>
+      <pubDate>Sat, 02 Jun 2012 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-if-anyone-loves-me-he-will-keep-my-word</guid>
+      <enclosure url="https://audio.desiringgod.org/20120602-en-if-anyone-loves-me-he-will-keep-my-word.mp3" type="audio/mpeg" length="50651162"/>
+      <itunes:duration>0:50:39</itunes:duration>
+      <description>John Piper on John 14:15–24. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2012-06-02. Loving Jesus is not a matter of doing excellent things. It’s a matter of delighting in an excellent Savior.</description>
+      <kabod:partNumber>133</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 14:15–24</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="14" startV="15" endCh="14" endV="24"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/if-anyone-loves-me-he-will-keep-my-word</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>My Peace I Give to You</title>
+      <pubDate>Sat, 09 Jun 2012 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-my-peace-i-give-to-you</guid>
+      <enclosure url="https://audio.desiringgod.org/20120609-en-my-peace-i-give-to-you-let-not-your-hearts-be-troubled.mp3" type="audio/mpeg" length="21087716"/>
+      <itunes:duration>0:52:58</itunes:duration>
+      <description>John Piper on John 14:25–31. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2012-06-09. When Jesus went to the cross, he not only desired our faith, joy, and peace; he also secured them.</description>
+      <kabod:partNumber>134</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 14:25–31</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="14" startV="25" endCh="14" endV="31"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/my-peace-i-give-to-you</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>The Impossibility of the Christian Life</title>
+      <pubDate>Fri, 04 May 2012 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-sa-927121556150</guid>
+      <enclosure url="https://cloud.sermonaudio.com/media/audio/high/927121556150.mp3" type="audio/mpeg" length="49872602"/>
+      <itunes:duration>1:43:47</itunes:duration>
+      <description>Paul Washer on John 15:1. S.N.E. (Southern New England) Reformation Conference 2012; recordings published by Grace Community Baptist Church, North Providence, Rhode Island (gcbcri) and HeartCry Missionary Society. Series: The Impossibility of the Christian Life (S.N.E. Reformation Conference 2012), part 1 of 4. Preached 2012-05-04.</description>
+      <kabod:partNumber>135</kabod:partNumber>
+      <kabod:speaker>Paul Washer</kabod:speaker>
+      <kabod:scripture>John 15:1</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="15" startV="1" endCh="15" endV="1"/>
+    </item>
+    <item>
+      <title>The Vine and the Branches</title>
+      <pubDate>Thu, 16 Sep 2004 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-si-SID8406</guid>
+      <enclosure url="https://sermonindex1.b-cdn.net/8/SID8406.mp3" type="audio/mpeg" length="7735424"/>
+      <itunes:duration>1:04:28</itunes:duration>
+      <description>Paul Washer on John 15:1–7. Unknown (uploaded to SA by Grace Community Church, San Antonio, TX; event type "Special Meeting"). Preached 2004-09-16.</description>
+      <kabod:partNumber>136</kabod:partNumber>
+      <kabod:speaker>Paul Washer</kabod:speaker>
+      <kabod:scripture>John 15:1–7</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="15" startV="1" endCh="15" endV="7"/>
+    </item>
+    <item>
+      <title>If My Words Abide in You</title>
+      <pubDate>Sun, 04 Jan 2009 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-if-my-words-abide-in-you--2</guid>
+      <enclosure url="https://audio.desiringgod.org/20090104-en-if-my-words-abide-in-you.mp3" type="audio/mpeg" length="40473675"/>
+      <itunes:duration>0:48:06</itunes:duration>
+      <description>John Piper on John 15:1–7. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2009-01-04. When you let Jesus’s words abide in you, they will grow into a bountiful harvest for God’s glory and your good.</description>
+      <kabod:partNumber>137</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 15:1–7</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="15" startV="1" endCh="15" endV="7"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/if-my-words-abide-in-you--2</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>The Impossibility of the Christian Life, Part 2</title>
+      <pubDate>Sat, 05 May 2012 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-sa-928121638331</guid>
+      <enclosure url="https://cloud.sermonaudio.com/media/audio/high/928121638331.mp3" type="audio/mpeg" length="43157879"/>
+      <itunes:duration>1:29:48</itunes:duration>
+      <description>Paul Washer on John 15:1–8. S.N.E. (Southern New England) Reformation Conference 2012; recordings published by Grace Community Baptist Church, North Providence, Rhode Island (gcbcri) and HeartCry Missionary Society. Series: The Impossibility of the Christian Life (S.N.E. Reformation Conference 2012), part 2 of 4. Preached 2012-05-05.</description>
+      <kabod:partNumber>138</kabod:partNumber>
+      <kabod:speaker>Paul Washer</kabod:speaker>
+      <kabod:scripture>John 15:1–8</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="15" startV="1" endCh="15" endV="8"/>
+    </item>
+    <item>
+      <title>Fruit Bearing Discipleship</title>
+      <pubDate>Wed, 14 Jul 2010 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-sa-924101328110</guid>
+      <enclosure url="https://cloud.sermonaudio.com/media/audio/high/924101328110.mp3" type="audio/mpeg" length="12220456"/>
+      <itunes:duration>0:25:23</itunes:duration>
+      <description>Paul Washer on John 15:1–10. HeartCry Missionary Society Wednesday night prayer service, Virginia. Preached 2010-07-14.</description>
+      <kabod:partNumber>139</kabod:partNumber>
+      <kabod:speaker>Paul Washer</kabod:speaker>
+      <kabod:scripture>John 15:1–10</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="15" startV="1" endCh="15" endV="10"/>
+    </item>
+    <item>
+      <title>The Impossibility of the Christian Life, Part 3</title>
+      <pubDate>Sun, 06 May 2012 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-sa-102121457350</guid>
+      <enclosure url="https://cloud.sermonaudio.com/media/audio/high/102121457350.mp3" type="audio/mpeg" length="31731293"/>
+      <itunes:duration>1:06:00</itunes:duration>
+      <description>Paul Washer on John 15:1–14. S.N.E. (Southern New England) Reformation Conference 2012; recordings published by Grace Community Baptist Church, North Providence, Rhode Island (gcbcri) and HeartCry Missionary Society. Series: The Impossibility of the Christian Life (S.N.E. Reformation Conference 2012), part 3 of 4. Preached 2012-05-06.</description>
+      <kabod:partNumber>140</kabod:partNumber>
+      <kabod:speaker>Paul Washer</kabod:speaker>
+      <kabod:scripture>John 15:1–14</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="15" startV="1" endCh="15" endV="14"/>
+    </item>
+    <item>
+      <title>The Impossibility of the Christian Life, Part 4</title>
+      <pubDate>Sun, 06 May 2012 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-sa-1031291480</guid>
+      <enclosure url="https://cloud.sermonaudio.com/media/audio/high/1031291480.mp3" type="audio/mpeg" length="50113555"/>
+      <itunes:duration>1:44:18</itunes:duration>
+      <description>Paul Washer on John 15:1–14. S.N.E. (Southern New England) Reformation Conference 2012; recordings published by Grace Community Baptist Church, North Providence, Rhode Island (gcbcri) and HeartCry Missionary Society. Series: The Impossibility of the Christian Life (S.N.E. Reformation Conference 2012), part 4 of 4. Preached 2012-05-06.</description>
+      <kabod:partNumber>141</kabod:partNumber>
+      <kabod:speaker>Paul Washer</kabod:speaker>
+      <kabod:scripture>John 15:1–14</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="15" startV="1" endCh="15" endV="14"/>
+    </item>
+    <item>
+      <title>Church Planting in Hard Places</title>
+      <pubDate>Fri, 22 Oct 2010 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-sa-81122333382170</guid>
+      <enclosure url="https://cloud.sermonaudio.com/media/audio/high/81122333382170.mp3" type="audio/mpeg" length="28697057"/>
+      <itunes:duration>0:59:50</itunes:duration>
+      <description>Paul Washer on John 15:1–16. Semper Reformanda Conference 2010, Grace Family Baptist Church, Houston, Texas. Preached 2010-10-22.</description>
+      <kabod:partNumber>142</kabod:partNumber>
+      <kabod:speaker>Paul Washer</kabod:speaker>
+      <kabod:scripture>John 15:1–16</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="15" startV="1" endCh="15" endV="16"/>
+    </item>
+    <item>
+      <title>Christ, the True Vine</title>
+      <pubDate>Sun, 20 May 2012 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-si-SID24228</guid>
+      <enclosure url="https://sermonindex1.b-cdn.net/24/SID24228.mp3" type="audio/mpeg" length="7015926"/>
+      <itunes:duration>0:58:27</itunes:duration>
+      <description>Paul Washer on John 15. Preached 2012-05-20.</description>
+      <kabod:partNumber>143</kabod:partNumber>
+      <kabod:speaker>Paul Washer</kabod:speaker>
+      <kabod:scripture>John 15</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="15" startV="1" endCh="15" endV="27"/>
+    </item>
+    <item>
+      <title>John 15:12–17</title>
+      <pubDate>Sun, 08 Nov 2020 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-sa-37222145194980</guid>
+      <enclosure url="https://cloud.sermonaudio.com/media/audio/high/37222145194980.mp3" type="audio/mpeg" length="35581667"/>
+      <itunes:duration>0:49:15</itunes:duration>
+      <description>Paul Twiss on John 15:12–17. Trinity Bible Church of Dallas. Series: The Gospel of John (Trinity Bible Church of Dallas, multi-preacher series; SermonAudio series 160211). Preached 2020-11-08.</description>
+      <kabod:partNumber>144</kabod:partNumber>
+      <kabod:speaker>Paul Twiss</kabod:speaker>
+      <kabod:scripture>John 15:12–17</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="15" startV="12" endCh="15" endV="17"/>
+    </item>
+    <item>
+      <title>Put in the Fire for the Sake of Prayer</title>
+      <pubDate>Sun, 28 Dec 2008 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-put-in-the-fire-for-the-sake-of-prayer</guid>
+      <enclosure url="https://audio.desiringgod.org/20081228-en-put-in-the-fire-for-the-sake-of-prayer.mp3" type="audio/mpeg" length="44019316"/>
+      <itunes:duration>0:49:59</itunes:duration>
+      <description>John Piper on John 16:16–24. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2008-12-28. God can put his people through the fires of suffering to awaken our appetite for prayer.</description>
+      <kabod:partNumber>145</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 16:16–24</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="16" startV="16" endCh="16" endV="24"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/put-in-the-fire-for-the-sake-of-prayer</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>You Will Have Trouble &amp; He Has Overcome It</title>
+      <pubDate>Sun, 20 Aug 2023 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-apologia-Zt8AcrmHc20</guid>
+      <enclosure url="https://cdn.simplecast.com/audio/1186fae9-c53d-49ee-9676-b914426bf45f/episodes/9d233dae-4b28-4460-846c-c65d1a3afe1c/audio/86b366c1-39be-4100-8648-a7c5169b9ba1/default_tc.mp3?aid=rss_feed&amp;feed=73rxH5i9" type="audio/mpeg" length="71308421"/>
+      <itunes:duration>1:14:16</itunes:duration>
+      <itunes:image href="https://i.ytimg.com/vi/Zt8AcrmHc20/hqdefault.jpg"/>
+      <description>Jeff Durbin on John 16:33. Apologia Church, Tempe, Arizona. Preached 2023-08-20.</description>
+      <kabod:partNumber>146</kabod:partNumber>
+      <kabod:speaker>Jeff Durbin</kabod:speaker>
+      <kabod:scripture>John 16:33</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="16" startV="33" endCh="16" endV="33"/>
+    </item>
+    <item>
+      <title>Are You A Christian</title>
+      <pubDate>Sun, 07 Jan 2018 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-sa-1818256553</guid>
+      <enclosure url="https://cloud.sermonaudio.com/media/audio/high/1818256553.mp3" type="audio/mpeg" length="22452648"/>
+      <itunes:duration>0:46:35</itunes:duration>
+      <description>Voddie Baucham on John 17. Kabwata Baptist Church, Lusaka, Zambia. Preached 2018-01-07.</description>
+      <kabod:partNumber>147</kabod:partNumber>
+      <kabod:speaker>Voddie Baucham</kabod:speaker>
+      <kabod:scripture>John 17</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="17" startV="1" endCh="17" endV="26"/>
+    </item>
+    <item>
+      <title>Why We Deny Jesus</title>
+      <pubDate>Sun, 11 Jun 2023 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">yt:eFYdsxW6QeQ</guid>
+      <enclosure url="lofipod-yt://video/eFYdsxW6QeQ" type="audio/mp4"/>
+      <itunes:duration>1:45:33</itunes:duration>
+      <itunes:image href="https://i.ytimg.com/vi/eFYdsxW6QeQ/hqdefault.jpg"/>
+      <description>Voddie Baucham on John 18:15–27. Hillview Baptist Church, Lusaka, Zambia. Series: Hillview Gospel of John exposition (no playlist; mostly Pastor Mwindula Mbewe). Preached 2023-06-11. Full service recording; skip ahead to the sermon.</description>
+      <kabod:partNumber>148</kabod:partNumber>
+      <kabod:speaker>Voddie Baucham</kabod:speaker>
+      <kabod:scripture>John 18:15–27</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="18" startV="15" endCh="18" endV="27"/>
+    </item>
+    <item>
+      <title>The Meaning Of The Crucifixion</title>
+      <pubDate>Sun, 30 Jul 2023 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">yt:k1MpWJoRnDg</guid>
+      <enclosure url="lofipod-yt://video/k1MpWJoRnDg" type="audio/mp4"/>
+      <itunes:duration>1:46:12</itunes:duration>
+      <itunes:image href="https://i.ytimg.com/vi/k1MpWJoRnDg/hqdefault.jpg"/>
+      <description>Voddie Baucham on John 19:16–27. Hillview Baptist Church, Lusaka, Zambia. Series: Hillview Gospel of John exposition (no playlist; mostly Pastor Mwindula Mbewe). Preached 2023-07-30. Full service recording; the sermon begins at about 46:11.</description>
+      <kabod:partNumber>149</kabod:partNumber>
+      <kabod:speaker>Voddie Baucham</kabod:speaker>
+      <kabod:scripture>John 19:16–27</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="19" startV="16" endCh="19" endV="27"/>
+    </item>
+    <item>
+      <title>It is Finished: Seeing the Glory of Christ Crucified</title>
+      <pubDate>Fri, 07 Apr 2023 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-bethany-775bcb40-d647-11ed-825b-1b2c4f2522de</guid>
+      <enclosure url="https://d2114hmso7dut1.cloudfront.net/customers/b644a1dc-9a80-11ec-9c45-0614187498c1/sites/b65149dc-9a80-11ec-b904-0614187498c1/files/775bcb40-d647-11ed-825b-1b2c4f2522de/original/file.mp3" type="audio/mpeg" length="24198381"/>
+      <itunes:duration>0:25:12</itunes:duration>
+      <description>Paul Twiss on John 19:16–30. Bethany Bible Church, Thousand Oaks, California. Series: Good Friday (Bethany cross-year collection). Preached 2023-04-07.</description>
+      <kabod:partNumber>150</kabod:partNumber>
+      <kabod:speaker>Paul Twiss</kabod:speaker>
+      <kabod:scripture>John 19:16–30</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="19" startV="16" endCh="19" endV="30"/>
+    </item>
+    <item>
+      <title>The Death Of The Son Of Man</title>
+      <pubDate>Sun, 06 Aug 2023 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">yt:m_lSpMDHZY0</guid>
+      <enclosure url="lofipod-yt://video/m_lSpMDHZY0" type="audio/mp4"/>
+      <itunes:duration>1:45:37</itunes:duration>
+      <itunes:image href="https://i.ytimg.com/vi/m_lSpMDHZY0/hqdefault.jpg"/>
+      <description>Voddie Baucham on John 19:28–38. Hillview Baptist Church, Lusaka, Zambia. Series: Hillview Gospel of John exposition (no playlist; mostly Pastor Mwindula Mbewe). Preached 2023-08-06. Full service recording; skip ahead to the sermon.</description>
+      <kabod:partNumber>151</kabod:partNumber>
+      <kabod:speaker>Voddie Baucham</kabod:speaker>
+      <kabod:scripture>John 19:28–38</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="19" startV="28" endCh="19" endV="38"/>
+    </item>
+    <item>
+      <title>The Meaning of the Resurrection</title>
+      <pubDate>Sun, 21 Apr 2019 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-apologia-0AfPLyIaroo</guid>
+      <enclosure url="https://cdn.simplecast.com/audio/1186fae9-c53d-49ee-9676-b914426bf45f/episodes/a5832349-5081-4f6f-b533-74d921878701/audio/ec8c3a04-8492-453a-8de2-ad49b142f3c1/default_tc.mp3?aid=rss_feed&amp;feed=73rxH5i9" type="audio/mpeg" length="59223723"/>
+      <itunes:duration>1:01:35</itunes:duration>
+      <itunes:image href="https://i.ytimg.com/vi/0AfPLyIaroo/hqdefault.jpg"/>
+      <description>Jeff Durbin on John 20:1–18. Apologia Church, Tempe, Arizona. Preached 2019-04-21.</description>
+      <kabod:partNumber>152</kabod:partNumber>
+      <kabod:speaker>Jeff Durbin</kabod:speaker>
+      <kabod:scripture>John 20:1–18</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="20" startV="1" endCh="20" endV="18"/>
+    </item>
+    <item>
+      <title>I Have Seen the Lord</title>
+      <pubDate>Sun, 12 Apr 2009 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-dg-i-have-seen-the-lord</guid>
+      <enclosure url="https://audio.desiringgod.org/20090412-en-i-have-seen-the-lord.mp3" type="audio/mpeg" length="12781378"/>
+      <itunes:duration>0:41:33</itunes:duration>
+      <description>John Piper on John 20:1–23. Bethlehem Baptist Church, Minneapolis. Series: The Gospel of John (Desiring God). Preached 2009-04-12. Twenty centuries later, we can still see the truth of the Resurrection.</description>
+      <kabod:partNumber>153</kabod:partNumber>
+      <kabod:speaker>John Piper</kabod:speaker>
+      <kabod:scripture>John 20:1–23</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="20" startV="1" endCh="20" endV="23"/>
+      <kabod:transcriptUrl>https://www.desiringgod.org/messages/i-have-seen-the-lord</kabod:transcriptUrl>
+      <kabod:transcriptSelector>.message-transcript, .body-text, article</kabod:transcriptSelector>
+    </item>
+    <item>
+      <title>Believing, You May Have Life in His Name</title>
+      <pubDate>Sun, 09 Apr 2023 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">john-bethany-5e023710-d737-11ed-b173-71ad1a164774</guid>
+      <enclosure url="https://d2114hmso7dut1.cloudfront.net/customers/b644a1dc-9a80-11ec-9c45-0614187498c1/sites/b65149dc-9a80-11ec-b904-0614187498c1/files/5e023710-d737-11ed-b173-71ad1a164774/original/file.mp3" type="audio/mpeg" length="45302989"/>
+      <itunes:duration>0:47:11</itunes:duration>
+      <description>Paul Twiss on John 20. Bethany Bible Church, Thousand Oaks, California. Series: Easter (Bethany cross-year collection). Preached 2023-04-09. Easter sermon on John 20.</description>
+      <kabod:partNumber>154</kabod:partNumber>
+      <kabod:speaker>Paul Twiss</kabod:speaker>
+      <kabod:scripture>John 20</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="20" startV="1" endCh="20" endV="31"/>
+    </item>
+    <item>
+      <title>The Substance Of Our Faith</title>
+      <pubDate>Sun, 15 Oct 2023 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">yt:bqQ-I7n2dGI</guid>
+      <enclosure url="lofipod-yt://video/bqQ-I7n2dGI" type="audio/mp4"/>
+      <itunes:duration>0:46:21</itunes:duration>
+      <itunes:image href="https://i.ytimg.com/vi/bqQ-I7n2dGI/hqdefault.jpg"/>
+      <description>Voddie Baucham on John 20:24–30. Hillview Baptist Church, Lusaka, Zambia. Series: Hillview Gospel of John exposition (no playlist; mostly Pastor Mwindula Mbewe). Preached 2023-10-15.</description>
+      <kabod:partNumber>155</kabod:partNumber>
+      <kabod:speaker>Voddie Baucham</kabod:speaker>
+      <kabod:scripture>John 20:24–30</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="20" startV="24" endCh="20" endV="30"/>
+    </item>
+    <item>
+      <title>Failure Is Not Final</title>
+      <pubDate>Sun, 12 Nov 2023 00:00:00 GMT</pubDate>
+      <guid isPermaLink="false">yt:Yq9-wUKkP10</guid>
+      <enclosure url="lofipod-yt://video/Yq9-wUKkP10" type="audio/mp4"/>
+      <itunes:duration>1:54:48</itunes:duration>
+      <itunes:image href="https://i.ytimg.com/vi/Yq9-wUKkP10/hqdefault.jpg"/>
+      <description>Voddie Baucham on John 21:15–19. Hillview Baptist Church, Lusaka, Zambia. Series: Hillview Gospel of John exposition (no playlist; mostly Pastor Mwindula Mbewe). Preached 2023-11-12. Full service recording; skip ahead to the sermon.</description>
+      <kabod:partNumber>156</kabod:partNumber>
+      <kabod:speaker>Voddie Baucham</kabod:speaker>
+      <kabod:scripture>John 21:15–19</kabod:scripture>
+      <kabod:scriptureRef book="John" startCh="21" startV="15" endCh="21" endV="19"/>
+    </item>
+  </channel>
+</rss>
