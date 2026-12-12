@@ -47,9 +47,47 @@ data class SourceEntry(
      * the media notification get it too.
      */
     val channel: ChannelMeta? = null,
+    /**
+     * Built-in YouTube supplement: sermons the source posts only on its
+     * YouTube channel, merged into this feed after its own fetch (see
+     * [YouTubeSupplement]). Only code sets this — there is no user path
+     * for adding YouTube content, by design. Read by the
+     * [FeedFetcher.SQUARESPACE_BLOG] path only (its one user, Agape);
+     * an RSS source would ignore it.
+     */
+    val youtube: YouTubeSupplement? = null,
 ) : CatalogItem {
     override val id: String get() = feedUrl
 }
+
+/**
+ * A church whose website archive stops short while its YouTube channel
+ * keeps going (Agape: archive ends 2024-11, YouTube runs on). The feed's
+ * own fetcher stays the source of truth; YouTube items are layered on top
+ * as `lofipod-yt://` episodes, and an archive MP3 always wins over a
+ * YouTube copy of the same sermon
+ * ([com.lofipod.app.parser.YouTubeSupplementFetcher]).
+ *
+ * Two inputs, because they fail differently:
+ *  - [backlogAsset]: a bundled, curated JSON list of the YouTube-only
+ *    sermons known at build time (tools/build-agape-youtube.py). Works
+ *    offline and has no length cap. Its items are history, never "new".
+ *  - The channel's public Atom feed, read on each refresh for uploads
+ *    after the backlog was cut. It only lists the 15 newest uploads, and
+ *    its failure never fails the feed's refresh.
+ */
+data class YouTubeSupplement(
+    /** `UC…` channel id; its `channel_id=` Atom feed is the fallback. */
+    val channelId: String,
+    /**
+     * Playlist whose Atom feed is read first — the channel's long-form
+     * uploads playlist (`UULF…`), which leaves Shorts out. Null = the
+     * channel feed only.
+     */
+    val feedPlaylistId: String? = null,
+    /** Asset path of the bundled backlog, e.g. `youtube/agape-youtube.json`. */
+    val backlogAsset: String? = null,
+)
 
 /**
  * Which on-device fetcher reads a [SourceEntry]. Each kind carries its own

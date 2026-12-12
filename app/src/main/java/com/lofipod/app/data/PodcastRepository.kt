@@ -12,6 +12,10 @@ import com.lofipod.app.parser.RssParser
 import com.lofipod.app.parser.SourceEntry
 import com.lofipod.app.parser.SourcesFileParser
 import com.lofipod.app.parser.SquarespaceBlogFetcher
+import com.lofipod.app.parser.YouTubeSermonMapper
+import com.lofipod.app.parser.YouTubeSupplement
+import com.lofipod.app.parser.YouTubeSupplementFetcher
+import com.lofipod.app.youtube.YtUri
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -521,46 +525,210 @@ class PodcastRepository(
      * after one page instead of after twenty, and a walk cut short by the
      * timeout or process death keeps what it read — the resume offset rides
      * along in the persisted validators.
+     *
+     * A source with a [SourceEntry.youtube] supplement also gets its
+     * YouTube-only sermons, in two commits around the walk:
+     *  - the bundled backlog BEFORE it (historical; offline-safe, so a
+     *    first run without network, or a first walk cut off by the
+     *    timeout, still shows them);
+     *  - the live Atom feed AFTER it, on every outcome — UNCHANGED (the
+     *    steady state: Agape's archive is frozen), UPDATED, or a walk that
+     *    threw — because dedupe against the archive needs the walk's
+     *    result. Its failure never fails the refresh.
+     *
+     * Every commit writes the composite fetcherState
+     * ([YouTubeSupplementFetcher.encodeState]): the walk's sink carries the
+     * YouTube half forward and the YouTube commits carry the walk half and
+     * the head fingerprint — dropping either would re-walk the head, or
+     * lose the feed's validators, on every refresh.
      */
     private suspend fun fetchSquarespace(src: SourceEntry): Podcast {
         val url = src.feedUrl
         val start = _podcasts.value[url]
         val v0 = if (start != null) validators[url] else null
+        val yt = src.youtube
+        val ytState0 = yt?.let { YouTubeSupplementFetcher.decodeState(v0?.fetcherState) }
+        val backlog = yt?.backlogAsset?.let { youTubeBacklog(url, it) }.orEmpty()
+        if (backlog.isNotEmpty()) {
+            commit(
+                fresh = youTubeFresh(src, _podcasts.value[url], backlog),
+                previous = _podcasts.value[url],
+                newV = validators[url] ?: FeedDiskCache.Validators(),
+                historical = true,
+            )
+        }
+        // "History" means archive posts: YouTube items alone (an earlier
+        // first run that was offline) must not make the walk treat its
+        // first real read as fresh publications and badge 20 sermons "new".
+        val hasArchive = start?.episodes?.any { !YtUri.isYouTube(it.audioUrl) } == true
         val known = HashSet<String>()
         start?.episodes?.forEach { known += it.guid }
         var headFingerprint = v0?.bodySha256
-        val outcome = SquarespaceBlogFetcher.walk(
-            http = http,
-            feedUrl = url,
-            initialState = SquarespaceBlogFetcher.WalkState.decode(v0?.fetcherState),
-            hasHistory = start != null,
-            previousHeadFingerprint = v0?.bodySha256,
-            isKnown = { it in known },
-        ) { page, state, historical, fingerprint ->
-            if (fingerprint != null) headFingerprint = fingerprint
-            val fresh = Podcast(
+        var walkError: Exception? = null
+        val outcome = try {
+            SquarespaceBlogFetcher.walk(
+                http = http,
                 feedUrl = url,
-                title = page.siteTitle ?: url,
-                author = null,
-                description = null,
-                artworkUrl = page.siteLogoUrl,
-                episodes = page.episodes,
-            )
-            commit(
-                fresh = applySourceOverrides(src, fresh),
-                previous = _podcasts.value[url],
-                newV = FeedDiskCache.Validators(
-                    bodySha256 = headFingerprint,
-                    fetcherState = state.encode(),
-                ),
-                historical = historical,
-            )
-            page.episodes.forEach { known += it.guid }
+                initialState = SquarespaceBlogFetcher.WalkState.decode(v0?.fetcherState),
+                hasHistory = hasArchive,
+                previousHeadFingerprint = v0?.bodySha256,
+                isKnown = { it in known },
+            ) { page, state, historical, fingerprint ->
+                if (fingerprint != null) headFingerprint = fingerprint
+                val fresh = Podcast(
+                    feedUrl = url,
+                    title = page.siteTitle ?: url,
+                    author = null,
+                    description = null,
+                    artworkUrl = page.siteLogoUrl,
+                    episodes = page.episodes,
+                )
+                commit(
+                    fresh = applySourceOverrides(src, fresh),
+                    previous = _podcasts.value[url],
+                    newV = FeedDiskCache.Validators(
+                        bodySha256 = headFingerprint,
+                        fetcherState = if (ytState0 == null) state.encode()
+                        else YouTubeSupplementFetcher.encodeState(state, ytState0),
+                    ),
+                    historical = historical,
+                )
+                page.episodes.forEach { known += it.guid }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (yt == null) throw e
+            walkError = e
+            null
         }
+        if (yt != null) {
+            mergeYouTubeLive(
+                src = src,
+                supplement = yt,
+                backlogIds = backlog.mapNotNullTo(HashSet()) { YtUri.videoIdOf(it.audioUrl) },
+                // No archive read yet = this is effectively the feed's first
+                // fetch: like any first fetch, nothing is badged "new".
+                historical = !hasArchive,
+            )
+        }
+        // The archive's failure is still the refresh's failure (status chip,
+        // diagnostics); the backlog and live items are already published.
+        walkError?.let { throw it }
         if (outcome == SquarespaceBlogFetcher.WalkOutcome.UNCHANGED && start != null) {
-            return publishOverrides(src, start)
+            return publishOverrides(src, _podcasts.value[url] ?: start)
         }
         return _podcasts.value[url] ?: error("No playable posts at $url")
+    }
+
+    /**
+     * The live step of a YouTube supplement: conditional GET of the
+     * channel's Atom feed (own short timeout inside the source's budget),
+     * then one commit that adds new live sermons and prunes live ones the
+     * archive now carries ([YouTubeSupplementFetcher.planLive]). A feed
+     * failure is logged and skipped — pruning still runs against the
+     * fresh archive. Only the outer cancellation (the source's timeout)
+     * propagates.
+     */
+    private suspend fun mergeYouTubeLive(
+        src: SourceEntry,
+        supplement: YouTubeSupplement,
+        backlogIds: Set<String>,
+        historical: Boolean,
+    ) {
+        val url = src.feedUrl
+        val current = _podcasts.value[url]
+        // Validators only mean something alongside the content they validate.
+        val v = if (current != null) validators[url] else null
+        val ytState = YouTubeSupplementFetcher.decodeState(v?.fetcherState)
+        val live: YouTubeSupplementFetcher.LiveResult? = try {
+            withTimeoutOrNull(YOUTUBE_FEED_TIMEOUT_MS) {
+                YouTubeSupplementFetcher.fetchLive(http, supplement, ytState, conditional = current != null)
+            } ?: run {
+                AppDiagnostics.recordFeedFailure(
+                    YouTubeSupplementFetcher.feedUrls(supplement).first(),
+                    "YouTube feed timed out after ${YOUTUBE_FEED_TIMEOUT_MS / 1000}s",
+                )
+                null
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            System.err.println("YouTube feed failed for $url -> ${e.message}")
+            AppDiagnostics.recordFeedFailure(
+                YouTubeSupplementFetcher.feedUrls(supplement).first(),
+                "YouTube feed: ${e.message ?: e.javaClass.simpleName}",
+            )
+            null
+        }
+        val entries = live as? YouTubeSupplementFetcher.LiveResult.Entries
+        val mapped = entries?.entries?.map { YouTubeSermonMapper.fromFeedEntry(url, it) }.orEmpty()
+        val plan = YouTubeSupplementFetcher.planLive(
+            current = current?.episodes.orEmpty(),
+            live = mapped,
+            backlogIds = backlogIds,
+            nowMs = System.currentTimeMillis(),
+        )
+        val newYt = entries?.let {
+            YouTubeSupplementFetcher.FeedState(feedUrl = it.feedUrl, etag = it.etag, lastModified = it.lastModified)
+        } ?: ytState
+        val base = validators[url] ?: FeedDiskCache.Validators()
+        val newV = base.copy(
+            fetcherState = YouTubeSupplementFetcher.encodeState(
+                SquarespaceBlogFetcher.WalkState.decode(base.fetcherState),
+                newYt,
+            ),
+        )
+        if (plan.add.isEmpty() && plan.drop.isEmpty() && (current == null || newV == validators[url])) return
+        commit(
+            fresh = youTubeFresh(src, current, plan.add),
+            previous = current,
+            newV = newV,
+            historical = historical,
+            dropGuids = plan.drop,
+        )
+    }
+
+    /**
+     * A fresh [Podcast] carrying [episodes] for a YouTube commit. Channel
+     * fields come from the published copy: the history merge returns
+     * `fresh.copy(episodes = …)`, so a bare Podcast here would replace the
+     * site's title and artwork.
+     */
+    private fun youTubeFresh(src: SourceEntry, current: Podcast?, episodes: List<Episode>): Podcast =
+        applySourceOverrides(
+            src,
+            Podcast(
+                feedUrl = src.feedUrl,
+                title = current?.title ?: src.displayName ?: src.feedUrl,
+                author = current?.author,
+                description = current?.description,
+                artworkUrl = current?.artworkUrl,
+                episodes = episodes,
+            ),
+        )
+
+    /** Parsed backlog assets, keyed by "feedUrl|asset" — read once per process. */
+    private val youTubeBacklogs = ConcurrentHashMap<String, List<Episode>>()
+
+    /**
+     * The bundled YouTube backlog [asset] as episodes of [feedUrl]. A
+     * missing or broken asset is logged and yields nothing (not cached, so
+     * it's retried next refresh) — it must never fail the archive refresh.
+     */
+    private fun youTubeBacklog(feedUrl: String, asset: String): List<Episode> {
+        val key = "$feedUrl|$asset"
+        youTubeBacklogs[key]?.let { return it }
+        return try {
+            val json = context.assets.open(asset).use { it.readBytes().toString(Charsets.UTF_8) }
+            YouTubeSermonMapper.parseBacklog(json)
+                .map { YouTubeSermonMapper.fromBacklog(feedUrl, it) }
+                .also { youTubeBacklogs[key] = it }
+        } catch (e: Exception) {
+            System.err.println("YouTube backlog $asset unreadable: ${e.message}")
+            AppDiagnostics.recordOther("youtube_backlog", "$asset: ${e.message ?: e.javaClass.simpleName}")
+            emptyList()
+        }
     }
 
     /**
@@ -568,15 +736,23 @@ class PodcastRepository(
      * tagging only as far as something actually changed. Deliberately not
      * suspending: once a merge is computed, publish and disk write happen
      * together, never torn apart by a cancellation in between.
+     *
+     * [dropGuids] are removed from the history before the merge — the one
+     * way an episode ever leaves a feed's history (a live YouTube copy of a
+     * sermon the archive now has). The result is still compared against the
+     * untouched [previous], so a removal alone counts as a change.
      */
     private fun commit(
         fresh: Podcast,
         previous: Podcast?,
         newV: FeedDiskCache.Validators,
         historical: Boolean,
+        dropGuids: Set<String> = emptySet(),
     ): Podcast {
         val url = fresh.feedUrl
-        val merge = mergeWithCachedHistory(fresh, previous, historical, System.currentTimeMillis())
+        val history = if (dropGuids.isEmpty() || previous == null) previous
+        else previous.copy(episodes = previous.episodes.filter { it.guid !in dropGuids })
+        val merge = mergeWithCachedHistory(fresh, history, historical, System.currentTimeMillis())
         val merged = merge.podcast
         val contentChanged = merged != previous
         val oldV = validators[url]
@@ -906,6 +1082,14 @@ class PodcastRepository(
 
         /** Parallel cache-file decodes during [hydrateFromDisk]. */
         private const val HYDRATE_PARALLELISM = 3
+
+        /**
+         * Budget for a YouTube supplement's live Atom feed (all candidate
+         * URLs together), inside the source's own fetch budget. The feed
+         * is ~20 KB; anything slower is a stalled connection, and the
+         * archive refresh it rides on must not wait for it.
+         */
+        private const val YOUTUBE_FEED_TIMEOUT_MS = 15_000L
 
         private const val PREFS_NAME = "feed_repository"
         private const val KEY_TAG_PENDING = "scripture_tag_pending_feeds"

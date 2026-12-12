@@ -221,4 +221,5 @@ dependencies {
     // these tests resolve to AGP's throwing stubs, so keep tests to code
     // that doesn't touch the framework (org.json included).
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }
