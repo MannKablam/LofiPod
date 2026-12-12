@@ -109,6 +109,13 @@ queue + Undo, immersive enter/exit, Agape list + guest labels, deferred
 stream->file handoff. Not verifiable here: audio quality by ear, the
 real car's caller identity (diagnostics will show it), FeedRefreshWorker.
 
+**CI**
+- `android-actions/setup-android@v3` installs the legacy `tools` package
+  by default; Google stopped serving it in 2026, so the SDK step failed
+  before anything compiled (the first v0.11.6 release run and every dev
+  debug build since 0ab2633). Both workflows now ask for
+  `platform-tools` only. Old commit-footer lines removed from this log.
+
 ## v0.11.5-dev — End-wedge watchdog arm: episodes END even when the pipeline won't say so (2026-07-23)
 
 Third strike on the field report that outlived two fixes: on the real
