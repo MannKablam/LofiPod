@@ -3064,8 +3064,6 @@ Files affected:
 - `app/src/main/java/com/lofipod/app/audio/EqAudioProcessor.kt`
   (`isPhaseModeLinear()` getter)
 
-ai_contamination: true # claude opus 4.7
-
 ## Audio-thread hardening: wake lock + speed-aware PerfHint + re-elevation + TID swap
 
 Pest-control sweep against the screen-off-DSP-chop pattern reported on
@@ -3128,8 +3126,6 @@ Files affected:
   mirror writes; the rest of this file's changes land in the
   state-machine commit)
 
-ai_contamination: true # claude opus 4.7
-
 ## Playback state-machine: autoplay-flag leak + already-downloaded handoff misfire
 
 Two narrow defects in the playback startup path observed during the
@@ -3173,8 +3169,6 @@ the in-memory state agrees.
 Files affected:
 - `app/src/main/java/com/lofipod/app/player/PlayerController.kt`
 
-ai_contamination: true # claude opus 4.7
-
 ## EqScreen layout polish: tooltip-hint + reference-menu collapse
 
 Two UX cleanups on Audio Fine-tuning, both followups to the v0.7.3
@@ -3209,8 +3203,6 @@ of one tap. Acceptable because:
 Order in the dropdown matches the previous body order: plain-language
 guide first (gentlest entry), audiophile spec second, live diagnostics
 third.
-
-ai_contamination: true # claude opus 4.7
 
 ## EQ tooltips + Settings discoverability for the lofi notes
 
@@ -3260,8 +3252,6 @@ without first having to land on the audiophile-flavored page.
 Both new entry points wire to the same `lofiNotes` route added in the
 previous entry. Cross-links between the two notes screens still work as
 before.
-
-ai_contamination: true # claude opus 4.7
 
 ## Non-audiophile Lofi notes: plain-language companion to the spec page
 
@@ -3340,8 +3330,6 @@ fix is probably renaming the Settings entry to something more inviting
 ("Notes about audio") with both pages exposed equally; left for a
 future pass.
 
-ai_contamination: true # claude opus 4.7
-
 ## Performance Hint API + audio-thread priority diagnostics
 
 Two more upstream attacks on the same scheduling-jitter problem v0.7.0
@@ -3408,8 +3396,6 @@ read "perf_hint = active, target = ~23 ms / buffer" and "thread_priority
 max stays bounded vs. spikes will be the empirical test of whether the
 hint is actually moving the needle.
 
-ai_contamination: true # claude opus 4.7
-
 ## Battery-optimization opt-out prompt in Settings
 
 Followup to v0.7.0's playback-hang fix. The buffer expansion + watchdog
@@ -3442,8 +3428,6 @@ For the primary user this is zero-impact (already unrestricted, manual fix
 didn't move the needle for the 2x hang — that was the buffer/watchdog
 issue, fixed in v0.7.0). The value is for sideload recipients on stock
 Android 12+ and especially on aggressive-Doze vendor skins.
-
-ai_contamination: true # claude opus 4.7
 
 ## Playback hang at 2x: bigger AudioTrack buffer + harder watchdog flush
 
@@ -3509,8 +3493,6 @@ means the renderer chain is wedged.
 `triggerStallRecovery` extracted as a shared helper so both arms
 emit the same UI/diagnostics surface.
 
-ai_contamination: true # claude opus 4.7
-
 ## Episode size readout: simpler format + bottom-right placement
 
 Two refinements on v0.6.23's `s=Nmb; d=Nmb` design:
@@ -3530,8 +3512,6 @@ from `previewData.episode` in preview mode and via
 `episode_state -> repo.cached(feedUrl) -> Episode` for live. Refreshes
 on track transitions + live ⇄ preview swap. Hidden when the feed
 didn't publish an enclosure length.
-
-ai_contamination: true # claude opus 4.7
 
 ## Episode size readout + stale APK cache cleanup
 
@@ -3561,8 +3541,6 @@ is mid-install when this fires), deletes everything else. Idempotent.
 Combined with the v0.6.22 orphan sweep on `episode_audio/`, app data
 should now stay roughly proportional to actually-downloaded
 episodes + one current update APK at most.
-
-ai_contamination: true # claude opus 4.7
 
 ## Mid-playback handoff to local file + orphan sweep + audiophile reflow
 
@@ -3602,8 +3580,6 @@ they re-wrap to actual device width) while preserving indented
 blocks (the signal-chain ASCII art, latency math) by detecting
 leading-2-spaces lines and leaving those paragraphs verbatim.
 
-ai_contamination: true # claude opus 4.7
-
 ## Fix: completedFile() saw stale empty StateFlow on cold start
 
 User report: 2x on a downloaded episode hit "waiting on network"
@@ -3638,8 +3614,6 @@ separate "swap MediaItem mid-playback" feature; would cause a brief
 audible interruption when swapping. Hold off until we see if it
 matters in practice.)
 
-ai_contamination: true # claude opus 4.7
-
 ## Stall watchdog: tighter, surfaced to the UI, snackbar feedback
 
 User report: at 2x on a downloaded episode the cycling-position
@@ -3673,8 +3647,6 @@ Three fixes:
 `isStalled` across calls — without that, a routine
 `onIsPlayingChanged` after a stall recovery would silently flip
 `isStalled` back to its default mid-recovery.
-
-ai_contamination: true # claude opus 4.7
 
 ## Text settings + bundled Garamonds (EB + Cormorant)
 
@@ -3723,8 +3695,6 @@ removed that explicitly in v0.6.17 and the OFL doesn't need it.
 **Commercial use is fine** — OFL only prohibits selling the font
 as a font product, not bundling it in software.
 
-ai_contamination: true # claude opus 4.7
-
 ## UI roundup: Tune icon, MyLists tab hearts, history filter, tab fullscreen
 
 Five small UX cleanups shipped together:
@@ -3770,8 +3740,6 @@ ship a transcript URL in their kabod metadata. Surfacing an empty
 is now driven by `episode_kabod.transcriptUrl` non-blank, falling
 back to a 2-tab strip (Notes / Details) otherwise.
 
-ai_contamination: true # claude opus 4.7
-
 ## EqScreen header links + watchdog visibility + drop the pixel font
 
 Three small UX cleanups bundled:
@@ -3816,8 +3784,6 @@ watchdog). The ~6.4 ms minimum-phase / ~52 ms linear-phase chain
 latency numbers are unchanged — those are EQ-chain timings, not
 player buffer timings.
 
-ai_contamination: true # claude opus 4.7
-
 ## Stall watchdog: auto-flush when the renderer cycles its last decoded buffer
 
 User correction on the v0.6.15 buffer-bump theory: the episodes
@@ -3849,8 +3815,6 @@ Add a stall watchdog to PlayerController:
 10 s threshold chosen because the cycling cycles were ~5 s of decoded
 buffer; by 10 s of no-max-advance we're confidently in stall
 territory and not just buffering.
-
-ai_contamination: true # claude opus 4.7
 
 ## Playback robustness: bigger buffers + snackbar feedback on stuck taps
 
@@ -3905,8 +3869,6 @@ slowness expressed during a seek. Larger buffer reduces (1)/(2) and
 shortens (3) in cases where the seek target falls within an already-
 loaded range.
 
-ai_contamination: true # claude opus 4.7
-
 ## EqScreen: thumb-only band sliders + "Audio Fine-tuning" title
 
 User report: scrolling up/down the EQ screen kept catching slider tracks
@@ -3940,8 +3902,6 @@ useful and accidental drag isn't a problem.
 Bonus: TopBar title renamed from "Audio" to "Audio Fine-tuning" so
 the screen's purpose reads more clearly from the navigation bar.
 
-ai_contamination: true # claude opus 4.7
-
 ## EqScreen: bottom Hold-to-A/B mirror under the band sliders
 
 The existing Hold-to-A/B button sits up top (under the master "Audio
@@ -3956,8 +3916,6 @@ chain (DC blocker → biquad/FIR EQ → master gain → 2x oversample →
 look-ahead limiter → dither → int16 truncation), release restores.
 Same disabled state when the master toggle is off, same haptic + the
 same telemetry events.
-
-ai_contamination: true # claude opus 4.7
 
 ## EQ reshape: podcast owns the EQ; episode override is the one branch point
 
@@ -3995,8 +3953,6 @@ column is repurposed as the podcast's primary EQ store; the
 marked deprecated and unread (kept on the schema for backup
 round-trip compat). The `episode_state.eqBandsCsvOverride` column,
 briefly deprecated in v0.6.11, is now back as the override layer.
-
-ai_contamination: true # claude opus 4.7
 
 ## EQ override moves from per-episode to per-podcast
 
@@ -4040,8 +3996,6 @@ Behavior change: the user's existing per-episode override gets promoted
 to the podcast level on first launch of v0.6.11. From then on every
 episode of that podcast plays through the override.
 
-ai_contamination: true # claude opus 4.7
-
 ## Nav cleanup: back from miniplayer-launched player goes to natural parent
 
 User report: navigating catalog -> episodes -> player -> settings ->
@@ -4072,8 +4026,6 @@ with audio resumed but player never opened). Helper falls through to
 a plain `navigate("player")`, accepting that back goes to whatever
 the user was on. Reasonable since there's no "natural parent" to
 infer.
-
-ai_contamination: true # claude opus 4.7
 
 ## v0.6.9 — Ditch Media3's offline framework; OkHttp downloader from scratch
 
@@ -4132,8 +4084,6 @@ Media3's offline framework entirely. v0.6.9 does that.
   which seeks the partial file with a Range header and resumes from
   the saved byte offset.
 
-ai_contamination: true # claude opus 4.7
-
 ## Fix: download progress poll — UI sees real-time bytes, not frozen 0%
 
 User on v0.6.7: "downloads still do not work. Manual download appears
@@ -4166,8 +4116,6 @@ on Download values (Media3 has no equals override), so any
 progress-field difference yields a structurally-different map and
 triggers Compose recomposition end-to-end.
 
-ai_contamination: true # claude opus 4.7
-
 ## Fix: APK update integrity — temp-file + atomic rename + ZIP magic check
 
 User reported "app will not download. 'there's a problem with the app
@@ -4197,8 +4145,6 @@ Fix:
 The user's stuck v0.6.6 cache is at `lofipod-40.apk`; v0.6.7 uses
 cache key `lofipod-41.apk`, so it's a clean download path. From v0.6.7
 forward, every update is integrity-checked end-to-end.
-
-ai_contamination: true # claude opus 4.7
 
 ## Fix: auto-download fires immediately at play time, not deferred
 
@@ -4230,8 +4176,6 @@ and the orphan-sweep on connect handles legacy rows from before this
 fix. STATE_FAILED treatment is new: a previously-failed auto-download
 gets a fresh attempt on replay rather than silently staying broken.
 
-ai_contamination: true # claude opus 4.7
-
 ## Fix: downloads stuck in STATE_QUEUED — call `resumeDownloads()` at startup
 
 Root cause of the long-standing "downloads don't actually download" bug
@@ -4253,8 +4197,6 @@ manager's lifetime — subsequent `addDownload()` calls auto-start once
 is alive). No service re-introduction needed, so the
 `ForegroundServiceStartNotAllowedException` crash that drove the v0.6.4
 manifest change stays gone.
-
-ai_contamination: true # claude opus 4.7
 
 ## DSP polish: 128-tap oversampler FIR + Kaiser-windowed linear-phase kernel
 
@@ -4286,8 +4228,6 @@ Latency / spec text propagated everywhere the old numbers appeared:
 `AudiophileNotesScreen`, `EqScreen`, `EqAudioProcessor`, `LinearPhaseEq`,
 `Settings`, `PlaybackService`. The audio diagnostics screen reads
 `firTaps` from telemetry so it picks up the new value automatically.
-
-ai_contamination: true # claude opus 4.7
 
 ## v0.6.4 — XML rescue + chapter-level Bible index + AppDiagnostics screen
 
@@ -4352,8 +4292,6 @@ subsystem can't push out signal from quiet ones. New
 copy-to-clipboard per category. Settings -> "App diagnostics
 (bugs)" entry routes here. Lets a user with a misbehaving build
 capture concrete data rather than "it didn't work."
-
-ai_contamination: true # claude opus 4.7
 
 ## v0.6.0 — Canonical Bible index + scripture-aware smart-queue
 
@@ -4428,8 +4366,6 @@ the Major Prophets, scarlet for the Gospels, Pentecost yellow for
 Acts, violet for the Pauline epistles, deep purple for Revelation —
 without cloning Logos directly.
 
-ai_contamination: true # claude opus 4.7
-
 ## Feed loading: disk cache + per-feed timing + concurrency cap
 
 User report: "loading feeds is impossibly slow on Pixel 7. Pixel 8
@@ -4466,8 +4402,6 @@ most of the parallelism while reducing contention.
 `feed_disk_cache_hydrate` for the cache-side timing. Surfaced in
 the existing Startup section of the diagnostics screen so the user
 can capture which specific feed dominates on Pixel 7 vs Pixel 8.
-
-ai_contamination: true # claude opus 4.7
 
 ## Startup diagnostics + beep ducking redesign + defer auto-download until track-out
 
@@ -4534,8 +4468,6 @@ away — typically within seconds since the cache is mostly full
 already. Easier to live with than the broken "spinner forever"
 behaviour and avoids double-fetch.
 
-ai_contamination: true # claude opus 4.7
-
 ## Cold-start: defer download infra to first access; add 32h unfinished-auto sweep
 
 User report: "the app loads very slow on some devices to the point that
@@ -4582,8 +4514,6 @@ is older than `cutoffMs`. The `max()` clock catches both
 and de-dupes the results before iterating. New constant
 `AUTO_DOWNLOAD_UNFINISHED_TTL_MS = 32 h`. Rename of the existing
 `AUTO_DOWNLOAD_TTL_MS` to `AUTO_DOWNLOAD_FINISHED_TTL_MS` for clarity.
-
-ai_contamination: true # claude opus 4.7
 
 ## Auto-downloads expire 1h after the episode finishes playing
 
@@ -4671,8 +4601,6 @@ the index and continues).
 manifest as a hatch for re-introducing foreground download
 notifications later if needed) but no code path invokes it.
 
-ai_contamination: true # claude opus 4.7
-
 ## Quality-of-life: cold-start episode restore + scroll-to-now-playing + quieter beeps
 
 Three small but high-value UX improvements.
@@ -4700,8 +4628,6 @@ current-guid are settled. One-shot per screen instance (subsequent
 manual scrolls own the viewport). No-op if the current episode isn't
 in this feed's visible list (different feed, or archived and the
 filter excludes it).
-
-ai_contamination: true # claude opus 4.7
 
 ## DSP Phase C: linear-phase EQ via FFT overlap-add convolution
 
@@ -4771,8 +4697,6 @@ Known limitations:
   be inaudible at the default Q (~1.41) but worth verifying. Adding
   a Kaiser window is a one-line change if it's a problem.
 
-ai_contamination: true # claude opus 4.7
-
 ## Autoplay beep: drop volume from 0.85 -> 0.5 amplitude
 
 User feedback: confirmation beeps read too hot vs. typical podcast
@@ -4781,8 +4705,6 @@ loudness. Cut the synthesized-tone amplitude from 0.85 to 0.5 in
 peak, ~-4.6 dB. The square-wave character + 2.7 kHz fundamental are
 unchanged, so the piezo "alarm clock" timbre still cuts through
 speech; it just doesn't startle.
-
-ai_contamination: true # claude opus 4.7
 
 ## DSP Phase B2: Press-and-hold A/B bypass button on the EQ screen
 
@@ -4817,8 +4739,6 @@ Also documented in `AudiophileNotesScreen` under "Verifying the chain
 is live" — the by-ear method now sits alongside the by-telemetry
 method.
 
-ai_contamination: true # claude opus 4.7
-
 ## DSP Phase B4: Notes for audiophiles screen
 
 New static reference screen at route `audiophileNotes` (sibling to
@@ -4843,8 +4763,6 @@ back to `settings`, new `composable("audiophileNotes")` block in
 `AppNav`, new `onOpenAudiophileNotes` param on `SettingsScreen`, new
 `TextButton` link below the audio-diagnostics link in the Settings
 "Audio diagnostics" section.
-
-ai_contamination: true # claude opus 4.7
 
 ## DSP Phase B: DC blocker UI toggle + live level meters in Audio screen
 
@@ -4878,8 +4796,6 @@ decay, which is the right "no signal" UX.
 Phase B2 (bit-perfect bypass) and B4 (audiophile-notes page) still
 pending; Phase C unchanged.
 
-ai_contamination: true # claude opus 4.7
-
 ## Limiter window-max via monotonic deque + per-buffer processing-time telemetry
 
 Symptom that triggered this: with audio enhancement on and the phone in
@@ -4908,8 +4824,6 @@ under a new "Performance" section. Load factor near 0% = healthy
 headroom; approaching 100% = audio thread is saturated and underruns
 are imminent. The Performance section is the diagnostic surface for
 "is the chain still keeping up while the phone is in my pocket?"
-
-ai_contamination: true # claude opus 4.7
 
 ## Topical back-stack + autoplay direction + per-episode EQ override + piezo beeps + audio-diagnostics help
 
@@ -4992,8 +4906,6 @@ field on the screen, grouped by section. Long-press tooltips would have
 fought with the existing `SelectionContainer`, so a single help card
 sits above it instead.
 
-ai_contamination: true # claude opus 4.7
-
 ## Audio diagnostics: live readouts + breadcrumb event log + dedicated screen
 
 Settings → Audio diagnostics now has a full-screen view with:
@@ -5030,8 +4942,6 @@ renders the snapshot; `SettingsScreen` keeps its inline mini-panel and
 adds an "Open full audio diagnostics" button. Nav route
 `audioDiagnostics` added.
 
-ai_contamination: true # claude opus 4.7
-
 ## Oversampler cutoff fix — EQ presets audible again
 
 v0.4.9 shipped the Phase A audiophile chain with the oversampler's
@@ -5053,8 +4963,6 @@ Also corrected the docstring's claimed transition width (was off by
 behavior change; the rest of the Phase A chain (Float64 DSP, DC blocker,
 biquad cross-fade, look-ahead limiter, gated TPDF dither) is unchanged
 and was correct.
-
-ai_contamination: true # claude opus 4.7
 
 ## Audiophile-grade audio chain — Phase A (Float64, DC blocker, cross-fade, look-ahead limiter, 2x oversampling, gated dither)
 
@@ -5159,8 +5067,6 @@ MIT only; no GPL, no patent encumbrance.
 Phases B (UI toggles + meters + audiophile-notes page) and C
 (linear-phase convolution mode) still pending.
 
-ai_contamination: true # claude opus 4.7
-
 ## Audio enhancement no-playback fix + diagnostics panel
 
 The bug that's been around since pre-v0.4.0 is finally pinned: with the
@@ -5221,8 +5127,6 @@ verbose form.
 `SettingsScreen` signature changed: now takes a `PlayerController`
 parameter (passed through from `MainActivity`) so the diagnostics panel
 can read live player state.
-
-ai_contamination: true # claude opus 4.7
 
 ## Autoplay confirmation timer — phases 3 + 4 (countdown UI + BT intercept)
 
