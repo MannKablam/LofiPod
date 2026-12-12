@@ -31,6 +31,29 @@ object ChunkMath {
         return (endExclusive - position).coerceIn(0L, chunkSize)
     }
 
+    /**
+     * Where a download may continue its partial file, or 0 to start over.
+     *
+     * The persisted byte count lags the file: it is written on progress
+     * ticks, so a failure or a process kill leaves the file holding every
+     * byte written since the last tick. Requiring the two to be equal made
+     * resume practically unreachable. The file length is the truth, as long
+     * as the partial belongs to the same file:
+     *   - [rowTotal] (the persisted size) equals the fresh [freshTotal],
+     *     and that size is known;
+     *   - the file is at least as long as [rowBytes] (shorter means bytes
+     *     the row vouched for went missing) and shorter than the whole.
+     * The offset is aligned down to [alignment] (the write buffer), so a
+     * resume never continues from the middle of a write whose tail a kill
+     * may have lost; the caller truncates the file to it.
+     */
+    fun resumeOffset(rowBytes: Long, rowTotal: Long, fileLength: Long, freshTotal: Long, alignment: Long): Long {
+        require(alignment > 0) { "alignment must be positive" }
+        if (freshTotal <= 0L || rowTotal != freshTotal) return 0L
+        if (rowBytes < 0L || fileLength < rowBytes || fileLength >= freshTotal) return 0L
+        return fileLength - fileLength % alignment
+    }
+
     /** `Range` header value for [length] bytes at [position] (inclusive end). */
     fun rangeHeader(position: Long, length: Long): String {
         require(length > 0) { "length must be positive" }

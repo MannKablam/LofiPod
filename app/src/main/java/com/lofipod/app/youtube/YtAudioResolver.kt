@@ -31,6 +31,15 @@ interface YtAudioResolver {
     /** Drop everything (the default network changed: every URL is signed
      *  over the old IP). */
     fun clear()
+
+    /**
+     * googlevideo delivered bytes on a URL this resolver handed out for
+     * [videoId] — the counterpart of [invalidate], reported by the player's
+     * data source on the first byte after each YouTube open. Called on a
+     * Loader thread for every open, so implementations must be cheap and
+     * thread-safe. Default: nothing to learn.
+     */
+    fun reportDelivered(videoId: String) {}
 }
 
 /**
@@ -58,8 +67,9 @@ interface YtAudioResolver {
  * **Generation.** [clear] bumps a counter; a fetch that started before the
  * bump doesn't cache its result (the URL was signed for the old network).
  *
- * **Negative cache.** A terminal failure (anything but [YtError.Network])
- * is remembered for [NEGATIVE_TTL_MS], so the player's error, the inline
+ * **Negative cache.** A terminal failure (anything but the transient
+ * [YtError.Network] and [YtError.ServerError]) is remembered for
+ * [NEGATIVE_TTL_MS], so the player's error, the inline
  * auto-download and the deferred auto-download for the same play don't
  * each POST again for the same answer.
  */
@@ -168,6 +178,12 @@ class CachingYtAudioResolver(
         }
         health.onNetworkChanged()
         health.recordCacheCleared("network_change", dropped)
+    }
+
+    /** Stream-level health only: a delivered byte is what clears a
+     *  googlevideo refusal (see [YouTubeHealth.recordBytesDelivered]). */
+    override fun reportDelivered(videoId: String) {
+        health.recordBytesDelivered(videoId)
     }
 
     /** Test/diagnostic peek; never used on the hot path. */

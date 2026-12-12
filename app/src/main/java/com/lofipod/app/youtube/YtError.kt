@@ -11,6 +11,7 @@ enum class YtFailureKind {
     UNAVAILABLE,
     NOT_READY,
     EXTRACTION_BROKEN,
+    SERVER_ERROR,
 }
 
 /**
@@ -21,10 +22,11 @@ enum class YtFailureKind {
  * non-IOException there takes Media3's "unexpected exception loading
  * stream" path (UnexpectedLoaderException): never retried, and logged as a
  * crash-looking stack trace. As an IOException it reaches the
- * LoadErrorHandlingPolicy, which decides per kind: only [Network] is worth
- * the default retry ladder; every other kind is terminal for this attempt
- * ([isTerminal]) — retrying an age gate or a removed video just spends
- * more Innertube POSTs on the same answer.
+ * LoadErrorHandlingPolicy, which decides per kind: only the transient kinds
+ * ([Network], [ServerError]) are worth the default retry ladder; every
+ * other kind is terminal for this attempt ([isTerminal]) — retrying an age
+ * gate or a removed video just spends more Innertube POSTs on the same
+ * answer.
  *
  * [message] (the IOException message) is a technical one-liner for the
  * diagnostics log; [userMessage] is the short sentence a snackbar shows.
@@ -42,7 +44,9 @@ sealed class YtError(
     abstract val kind: YtFailureKind
     abstract val userMessage: String
 
-    /** False only for [Network]: a retry soon may well succeed. */
+    /** False only for the transient kinds ([Network], [ServerError]): a
+     *  retry soon may well succeed. A non-terminal error is never
+     *  negative-cached and never counts toward the circuit breaker. */
     open val isTerminal: Boolean get() = true
 
     /** Same error, with [extra] appended to the diagnostics detail. */
@@ -106,6 +110,19 @@ sealed class YtError(
         override val kind get() = YtFailureKind.EXTRACTION_BROKEN
         override val userMessage get() = "YouTube isn't serving this sermon right now. A LofiPod update may be needed."
         override fun withDetail(extra: String) = ExtractionBroken("$message; $extra", client, httpCode, cause)
+    }
+
+    /** The player endpoint (or googlevideo) kept answering 5xx through the
+     *  in-request retries: a YouTube-side incident, not a verdict about
+     *  this video or this client. Transient like [Network] — Media3 retries
+     *  it, the resolver doesn't negative-cache it, and it doesn't count
+     *  toward the breaker. */
+    class ServerError(detail: String, client: String? = null, httpCode: Int? = null) :
+        YtError(detail, client, httpCode) {
+        override val kind get() = YtFailureKind.SERVER_ERROR
+        override val userMessage get() = "YouTube is having trouble right now. Try again in a few minutes."
+        override val isTerminal get() = false
+        override fun withDetail(extra: String) = ServerError("$message; $extra", client, httpCode)
     }
 
     companion object {

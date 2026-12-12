@@ -128,4 +128,144 @@ class YouTubeHealthTest {
             health.lastFailure("SynthVid003", Long.MAX_VALUE)?.kind,
         )
     }
+    // --- stream-level refusals (googlevideo), kept apart from resolves ---
+
+    private fun refused(id: String) = health.recordStreamRefused(id, "download", 403)
+
+    @Test fun interleavedResolveSuccessesDoNotHideStreamRefusals() {
+        // What the app actually does in the googlevideo-only refusal mode:
+        // every POST succeeds, every stream is refused.
+        ok("SynthVid001"); refused("SynthVid001")
+        ok("SynthVid002"); refused("SynthVid002")
+        assertFalse(health.degraded.value)
+        ok("SynthVid003"); refused("SynthVid003")
+        assertTrue(health.degraded.value)
+        assertEquals(1, events.count { it.first == "yt_degraded_on" })
+        // A successful resolve can't disprove a stream refusal.
+        ok("SynthVid004")
+        assertTrue(health.degraded.value)
+        assertEquals("degraded", health.autoDownloadBlockReason("SynthVid004"))
+        assertEquals(0, events.count { it.first == "yt_degraded_off" })
+        // googlevideo delivering bytes does.
+        health.recordBytesDelivered("SynthVid004")
+        assertFalse(health.degraded.value)
+        assertEquals(1, events.count { it.first == "yt_degraded_off" })
+        assertNull(health.autoDownloadBlockReason("SynthVid001"))
+    }
+
+    @Test fun streamRefusalHoldsThatVideosAutoDownloadThroughASuccess() {
+        refused("SynthVid001")
+        ok("SynthVid001")
+        assertEquals("recent_stream_refused", health.autoDownloadBlockReason("SynthVid001"))
+        assertNull(health.autoDownloadBlockReason("SynthVid002"))
+        // Ages out with the window...
+        clock.addAndGet(YouTubeHealth.BREAKER_WINDOW_MS + 1)
+        assertNull(health.autoDownloadBlockReason("SynthVid001"))
+        // ...or is cleared by delivered bytes.
+        refused("SynthVid001")
+        health.recordBytesDelivered("SynthVid009")
+        assertNull(health.autoDownloadBlockReason("SynthVid001"))
+    }
+
+    @Test fun breakerOpenedByBothKindsNeedsBothSignalsToClose() {
+        broken("SynthVid001"); broken("SynthVid002"); broken("SynthVid003")
+        refused("SynthVid004"); refused("SynthVid005"); refused("SynthVid006")
+        assertTrue(health.degraded.value)
+        ok("SynthVid007")
+        assertTrue(health.degraded.value)
+        health.recordBytesDelivered("SynthVid007")
+        assertFalse(health.degraded.value)
+        assertEquals(1, events.count { it.first == "yt_degraded_off" })
+    }
+
+    @Test fun googlevideoRateLimitCooldownSurvivesResolveSuccess() {
+        health.recordStreamRateLimited("SynthVid001", "download")
+        assertEquals("stream_refused_cooldown", health.autoDownloadBlockReason("SynthVid002"))
+        assertEquals(YtFailureKind.REFUSED, health.lastFailure("SynthVid001", Long.MAX_VALUE)?.kind)
+        ok("SynthVid002")
+        assertEquals("stream_refused_cooldown", health.autoDownloadBlockReason("SynthVid002"))
+        // Logged once, however many retries hit it.
+        health.recordStreamRateLimited("SynthVid001", "play")
+        assertEquals(1, events.count { it.first == "yt_stream_refused" })
+        health.recordBytesDelivered("SynthVid002")
+        assertNull(health.autoDownloadBlockReason("SynthVid002"))
+        // A network change also ends it (the limit was on the old IP).
+        health.recordStreamRateLimited("SynthVid001", "download")
+        health.onNetworkChanged()
+        assertNull(health.autoDownloadBlockReason("SynthVid002"))
+        clock.addAndGet(1)
+        health.recordStreamRateLimited("SynthVid001", "download")
+        clock.addAndGet(YouTubeHealth.REFUSED_COOLDOWN_MS)
+        assertNull(health.autoDownloadBlockReason("SynthVid002"))
+    }
+
+    /** One "403 after some time" cycle: the URL delivered, then got a 403
+     *  and a (successful) re-resolve, as the player and downloader do. */
+    private fun workedThenRefused(id: String) {
+        health.recordBytesDelivered(id)
+        clock.addAndGet(60_000)
+        health.recordReresolve(id, "play", 403, attempt = 2)
+        ok(id)
+    }
+
+    @Test fun reresolveChurnAfterWorkingUrlsCountsAsStreamRefusal() {
+        for (id in listOf("SynthVid001", "SynthVid002", "SynthVid003")) {
+            // The first re-resolve only starts the record.
+            health.recordReresolve(id, "play", 403, attempt = 1)
+            ok(id)
+            repeat(YouTubeHealth.RERESOLVE_CHURN_LIMIT - 1) { workedThenRefused(id) }
+            assertNull(health.autoDownloadBlockReason(id))
+            workedThenRefused(id)
+            if (id != "SynthVid003") {
+                assertFalse(health.degraded.value)
+                assertEquals("recent_stream_refused", health.autoDownloadBlockReason(id))
+            }
+        }
+        assertTrue(health.degraded.value)
+        assertEquals("degraded", health.autoDownloadBlockReason("SynthVid009"))
+        assertEquals(3, events.count { it.first == "yt_stream_refused" })
+        // Bytes keep flowing in this mode, so they can't close it...
+        health.recordBytesDelivered("SynthVid009")
+        assertTrue(health.degraded.value)
+        // ...but once the churn has aged out of the window, they do.
+        clock.addAndGet(YouTubeHealth.BREAKER_WINDOW_MS + 1)
+        health.recordBytesDelivered("SynthVid009")
+        assertFalse(health.degraded.value)
+    }
+
+    @Test fun reresolvesWithoutDeliveredBytesAreNotChurn() {
+        // The hard-refusal run (403, re-resolve, 403, ...) is
+        // recordStreamRefused's to count, not the churn rule's.
+        repeat(10) { i ->
+            health.recordReresolve("SynthVid001", "download", 403, attempt = i + 1)
+            ok("SynthVid001")
+        }
+        assertNull(health.autoDownloadBlockReason("SynthVid001"))
+        assertEquals(0, events.count { it.first == "yt_stream_refused" })
+    }
+
+    @Test fun churnNeedsTheReresolvesWithinTheWindow() {
+        health.recordReresolve("SynthVid001", "play", 403, attempt = 1)
+        repeat(YouTubeHealth.RERESOLVE_CHURN_LIMIT * 2) {
+            health.recordBytesDelivered("SynthVid001")
+            clock.addAndGet(YouTubeHealth.RERESOLVE_CHURN_WINDOW_MS / (YouTubeHealth.RERESOLVE_CHURN_LIMIT - 1) + 1)
+            health.recordReresolve("SynthVid001", "play", 403, attempt = 2)
+        }
+        assertEquals(0, events.count { it.first == "yt_stream_refused" })
+    }
+
+    @Test fun deliveredBytesRetireThatVideosStreamFailure() {
+        health.recordStreamRateLimited("SynthVid001", "play")
+        refused("SynthVid002")
+        health.recordBytesDelivered("SynthVid001")
+        assertNull(health.lastFailure("SynthVid001", Long.MAX_VALUE))
+        // Another video's failure is not this delivery's to retire.
+        assertEquals(YtFailureKind.EXTRACTION_BROKEN, health.lastFailure("SynthVid002", Long.MAX_VALUE)?.kind)
+    }
+
+    @Test fun deliveredBytesWithNothingPendingAreANoOp() {
+        repeat(1_000) { health.recordBytesDelivered("SynthVid001") }
+        assertTrue(events.isEmpty())
+        assertFalse(health.degraded.value)
+    }
 }

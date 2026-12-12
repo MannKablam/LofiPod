@@ -115,6 +115,22 @@ class CachingYtAudioResolverTest {
         assertEquals(3, netCalls.get())
     }
 
+    @Test fun serverErrorIsNotNegativeCached() {
+        val calls = AtomicInteger()
+        val r = resolver { calls.incrementAndGet(); throw YtError.ServerError("player HTTP 503 on 3 tries", "visionos", 503) }
+        repeat(3) { runCatching { r.resolveBlocking("SynthVid001") } }
+        assertEquals(3, calls.get())
+    }
+
+    @Test fun successfulResolveKeepsStreamRefusalButDeliveredBytesClearIt() {
+        val r = resolver { audio(id = it) }
+        health.recordStreamRefused("SynthVid001", "play", 403)
+        r.resolveBlocking("SynthVid001")
+        assertEquals("recent_stream_refused", health.autoDownloadBlockReason("SynthVid001"))
+        r.reportDelivered("SynthVid001")
+        assertEquals(null, health.autoDownloadBlockReason("SynthVid001"))
+    }
+
     @Test fun nonYtErrorsAreClassified() {
         val r = resolver { throw java.net.SocketTimeoutException("timeout") }
         try {
