@@ -173,21 +173,37 @@ class PodcastRepository(
         val dc = diskCache ?: return
         val t0 = System.nanoTime()
         try {
-            val files = dc.cacheFiles()
+            // Smallest first, so most cards land in the first moments while
+            // the multi-MB feeds are still decoding.
+            val files = dc.cacheFiles().sortedBy { it.length() }
             // A few files decode in parallel: the cache is ~one JSON per
             // feed, the big ones several MB, and the refresh that follows
             // needs their validators before it can send conditional GETs.
             // Capped so the transient String + JSON trees of every feed
             // aren't all alive at once.
+            //
+            // Each feed is published the moment ITS file decodes. Publishing
+            // once at the end (awaitAll) held the whole catalog on the
+            // full-screen "Loading feeds (0 / N)" list until the slowest
+            // multi-MB file finished: 15-20 s on a cold start measured on
+            // the emulator, with every card already sitting on disk.
+            // [hydrateFromDisk] still completes only when every file is in,
+            // so callers that need the full set keep waiting for it.
             val sem = Semaphore(HYDRATE_PARALLELISM)
-            val entries = coroutineScope {
-                files.map { f -> async { sem.withPermit { dc.readFile(f) } } }.awaitAll()
-            }.filterNotNull()
-            for (e in entries) validators.putIfAbsent(e.podcast.feedUrl, e.validators)
-            val loaded = entries.associate { it.podcast.feedUrl to it.podcast }
-            // Anything already in memory came from a fetch or a pack load
-            // and is at least as fresh as disk — it wins.
-            if (loaded.isNotEmpty()) _podcasts.update { current -> loaded + current }
+            coroutineScope {
+                for (f in files) {
+                    launch {
+                        val e = sem.withPermit { dc.readFile(f) } ?: return@launch
+                        val url = e.podcast.feedUrl
+                        validators.putIfAbsent(url, e.validators)
+                        // Anything already in memory came from a fetch or a
+                        // pack load and is at least as fresh as disk — it wins.
+                        _podcasts.update { current ->
+                            if (current.containsKey(url)) current else current + (url to e.podcast)
+                        }
+                    }
+                }
+            }
         } finally {
             StartupTimings.record("feed_disk_cache_hydrate", t0)
         }
