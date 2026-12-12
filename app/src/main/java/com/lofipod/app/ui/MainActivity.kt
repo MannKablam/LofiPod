@@ -133,6 +133,24 @@ class MainActivity : ComponentActivity() {
         handleLaunchIntent(intent)
     }
 
+    /**
+     * App foreground (ON_START): refresh feeds if the last successful
+     * refresh is older than [com.lofipod.app.data.PodcastRepository.FOREGROUND_REFRESH_MAX_AGE_MS].
+     * This activity is singleTask with configChanges and the process stays
+     * alive under PlaybackService, so returning via the notification,
+     * recents or the car reuses the same activity + CatalogViewModel —
+     * whose one launch-time refresh could otherwise be days old. The
+     * repository's refresh is single-flight and runs on its own scope, so
+     * this joins (or is joined by) the catalog's launch refresh on a cold
+     * start rather than doubling it.
+     */
+    override fun onStart() {
+        super.onStart()
+        (application as com.lofipod.app.LofiPodApp).repo.refreshIfStale(
+            com.lofipod.app.data.PodcastRepository.FOREGROUND_REFRESH_MAX_AGE_MS
+        )
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         // Required so subsequent getIntent() calls reflect this one. Otherwise

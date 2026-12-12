@@ -215,4 +215,10 @@ dependencies {
     // convolution). Pulls in pl.edu.icm:JLargeArrays as a transitive,
     // also BSD-2.
     implementation("com.github.wendykierp:JTransforms:3.1")
+
+    // --- Local JVM unit tests (app/src/test) ---
+    // Plain JUnit 4 for pure-Kotlin logic (parsers). Android classes in
+    // these tests resolve to AGP's throwing stubs, so keep tests to code
+    // that doesn't touch the framework (org.json included).
+    testImplementation("junit:junit:4.13.2")
 }

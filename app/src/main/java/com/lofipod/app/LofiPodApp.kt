@@ -9,6 +9,7 @@ import com.lofipod.app.data.BackupWorker
 import com.lofipod.app.data.DownloadHolder
 import com.lofipod.app.data.LofiPodDownloader
 import com.lofipod.app.data.FeedDiskCache
+import com.lofipod.app.data.FeedRefreshWorker
 import com.lofipod.app.data.KabodAssetLoader
 import com.lofipod.app.data.PodcastRepository
 import com.lofipod.app.data.Settings
@@ -143,6 +144,10 @@ class LofiPodApp : Application() {
             scriptureDao = db.episodeScriptureDao(),
             kabodDao = db.episodeKabodDao(),
         )
+        // The hook receives only the episodes a fetch added or changed, and
+        // runs on the repository's own scope after the fetch released its
+        // network permit (v0.11.6 — it used to re-tag every episode of
+        // every feed inside the fetch's 60 s timeout).
         repo.afterFetchHook = { podcast -> scriptureIndexer.tagPodcast(podcast) }
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
@@ -152,16 +157,18 @@ class LofiPodApp : Application() {
             } catch (e: Exception) {
                 System.err.println("Scripture kabod-backfill failed: ${e.message}")
             }
-            // Tag any already-cached podcasts so the Bible index is
-            // populated even if the user hasn't refreshed since
-            // installing this version. Awaits disk hydration first; the
-            // afterFetchHook will tag any subsequent network refreshes.
+            // Full re-tag of every cached podcast ONLY when the tagger's
+            // rules changed since the last sweep (first launch of this
+            // version included); otherwise just the feeds whose tagging a
+            // process death interrupted. Used to be a full ~8k-episode
+            // regex pass on every launch, racing the launch refresh for
+            // Room's one write thread.
             try {
                 StartupTimings.phase("scripture_warm_tag") {
-                    repo.hydrateFromDisk()
-                    for (pod in repo.allCached()) {
-                        scriptureIndexer.tagPodcast(pod)
-                    }
+                    repo.runStartupTagSweep(
+                        rulesVersion = ScriptureIndexer.TAGGER_RULES_VERSION,
+                        onRulesChanged = { scriptureIndexer.retagAllRss() },
+                    )
                 }
             } catch (e: Exception) {
                 System.err.println("Scripture warm-tag failed: ${e.message}")
@@ -263,6 +270,9 @@ class LofiPodApp : Application() {
             val settings = Settings(this@LofiPodApp)
             BackupWorker.schedule(this@LofiPodApp, settings.backupIntervalHours.first())
             UpdateWorker.schedule(this@LofiPodApp, settings.updateAutoCheckEnabled.first())
+            // Periodic background feed refresh (every 6 h on a connected
+            // network) so new episodes arrive without opening the app.
+            FeedRefreshWorker.schedule(this@LofiPodApp)
         }
 
         // Install bundled Kabod Packs (idempotent — packs already in the DB

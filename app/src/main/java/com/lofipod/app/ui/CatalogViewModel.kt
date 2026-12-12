@@ -4,148 +4,128 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.lofipod.app.LofiPodApp
+import com.lofipod.app.data.PodcastRepository
 import com.lofipod.app.data.PodcastRepository.FeedStatus
 import com.lofipod.app.data.Sources
 import com.lofipod.app.data.model.Podcast
 import com.lofipod.app.parser.SourceEntry
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /**
  * Reads the podcast canon from [Sources.PODCASTS] (compiled in) and fetches each
  * feed. There is no in-app way to add or remove podcasts — by design.
+ *
+ * v0.11.6: a pure VIEW of [PodcastRepository]. The UI state is derived from
+ * the repository's observable podcasts + refresh state rather than from a
+ * snapshot this ViewModel took at the end of its own refresh, so:
+ *  - each feed's card updates the moment THAT feed lands (one slow host no
+ *    longer holds back every other feed's new episodes);
+ *  - refreshes started anywhere — app foreground, the periodic worker, a
+ *    long-press, a deep link — show up here, with the spinner and banner;
+ *  - a feed whose refresh failed keeps its cached card (plus an error
+ *    chip) instead of dropping out of the catalog until the next success.
  */
 class CatalogViewModel(app: Application) : AndroidViewModel(app) {
 
     private val repo = (app as LofiPodApp).repo
 
-    private val _state = MutableStateFlow(CatalogUiState())
-    val state: StateFlow<CatalogUiState> = _state.asStateFlow()
+    /** Disk hydration finished — until then an empty catalog means "not read yet", not "nothing cached". */
+    private val hydrated = MutableStateFlow(false)
+
+    val state: StateFlow<CatalogUiState> =
+        combine(repo.podcasts, repo.refreshState, hydrated) { pods, refresh, hyd ->
+            buildState(pods, refresh, hyd)
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, CatalogUiState(loading = true))
 
     init {
-        viewModelScope.launch { loadCanon(force = false) }
+        viewModelScope.launch {
+            repo.hydrateFromDisk()
+            hydrated.value = true
+        }
+        // Launch refresh. Joins one already in flight (the activity's
+        // foreground check usually started it a moment earlier).
+        repo.refreshAll()
     }
 
-    /** User-triggered refresh from the overflow menu. Forces a network round trip. */
+    /**
+     * User-triggered refresh (pull, overflow menu, retry, pack import).
+     * Single-flight in the repository: pulling again while a refresh runs
+     * joins it rather than stacking a second full refresh.
+     */
     fun refresh() {
-        viewModelScope.launch { loadCanon(force = true) }
+        repo.refreshAll(recordTimings = true)
     }
 
     /**
      * Refresh ONE feed — the catalog card's long-press action. Fetches
-     * just that source (network for RSS, asset re-parse for kabod://)
-     * and swaps its entry in [state] in place, leaving every other
-     * card and the global loading machinery untouched. [onResult]
-     * receives the fresh podcast, or null when the fetch failed, on
-     * the main dispatcher — the card's snackbar feedback hangs off it.
+     * just that source (network for RSS, asset re-parse for kabod://);
+     * the repository publishes the result, so the card, the Episodes list
+     * and autoplay all see it. [onResult] receives the fresh podcast, or
+     * null when the fetch failed, on the main dispatcher — the card's
+     * snackbar feedback hangs off it.
      */
     fun refreshOne(src: SourceEntry, onResult: (Podcast?) -> Unit = {}) {
         viewModelScope.launch {
-            val pod = try {
-                repo.fetchOne(src)
-            } catch (_: Exception) {
-                null
-            }
-            if (pod != null) {
-                _state.update { current ->
-                    val replaced = current.podcasts.map {
-                        if (it.feedUrl == pod.feedUrl) pod else it
-                    }
-                    current.copy(
-                        podcasts = if (replaced.any { it.feedUrl == pod.feedUrl }) replaced
-                        else replaced + pod
-                    )
-                }
-            }
-            onResult(pod)
+            onResult(repo.refreshOne(src))
         }
     }
 
-    /**
-     * Stale-while-revalidate. On any call (init or refresh), surface
-     * whatever the in-memory + disk caches hold IMMEDIATELY so the
-     * Catalog renders without waiting on the network. Then trigger a
-     * network refresh in the background and update the UI when each
-     * feed lands.
-     *
-     * The disk cache (populated by [PodcastRepository.diskCache] writes
-     * on each successful fetchOne) means a cold start renders the
-     * Catalog from disk in milliseconds — no more "loading feeds"
-     * stall while every RSS gets re-fetched, which on slower devices
-     * (Pixel 7 reports) was taking long enough to feel broken.
-     *
-     * [force] is now informational only — we always refresh, and the
-     * cached snapshot always shows first if non-empty. Kept as a param
-     * so the overflow-menu Refresh action explicitly says "refresh now"
-     * without changing behaviour.
-     */
-    private suspend fun loadCanon(force: Boolean) {
+    private fun buildState(
+        pods: Map<String, Podcast>,
+        refresh: PodcastRepository.RefreshState,
+        hydrated: Boolean,
+    ): CatalogUiState {
         val sources = Sources.ALL
-        if (sources.isEmpty()) {
-            _state.value = CatalogUiState()
-            return
-        }
-        // 1) Hydrate the in-memory cache from disk (idempotent — first
-        //    call reads the JSON files, subsequent calls are no-ops).
-        repo.hydrateFromDisk()
-        // 2) Surface whatever's cached right now. Even partial coverage
-        //    is better than blank: render what we have, mark loading
-        //    only for sources we don't have yet.
-        val cachedNow = sources.mapNotNull { repo.cached(it.feedUrl) }
-        if (cachedNow.isNotEmpty()) {
-            _state.value = CatalogUiState(
-                podcasts = cachedNow,
-                loading = cachedNow.size < sources.size,
-                feedProgress = sources.map { src ->
-                    val cached = repo.cached(src.feedUrl)
-                    FeedLoadStatus(
-                        source = src,
-                        status = if (cached != null) FeedStatus.OK else FeedStatus.LOADING,
-                        errorMessage = null,
-                    )
-                }
-            )
-        } else {
-            _state.value = CatalogUiState(
-                loading = true,
-                feedProgress = sources.map { FeedLoadStatus(it, FeedStatus.LOADING) }
+        val podcasts = sources.mapNotNull { pods[it.feedUrl] }
+        val progressSources = refresh.sources.ifEmpty { sources }
+        val feedProgress = progressSources.map { src ->
+            val st = refresh.statuses[src.feedUrl]
+            FeedLoadStatus(
+                source = src,
+                status = st?.status
+                    ?: if (pods.containsKey(src.feedUrl)) FeedStatus.OK else FeedStatus.LOADING,
+                errorMessage = st?.errorMessage,
             )
         }
-        // 3) Network refresh in the background. Updates per-feed status
-        //    as each one lands, replacing cached versions with fresh ones.
-        try {
-            val pods = repo.fetchFeeds(sources) { src, status, err ->
-                _state.update { current ->
-                    current.copy(
-                        feedProgress = current.feedProgress.map { fs ->
-                            if (fs.source.feedUrl == src.feedUrl) {
-                                fs.copy(status = status, errorMessage = err)
-                            } else fs
-                        }
-                    )
+        val feedErrors = buildMap {
+            for ((url, st) in refresh.statuses) {
+                if (st.status == FeedStatus.FAILED || st.status == FeedStatus.TIMEOUT) {
+                    put(url, st.errorMessage ?: "Refresh failed")
                 }
             }
-            _state.value = CatalogUiState(podcasts = pods)
-        } catch (e: Exception) {
-            // If we have cached content, keep showing it and surface the
-            // error in feedProgress instead of wiping the screen.
-            if (cachedNow.isNotEmpty()) {
-                _state.update { it.copy(loading = false, error = e.message) }
-            } else {
-                _state.value = CatalogUiState(error = e.message ?: "Failed to load")
-            }
         }
+        val nothingYet = podcasts.isEmpty()
+        return CatalogUiState(
+            // Cold start with nothing to show yet — the full-screen progress list.
+            loading = nothingYet && (!hydrated || refresh.refreshing || refresh.completedRuns == 0),
+            refreshing = refresh.refreshing,
+            feedProgress = feedProgress,
+            podcasts = podcasts,
+            error = if (nothingYet && hydrated && !refresh.refreshing && refresh.completedRuns > 0) {
+                "Couldn't load any feeds. Check the connection and retry."
+            } else null,
+            feedErrors = feedErrors,
+        )
     }
 }
 
 data class CatalogUiState(
+    /** Nothing cached yet and the first load is still running (full-screen progress). */
     val loading: Boolean = false,
+    /** A full refresh is in flight, however much is already cached — drives
+     *  pull-to-refresh and the "Refreshing feeds X / N" banner. */
+    val refreshing: Boolean = false,
     val feedProgress: List<FeedLoadStatus> = emptyList(),
     val podcasts: List<Podcast> = emptyList(),
-    val error: String? = null
+    val error: String? = null,
+    /** feedUrl -> message for feeds whose latest refresh attempt failed or
+     *  timed out; their cards keep the cached copy and show a small chip. */
+    val feedErrors: Map<String, String> = emptyMap(),
 )
 
 data class FeedLoadStatus(

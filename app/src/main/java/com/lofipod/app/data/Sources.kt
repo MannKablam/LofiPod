@@ -1,6 +1,8 @@
 package com.lofipod.app.data
 
 import com.lofipod.app.parser.CatalogItem
+import com.lofipod.app.parser.ChannelMeta
+import com.lofipod.app.parser.FeedFetcher
 import com.lofipod.app.parser.SourceEntry
 import com.lofipod.app.parser.SourceGroup
 
@@ -29,8 +31,41 @@ import com.lofipod.app.parser.SourceGroup
  *   Homeschool Made Simple              — podcastindex 277416
  *   The Briefing with Albert Mohler     — podcastindex 511163
  *   The Pour Over                       — podcastindex 4148603
+ *   Agape Baptist Church (Mebane NC)    — no podcast feed exists; see below
+ *
+ * Agape Baptist Church (added v0.11.6). No directory (Apple, Podcast Index,
+ * SermonAudio, Subsplash, …) lists a feed for this church, so the source is
+ * the church website's own sermon archive: a Squarespace blog collection at
+ * agapebc.org/sermons, read on-device through its `?format=json` pages by
+ * [com.lofipod.app.parser.SquarespaceBlogFetcher]. Provenance and limits,
+ * as surveyed 2026-12-11:
+ *   - 395 posts, 2019-11-17 (Mike Morrison's first posted sermon — the
+ *     archive starts there; he became Teaching Elder in Feb 2020) through
+ *     2024-11-03. 393 posts carry audio, 394 MP3s in all (the 2024-04-07
+ *     ordination post has two). Two 2021-04-11 posts have no audio.
+ *   - Guest preachers (Jake Rivers, Sean Haney, John Cornette and others,
+ *     ~35 sermons) are INCLUDED and labeled: each episode row shows a
+ *     "speaker · passage" byline.
+ *   - The website archive ends Nov 2024 (collection last updated Jan 2025).
+ *     Later sermons are posted only to the church's YouTube channel, which
+ *     the app cannot play (no extraction, no WebView). If the site resumes
+ *     posting, the fetcher picks new posts up automatically.
+ *   - The feedUrl is the collection's real RSS address, kept stable so
+ *     guid/feedUrl-keyed state survives a future switch to plain RSS; the
+ *     episode guids equal that RSS feed's `<guid>`s for the same reason.
+ *   - Artwork: the square YouTube channel avatar (the church logo on white);
+ *     the site's own logo is 480x389, not square.
  */
 object Sources {
+
+    /**
+     * Agape's square cover: the church's YouTube channel avatar (logo on
+     * white), at 900 px. HEAD-checked 2026-12-12 (200, image/jpeg). A `ytc/`
+     * URL changes if the channel ever swaps its avatar — if the art goes
+     * blank, re-copy the current avatar URL from the channel page.
+     */
+    private const val AGAPE_ARTWORK =
+        "https://yt3.googleusercontent.com/ytc/AIdro_lFpPVzsfaiBlTEpDtyWIo1RRcsbNJ5EJdIiy4R0XKYDw=s900-c-k-c0x00ffffff-no-rj"
 
     /**
      * Bundled Kabod Packs. Each entry uses the synthetic `kabod://<packId>`
@@ -116,6 +151,25 @@ object Sources {
                     customArtworkUrl = "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
                 ),
             )
+        ),
+        // Agape Baptist Church, Mebane NC — the church website's sermon
+        // archive (Squarespace blog), not an RSS podcast; see the header
+        // comment for provenance and coverage limits. feedUrl is the
+        // collection's real RSS URL on purpose (stable identity); the
+        // fetcher kind, not the URL, selects the JSON reader.
+        SourceEntry(
+            feedUrl = "https://www.agapebc.org/sermons?format=rss",
+            displayName = "Agape Baptist Church",
+            customArtworkUrl = AGAPE_ARTWORK,
+            fetcher = FeedFetcher.SQUARESPACE_BLOG,
+            channel = ChannelMeta(
+                author = "Mike Morrison",
+                description = "Sermons from Agape Baptist Church in Mebane, North Carolina, " +
+                    "since November 2019: Pastor Mike Morrison and guest speakers. " +
+                    "The church website's sermon archive ends in November 2024; " +
+                    "later sermons are posted only on the church's YouTube channel.",
+                artworkUrl = AGAPE_ARTWORK,
+            ),
         ),
         SourceEntry(
             feedUrl = "https://feeds.castos.com/41z28",

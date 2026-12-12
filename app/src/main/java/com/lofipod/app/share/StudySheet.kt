@@ -82,7 +82,10 @@ object StudySheet {
             episodeTitle = state.title,
             podcastTitle = pod?.title ?: pack?.title
                 ?: if (state.feedUrl == "device://files") "Device file" else null,
-            speaker = kabod?.speaker ?: pack?.speaker ?: pod?.author,
+            // ep.speaker: per-sermon speaker from fetchers that know it
+            // (Agape's archive) — a guest sermon must not be credited to
+            // the channel author.
+            speaker = kabod?.speaker ?: pack?.speaker ?: ep?.speaker ?: pod?.author,
             pubDateMillis = ep?.pubDateMillis,
             scripture = kabod?.scripture,
             partNumber = kabod?.partNumber,

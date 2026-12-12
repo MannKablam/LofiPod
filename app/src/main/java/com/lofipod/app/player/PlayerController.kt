@@ -1024,13 +1024,18 @@ class PlayerController(private val context: Context) {
             applyFeedSpeedOverride(c, speedOverride)
 
             // Mark this feed as "seen" — kills the new-episodes badge in Catalog
-            // for this feed. Playing is the strongest signal that the user is
-            // current with the channel.
-            withContext(Dispatchers.IO) {
-                val app = context.applicationContext as LofiPodApp
-                app.db.feedVisitDao().upsert(
-                    FeedVisitEntity(ep.feedUrl, System.currentTimeMillis())
-                )
+            // for this feed. A play the USER chose is the strongest signal
+            // that they're current with the channel. Autoplay / queue
+            // advances (wasAutoplay) don't stamp (v0.11.6): an overnight
+            // feed walk would otherwise clear the badge of episodes that
+            // arrived while nobody was looking at the list.
+            if (!wasAutoplay) {
+                withContext(Dispatchers.IO) {
+                    val app = context.applicationContext as LofiPodApp
+                    app.db.feedVisitDao().upsert(
+                        FeedVisitEntity(ep.feedUrl, System.currentTimeMillis())
+                    )
+                }
             }
 
             // Auto-download. Fires immediately so the currently-playing
