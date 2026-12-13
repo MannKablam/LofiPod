@@ -56,4 +56,35 @@ class EpisodeListLabelsTest {
         val empty = emptySet<String>()
         assertSame(empty, EpisodeListLabels.pruneSelection(empty, listOf("a")))
     }
+
+    @Test fun hiddenSelectedRowsAreKeptButNeverTargeted() {
+        // Six Piper picks, then a search for "Durbn" (a typo) matches
+        // nothing: the selection survives, nothing is a target.
+        val selection = linkedSetOf("p1", "p2", "p3", "p4", "p5", "p6")
+        val typo = EpisodeListLabels.selectionView(selection, emptyList())
+        assertEquals(emptySet<String>(), typo.targets)
+        assertEquals(6, typo.hiddenCount)
+        // Fixing the query (or clearing it) brings them all back.
+        val back = EpisodeListLabels.selectionView(selection, listOf("p1", "p2", "p3", "p4", "p5", "p6", "d1"))
+        assertSame(selection, back.targets)
+        assertEquals(0, back.hiddenCount)
+    }
+
+    @Test fun selectionViewTargetsOnlyVisibleRowsInSelectionOrder() {
+        // A hidden preacher chip hides w1 and w2 of five selected rows.
+        val selection = linkedSetOf("a", "w1", "b", "w2", "c")
+        val view = EpisodeListLabels.selectionView(selection, setOf("c", "b", "a", "z"))
+        assertEquals(listOf("a", "b", "c"), view.targets.toList())
+        assertEquals(2, view.hiddenCount)
+    }
+
+    @Test fun bulkActionDropsOnlyWhatItActedOn() {
+        val selection = linkedSetOf("a", "w1", "b", "w2")
+        val after = EpisodeListLabels.afterBulkAction(selection, listOf("a", "b"))
+        assertEquals(listOf("w1", "w2"), after.toList())
+        // Nothing hidden: the selection empties, so selection mode ends
+        // after the action exactly as before.
+        assertEquals(emptySet<String>(), EpisodeListLabels.afterBulkAction(setOf("a", "b"), setOf("b", "a")))
+        assertSame(selection, EpisodeListLabels.afterBulkAction(selection, emptyList()))
+    }
 }

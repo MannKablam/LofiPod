@@ -164,6 +164,40 @@ object PreacherFilter {
     }
 
     /**
+     * True when the loaded item answers [playedFromFeedUrl] for [guid] by
+     * itself, so a caller can skip reading the last-play record.
+     */
+    fun liveItemAnswers(guid: String, liveGuid: String?, liveFeedUrl: String?): Boolean =
+        liveGuid == guid && !liveFeedUrl.isNullOrBlank()
+
+    /**
+     * The context a single-episode surface outside the player (the study
+     * sheet) shows [guid] in: [feedUrl] from [playedFromFeedUrl] (live
+     * item, then the last-play record, then the state row's feed), and
+     * [inPack] when it has a kabod row ([kabodPackId]) AND that feed is the
+     * pack's — the only context the kabod-only labels (Part N, the pack's
+     * title and speaker as fallbacks) belong to (spec A1, the Details tab's
+     * rule).
+     */
+    data class EpisodeContext(val feedUrl: String, val inPack: Boolean)
+
+    fun episodeContext(
+        guid: String,
+        liveGuid: String?,
+        liveFeedUrl: String?,
+        lastPlay: PlayedFrom?,
+        stateFeedUrl: String,
+        kabodPackId: String?,
+    ): EpisodeContext {
+        val feed = playedFromFeedUrl(guid, liveGuid, liveFeedUrl, lastPlay, stateFeedUrl)
+            ?.takeIf { it.isNotBlank() } ?: stateFeedUrl
+        return EpisodeContext(
+            feedUrl = feed,
+            inPack = kabodPackId != null && isPackContext(feed, kabodPackId),
+        )
+    }
+
+    /**
      * Speaker credit for the study sheet and the player's Details tab:
      * the pack item's speaker, then the pack's, then the episode's own,
      * then the channel author — except for a YouTube episode

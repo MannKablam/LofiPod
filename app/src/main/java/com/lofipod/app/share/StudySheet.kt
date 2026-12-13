@@ -5,6 +5,7 @@ import android.content.Intent
 import androidx.core.content.FileProvider
 import com.lofipod.app.LofiPodApp
 import com.lofipod.app.data.db.EpisodeNoteEntryEntity
+import kotlinx.coroutines.flow.first
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -53,14 +54,41 @@ object StudySheet {
     /**
      * Join episode_state + episode_kabod (+ pack) + feed cache + notes +
      * transcript for [guid]. Null when there's no episode_state row (the
-     * sheet can't even be titled). Call on Dispatchers.IO.
+     * sheet can't even be titled). Call on Dispatchers.IO. The header is
+     * the played-from feed's (A1): pack-only labels ("Part N", the pack's
+     * title / speaker fallbacks) appear only in the pack's own context.
      */
     suspend fun load(app: LofiPodApp, guid: String): StudySheetData? {
         val state = app.db.episodeStateDao().get(guid) ?: return null
         val kabod = app.db.episodeKabodDao().get(guid)
         val pack = kabod?.let { app.db.kabodPackDao().get(it.packId) }
-        val pod = app.repo.cached(state.feedUrl)
+        // The feed the sermon is being (or was last) played under. A sermon
+        // cross-listed in a church feed and a kabod pack shares one guid
+        // (spec A1), and its state row keeps whichever feed created it, so
+        // the row alone can't say whether the sheet is for the pack's part
+        // or the church feed's sermon. Same resolution as the player's
+        // rebuild paths: the loaded item's feed, then the last-play record
+        // (only read when the loaded item doesn't answer), then the row.
+        val live = app.playerController.state.value
+        val lastPlay = if (com.lofipod.app.data.PreacherFilter.liveItemAnswers(
+                guid, live.currentEpisodeGuid, live.currentFeedUrl,
+            )
+        ) null else readLastPlay(app)
+        val context = com.lofipod.app.data.PreacherFilter.episodeContext(
+            guid = guid,
+            liveGuid = live.currentEpisodeGuid,
+            liveFeedUrl = live.currentFeedUrl,
+            lastPlay = lastPlay,
+            stateFeedUrl = state.feedUrl,
+            kabodPackId = kabod?.packId,
+        )
+        val inPack = context.inPack
+        val pod = app.repo.cached(context.feedUrl)
+        // The guid is the same in both feeds: a cache miss on the context
+        // feed falls back to the row's feed for the date / length / URL.
         val ep = pod?.episodes?.find { it.guid == guid }
+            ?: state.feedUrl.takeIf { it != context.feedUrl }
+                ?.let { app.repo.cached(it) }?.episodes?.find { it.guid == guid }
         // Study order is POSITION order (where in the sermon), not the
         // order notes were typed — they diverge when the user scrubs back
         // and adds an earlier-position note later. Tie-break on createdAt.
@@ -80,23 +108,30 @@ object StudySheet {
             ?: 0L
         return StudySheetData(
             episodeTitle = state.title,
-            podcastTitle = pod?.title ?: pack?.title
-                ?: if (state.feedUrl == "device://files") "Device file" else null,
+            // The context feed's title; the pack's own (a kabod:// pack may
+            // not be in the repo cache) only when the sheet IS the pack's.
+            podcastTitle = pod?.title ?: pack?.title?.takeIf { inPack }
+                ?: if (context.feedUrl == "device://files") "Device file" else null,
             // ep.speaker: per-sermon speaker from fetchers that know it
             // (Agape's archive) — a guest sermon must not be credited to
             // the channel author. A YouTube upload with no named speaker
             // gets none: the church channel doesn't say who preached, so
-            // the channel author would be a guess (spec W3).
+            // the channel author would be a guess (spec W3). The kabod
+            // row's speaker names the preacher in either context; the
+            // pack-level fallback only in the pack's.
             speaker = com.lofipod.app.data.PreacherFilter.creditedSpeaker(
                 kabodSpeaker = kabod?.speaker,
-                packSpeaker = pack?.speaker,
+                packSpeaker = pack?.speaker?.takeIf { inPack },
                 episodeSpeaker = ep?.speaker,
                 channelAuthor = pod?.author,
                 isYouTube = com.lofipod.app.youtube.YtUri.isYouTube(ep?.audioUrl ?: state.audioUrl),
             ),
             pubDateMillis = ep?.pubDateMillis,
+            // Scripture is the sermon's in any context (the pack's John 12
+            // reference beats a feed's description tag); "Part N" is the
+            // pack's numbering and means nothing in a church feed.
             scripture = kabod?.scripture,
-            partNumber = kabod?.partNumber,
+            partNumber = kabod?.partNumber?.takeIf { inPack },
             durationMs = durationMs,
             notes = notes,
             transcriptParagraphs = paragraphs,
@@ -104,6 +139,16 @@ object StudySheet {
             transcriptFetchedAt = transcriptRow?.fetchedAt,
         )
     }
+
+    /** The persisted last-play record (Settings.lastPlayFeed); null if none or unreadable. */
+    private suspend fun readLastPlay(app: LofiPodApp): com.lofipod.app.data.PreacherFilter.PlayedFrom? =
+        try {
+            com.lofipod.app.data.Settings(app).lastPlayFeed.first()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
 
     /** Pure renderer: data + mode → markdown. */
     fun renderMarkdown(data: StudySheetData, mode: StudySheetMode): String = buildString {
