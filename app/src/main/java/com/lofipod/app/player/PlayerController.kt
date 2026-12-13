@@ -1451,9 +1451,26 @@ class PlayerController(private val context: Context) {
      *
      * Suspending so it can be called from a coroutine; safe to invoke
      * even when the inputs are stale (no-ops gracefully).
+     *
+     * **The expiration clock moves only for a fresh start.** Touching
+     * `auto_download.createdAt` after every call made a download that
+     * keeps failing immortal: the launch orphan sweep re-fires every
+     * FAILED auto row, and the 32 h unfinished TTL is measured from
+     * max(createdAt, lastPlayed), so a refused YouTube sermon was retried
+     * on every launch forever. Now the clock is touched at start only when
+     * start() actually launched a job AND there was no earlier attempt (no
+     * entry, no row) — the normal deferred path for an episode whose
+     * download hadn't started yet. A retry of a FAILED (or interrupted)
+     * download touches it only if that retry completes; one that fails
+     * again, stands down, or is turned away by the YouTube health check
+     * leaves the clock alone, so such rows age out through
+     * [sweepExpiredAutoDownloads]. (A fresh YouTube start whose job stands
+     * down later, once it holds a download slot, has touched it once; with
+     * the stream breaker then open — and persisted — the next launches turn
+     * it away at call time.)
      */
     private suspend fun fireDeferredAutoDownload(guid: String) {
-        val auto = withContext(Dispatchers.IO) { autoDownloadDao.get(guid) } ?: return
+        withContext(Dispatchers.IO) { autoDownloadDao.get(guid) } ?: return
         val app = context.applicationContext as LofiPodApp
         // With the v0.6.9 OkHttp downloader, every play fires start() inline.
         // The deferred helpers only fire if no acceptable state already
@@ -1468,8 +1485,49 @@ class PlayerController(private val context: Context) {
             ) return
         }
         val ep = withContext(Dispatchers.IO) { episodeFromState(guid) } ?: return
-        app.downloadsApi.start(ep, auto = true)
-        // Touch the auto_download row to keep the expiration clock fresh.
+        // An earlier attempt exists: FAILED in memory, or — the map not
+        // hydrated yet — a row hydrate would turn into FAILED.
+        val isRetry = existing?.state == com.lofipod.app.data.LofiDownload.State.FAILED ||
+            (existing == null && withContext(Dispatchers.IO) {
+                app.db.lofiDownloadDao().get(guid)?.state.let { state ->
+                    state == com.lofipod.app.data.LofiDownload.State.FAILED.ordinal ||
+                        state == com.lofipod.app.data.LofiDownload.State.QUEUED.ordinal ||
+                        state == com.lofipod.app.data.LofiDownload.State.DOWNLOADING.ordinal
+                }
+            })
+        val launched = app.downloadsApi.start(ep, auto = true)
+        if (!launched) return
+        if (isRetry) {
+            // A retry moves the clock only by producing the file (an
+            // interrupted podcast download finished on the next launch then
+            // keeps its full TTL from when it became playable offline). A
+            // retry that fails again, or stands down, leaves it alone.
+            // Watched off this coroutine: the orphan sweep calls this
+            // function in a loop.
+            scope.launch {
+                val outcome = app.downloadsApi.byId.first { m ->
+                    val s = m[guid]?.state
+                    s == null ||
+                        s == com.lofipod.app.data.LofiDownload.State.COMPLETED ||
+                        s == com.lofipod.app.data.LofiDownload.State.FAILED
+                }[guid]?.state
+                if (outcome != com.lofipod.app.data.LofiDownload.State.COMPLETED) return@launch
+                withContext(Dispatchers.IO) {
+                    // Only while still an auto-download: a manual tap in the
+                    // meantime deleted the row, and must stay without expiry.
+                    if (autoDownloadDao.get(guid) != null) {
+                        autoDownloadDao.upsert(
+                            com.lofipod.app.data.db.AutoDownloadEntity(
+                                guid = guid,
+                                createdAt = System.currentTimeMillis(),
+                            )
+                        )
+                    }
+                }
+            }
+            return
+        }
+        // Fresh start: keep the expiration clock fresh, as before.
         withContext(Dispatchers.IO) {
             autoDownloadDao.upsert(
                 com.lofipod.app.data.db.AutoDownloadEntity(
@@ -1489,6 +1547,13 @@ class PlayerController(private val context: Context) {
      *
      * Cheap: a single DAO query + a few `app.downloadsApi.byId.value`
      * lookups. Runs on connect() after the warmup completes.
+     *
+     * Runs once per cold process start in practice, and queues every
+     * orphan at once. For YouTube orphans that is safe only because the
+     * downloader re-checks YouTube health when each job gets its download
+     * slot (a breaker that trips on the 3rd refused video stops the rest),
+     * and because that health is persisted, so a new process starts out
+     * already turning away what the last one found refused.
      */
     private fun fireDeferredAutoDownloadOrphans() {
         scope.launch {

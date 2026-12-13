@@ -42,18 +42,36 @@ import kotlinx.coroutines.flow.asStateFlow
  * resolver writes the failure here, in-process, and the controller reads it
  * back by video id to show the right snackbar.
  *
+ * **Stream-level evidence survives a restart.** The deferred auto-download
+ * sweep runs once per cold process start, so evidence that lived only in
+ * memory was gone exactly when it mattered: a new process started with the
+ * breaker closed and re-fired every refused YouTube download. The
+ * stream-level state ([StreamSnapshot]: per-video refusal and churn times,
+ * the stream breaker, the googlevideo 429 cooldown) is therefore handed to
+ * [persist] whenever it changes, and a new process is [seed]ed from it.
+ * The resolve-level evidence stays in memory: a single successful POST
+ * clears it, and the first resolve of a new process re-learns it at the
+ * cost of one request.
+ *
  * **Threading.** Every method may be called from any thread (loader
  * threads, the playback thread, downloader IO threads). One lock guards the
  * maps; it is never held across I/O or the [sink]. [recordBytesDelivered]
  * runs once per googlevideo chunk and returns on a volatile read when no
- * stream evidence is pending, which is the healthy steady state.
+ * stream evidence is pending, which is the healthy steady state. [persist]
+ * runs outside that lock, in change order, and must be cheap (the app does
+ * a SharedPreferences `apply()`, whose disk write is asynchronous).
  *
- * Clock and diagnostics sink are injected so the breaker math is a plain
- * JVM unit test; the app wires the sink to `AppDiagnostics.recordYouTube`.
+ * Clock, diagnostics sink and persistence are injected so the breaker math
+ * is a plain JVM unit test; the app wires the sink to
+ * `AppDiagnostics.recordYouTube`.
  */
 class YouTubeHealth(
     private val clock: () -> Long = System::currentTimeMillis,
     private val sink: (identifier: String, detail: String) -> Unit = { _, _ -> },
+    /** Stream-level state the previous process left (see [StreamSnapshot]). */
+    seed: StreamSnapshot? = null,
+    /** Receives the stream-level state each time it changes. */
+    private val persist: (StreamSnapshot) -> Unit = {},
 ) {
     /** Most recent failure for one video. [userMessage] is snackbar text. */
     data class Failure(
@@ -62,6 +80,91 @@ class YouTubeHealth(
         val userMessage: String,
         val atMs: Long,
     )
+
+    /**
+     * The stream-level state that has to outlive the process: what a cold
+     * start needs so the launch orphan sweep doesn't re-fire downloads the
+     * last process already found refused. Video ids and times only — never
+     * a URL.
+     *   - [refusedAt] / [churnAt]: videoId -> last persistent refusal /
+     *     "403 after some time" trip, kept for [BREAKER_WINDOW_MS];
+     *   - [breakerOpenedAtMs]: when the stream breaker opened, 0 while it
+     *     is closed. Like the in-memory flag it doesn't age out: only
+     *     googlevideo delivering bytes closes it;
+     *   - [cooldownUntilMs]: end of a googlevideo 429 cooldown, 0 for none.
+     */
+    data class StreamSnapshot(
+        val refusedAt: Map<String, Long> = emptyMap(),
+        val churnAt: Map<String, Long> = emptyMap(),
+        val breakerOpenedAtMs: Long = 0L,
+        val cooldownUntilMs: Long = 0L,
+    ) {
+        val isEmpty: Boolean
+            get() = refusedAt.isEmpty() && churnAt.isEmpty() && breakerOpenedAtMs <= 0L && cooldownUntilMs <= 0L
+
+        /**
+         * What is still in force at [now]: evidence inside the window, a
+         * cooldown not yet over. A time further ahead of [now] than a
+         * small slack means the wall clock was set back since it was
+         * written; it is dropped rather than trusted to hold things off
+         * for however long the clock moved.
+         */
+        fun pruned(now: Long): StreamSnapshot {
+            fun keep(at: Long) = at - now <= CLOCK_SLACK_MS && now - at <= BREAKER_WINDOW_MS
+            fun newest(m: Map<String, Long>) = m.entries
+                .filter { YtUri.isValidId(it.key) && keep(it.value) }
+                .sortedByDescending { it.value }
+                .take(MAX_PERSISTED_VIDEOS)
+                .associate { it.key to it.value }
+            val cooldown = cooldownUntilMs.takeIf {
+                it > now && it - now <= REFUSED_COOLDOWN_MS + CLOCK_SLACK_MS
+            } ?: 0L
+            return StreamSnapshot(
+                refusedAt = newest(refusedAt),
+                churnAt = newest(churnAt),
+                breakerOpenedAtMs = breakerOpenedAtMs.coerceAtLeast(0L),
+                cooldownUntilMs = cooldown,
+            )
+        }
+
+        /** Line-based text form for one SharedPreferences string. */
+        fun encode(): String = buildString {
+            append(FORMAT).append('\n')
+            if (breakerOpenedAtMs > 0L) append("b ").append(breakerOpenedAtMs).append('\n')
+            if (cooldownUntilMs > 0L) append("u ").append(cooldownUntilMs).append('\n')
+            for ((id, at) in refusedAt) append("r ").append(id).append(' ').append(at).append('\n')
+            for ((id, at) in churnAt) append("c ").append(id).append(' ').append(at).append('\n')
+        }
+
+        companion object {
+            private const val FORMAT = "yth1"
+
+            /** Inverse of [encode]; null for absent or foreign text. Bad
+             *  lines are skipped, never fatal: a corrupt entry must not
+             *  stop the app from starting. */
+            fun decode(text: String?): StreamSnapshot? {
+                if (text.isNullOrBlank()) return null
+                val lines = text.lines()
+                if (lines.first().trim() != FORMAT) return null
+                var breaker = 0L
+                var cooldown = 0L
+                val refused = HashMap<String, Long>()
+                val churn = HashMap<String, Long>()
+                for (line in lines.drop(1)) {
+                    val parts = line.trim().split(' ')
+                    when {
+                        parts.size == 2 && parts[0] == "b" -> breaker = parts[1].toLongOrNull() ?: breaker
+                        parts.size == 2 && parts[0] == "u" -> cooldown = parts[1].toLongOrNull() ?: cooldown
+                        parts.size == 3 && (parts[0] == "r" || parts[0] == "c") && YtUri.isValidId(parts[1]) -> {
+                            val at = parts[2].toLongOrNull() ?: continue
+                            if (parts[0] == "r") refused[parts[1]] = at else churn[parts[1]] = at
+                        }
+                    }
+                }
+                return StreamSnapshot(refused, churn, breaker, cooldown)
+            }
+        }
+    }
 
     /** Per-video record of googlevideo 403/410 re-resolves, for the
      *  "403 after some time" churn rule (see [recordReresolve]). */
@@ -94,6 +197,8 @@ class YouTubeHealth(
     private val streamChurnAt = HashMap<String, Long>()
     private val reresolves = LinkedHashMap<String, Reresolves>()
     private var streamBreakerOpen = false
+    /** When the stream breaker opened (0 while closed); persisted with it. */
+    private var streamBreakerOpenedAtMs = 0L
     /** googlevideo answered 429: this IP is rate-limited on the media host. */
     private var streamRefusedUntilMs = 0L
 
@@ -107,6 +212,45 @@ class YouTubeHealth(
     /** (videoId|reason) pairs whose auto-download skip was already logged
      *  this process — the orphan sweep re-fires on every connect. */
     private val loggedSkips = HashSet<String>()
+
+    // --- persistence of the stream-level state (see [StreamSnapshot]) ----
+
+    /** A persisted field may have changed since the last [stagePersistLocked]. */
+    private var streamDirty = false
+    /** The state last handed out for [persist]; a write happens only when
+     *  the new state differs from it. */
+    private var lastStaged = StreamSnapshot()
+    private var stagedVersion = 0L
+    /** Orders [persist] calls: a write is dropped when a newer one already
+     *  went out (they leave the main lock before writing). */
+    private val persistLock = Any()
+    private var writtenVersion = 0L
+
+    private class Staged(val version: Long, val snapshot: StreamSnapshot)
+
+    init {
+        val restored = seed?.pruned(clock())
+        if (restored != null && !restored.isEmpty) {
+            synchronized(lock) {
+                streamRefusedAt.putAll(restored.refusedAt)
+                streamChurnAt.putAll(restored.churnAt)
+                streamRefusedUntilMs = restored.cooldownUntilMs
+                if (restored.breakerOpenedAtMs > 0L) {
+                    streamBreakerOpen = true
+                    streamBreakerOpenedAtMs = restored.breakerOpenedAtMs
+                }
+                lastStaged = restored
+                publishLocked()
+            }
+            val now = clock()
+            sink(
+                "yt_health_restored",
+                "breaker=${if (restored.breakerOpenedAtMs > 0L) "open" else "closed"} " +
+                    "refused=${restored.refusedAt.size} churn=${restored.churnAt.size} " +
+                    "cooldown_s=${if (restored.cooldownUntilMs > now) (restored.cooldownUntilMs - now) / 1000 else 0}",
+            )
+        }
+    }
 
     fun recordSuccess(audio: ResolvedAudio, elapsedMs: Long) {
         val closed: Boolean
@@ -186,6 +330,7 @@ class YouTubeHealth(
         val now = clock()
         var churned = 0
         var tripped = 0
+        val staged: Staged?
         synchronized(lock) {
             pruneReresolvesLocked(now)
             val r = reresolves.remove(videoId) ?: Reresolves(now)
@@ -198,6 +343,7 @@ class YouTubeHealth(
                     churned = r.churnAt.size
                     r.churnAt.clear()
                     streamChurnAt[videoId] = now
+                    streamDirty = true
                     tripped = noteStreamEvidenceLocked(now)
                 }
             }
@@ -207,7 +353,9 @@ class YouTubeHealth(
             reresolves[videoId] = r
             while (reresolves.size > MAX_TRACKED_FAILURES) reresolves.remove(reresolves.keys.first())
             publishLocked()
+            staged = stagePersistLocked(now)
         }
+        writePersisted(staged)
         sink("yt_reresolve_403", "id=$videoId where=$where http=$httpCode attempt=$attempt")
         if (churned > 0) {
             sink(
@@ -231,12 +379,16 @@ class YouTubeHealth(
             "googlevideo HTTP $httpCode persisted after re-resolve (where=$where)", null, httpCode,
         )
         val tripped: Int
+        val staged: Staged?
         synchronized(lock) {
             putFailureLocked(videoId, error.kind, error.userMessage, now)
             streamRefusedAt[videoId] = now
+            streamDirty = true
             tripped = noteStreamEvidenceLocked(now)
             publishLocked()
+            staged = stagePersistLocked(now)
         }
+        writePersisted(staged)
         sink("yt_stream_refused", "id=$videoId where=$where http=$httpCode kind=persistent")
         if (tripped > 0) sinkStreamTripped(tripped)
     }
@@ -251,12 +403,19 @@ class YouTubeHealth(
         val now = clock()
         val error = YtError.Refused("googlevideo HTTP 429 (where=$where)", null, 429)
         val entered: Boolean
+        val staged: Staged?
         synchronized(lock) {
             putFailureLocked(videoId, error.kind, error.userMessage, now)
             entered = now >= streamRefusedUntilMs
             streamRefusedUntilMs = now + REFUSED_COOLDOWN_MS
+            streamDirty = true
             publishLocked()
+            // Each retry pushes the deadline; persisting only the start of
+            // a cooldown keeps the player's retry ladder from writing
+            // prefs on every error (a restart then ends it a bit early).
+            staged = if (entered) stagePersistLocked(now) else null
         }
+        writePersisted(staged)
         // The player's retries land here once per error; log the start only.
         if (entered) sink("yt_stream_refused", "id=$videoId where=$where http=429 kind=rate_limited")
     }
@@ -273,6 +432,7 @@ class YouTubeHealth(
         if (!deliveryMatters) return
         val now = clock()
         val closed: Boolean
+        val staged: Staged?
         synchronized(lock) {
             val was = _degraded.value
             pruneReresolvesLocked(now)
@@ -280,6 +440,7 @@ class YouTubeHealth(
             if (streamRefusedAt.isNotEmpty() || streamRefusedUntilMs != 0L) {
                 streamRefusedAt.clear()
                 streamRefusedUntilMs = 0L
+                streamDirty = true
                 loggedSkips.clear()
                 // This video is being served: a refusal recorded for it is
                 // stale and must not become the snackbar for a later,
@@ -291,22 +452,34 @@ class YouTubeHealth(
                 pruneStreamLocked(now)
                 if (streamDistinctLocked() < BREAKER_DISTINCT_VIDEOS) {
                     streamBreakerOpen = false
+                    streamBreakerOpenedAtMs = 0L
+                    streamDirty = true
                     loggedSkips.clear()
                 }
             }
             publishLocked()
             closed = was && !_degraded.value
+            // Null unless something above changed: the per-chunk calls
+            // that only mark a re-resolved video as delivering cost nothing.
+            staged = stagePersistLocked(now)
         }
+        writePersisted(staged)
         if (closed) sink("yt_degraded_off", "id=$videoId googlevideo delivered audio; breaker closed")
     }
 
     /** The network under us changed: a Refused verdict was about the old one. */
     fun onNetworkChanged() {
+        val staged: Staged?
         synchronized(lock) {
             refusedUntilMs = 0L
-            streamRefusedUntilMs = 0L
+            if (streamRefusedUntilMs != 0L) {
+                streamRefusedUntilMs = 0L
+                streamDirty = true
+            }
             publishLocked()
+            staged = stagePersistLocked(clock())
         }
+        writePersisted(staged)
     }
 
     /** The resolver dropped [dropped] cached URLs (network change). */
@@ -375,8 +548,9 @@ class YouTubeHealth(
     }
 
     private fun pruneStreamLocked(now: Long) {
-        streamRefusedAt.values.removeAll { now - it > BREAKER_WINDOW_MS }
-        streamChurnAt.values.removeAll { now - it > BREAKER_WINDOW_MS }
+        val refusedAged = streamRefusedAt.values.removeAll { now - it > BREAKER_WINDOW_MS }
+        val churnAged = streamChurnAt.values.removeAll { now - it > BREAKER_WINDOW_MS }
+        if (refusedAged || churnAged) streamDirty = true
     }
 
     private fun streamDistinctLocked(): Int = when {
@@ -393,9 +567,38 @@ class YouTubeHealth(
         val distinct = streamDistinctLocked()
         if (distinct >= BREAKER_DISTINCT_VIDEOS && !streamBreakerOpen) {
             streamBreakerOpen = true
+            streamBreakerOpenedAtMs = now
+            streamDirty = true
             return distinct
         }
         return 0
+    }
+
+    /** When a persisted field changed, the new [StreamSnapshot] to write
+     *  (null when nothing did, or it came out the same). */
+    private fun stagePersistLocked(now: Long): Staged? {
+        if (!streamDirty) return null
+        streamDirty = false
+        val snapshot = StreamSnapshot(
+            refusedAt = HashMap(streamRefusedAt),
+            churnAt = HashMap(streamChurnAt),
+            breakerOpenedAtMs = if (streamBreakerOpen) maxOf(streamBreakerOpenedAtMs, 1L) else 0L,
+            cooldownUntilMs = streamRefusedUntilMs,
+        ).pruned(now)
+        if (snapshot == lastStaged) return null
+        lastStaged = snapshot
+        return Staged(++stagedVersion, snapshot)
+    }
+
+    /** Hand [staged] to [persist] unless a newer state already went out.
+     *  Called outside [lock]. */
+    private fun writePersisted(staged: Staged?) {
+        if (staged == null) return
+        synchronized(persistLock) {
+            if (staged.version <= writtenVersion) return
+            writtenVersion = staged.version
+            runCatching { persist(staged.snapshot) }
+        }
     }
 
     private fun pruneReresolvesLocked(now: Long) {
@@ -428,5 +631,10 @@ class YouTubeHealth(
         const val RERESOLVE_CHURN_LIMIT = 4
         const val RERESOLVE_CHURN_WINDOW_MS = 30L * 60 * 1000
         private const val MAX_TRACKED_FAILURES = 200
+        /** Per-map cap on persisted videos (newest kept). */
+        const val MAX_PERSISTED_VIDEOS = 64
+        /** Persisted times this far past "now" are still believed (clock
+         *  jitter); further means the wall clock went back. */
+        const val CLOCK_SLACK_MS = 5L * 60 * 1000
     }
 }

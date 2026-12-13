@@ -41,11 +41,27 @@ class LofiPodApp : Application() {
      * process — the player service and the MediaController side both run
      * here, which is what lets the controller read a failure the service's
      * resolver recorded.
+     *
+     * Seeded from the stream-level state the previous process persisted
+     * (breaker, per-video googlevideo refusals, 429 cooldown), so the
+     * launch orphan sweep starts out knowing what the last run learned.
+     * One tiny SharedPreferences string; writes use `apply()` (async disk
+     * write) and happen only when that state changes.
      */
     val ytHealth: YouTubeHealth by lazy {
+        val prefs = getSharedPreferences(YT_HEALTH_PREFS, MODE_PRIVATE)
         YouTubeHealth(
             clock = System::currentTimeMillis,
             sink = { identifier, detail -> AppDiagnostics.recordYouTube(identifier, detail) },
+            seed = runCatching {
+                YouTubeHealth.StreamSnapshot.decode(prefs.getString(YT_HEALTH_STREAM_KEY, null))
+            }.getOrNull(),
+            persist = { snapshot ->
+                val edit = prefs.edit()
+                if (snapshot.isEmpty) edit.remove(YT_HEALTH_STREAM_KEY)
+                else edit.putString(YT_HEALTH_STREAM_KEY, snapshot.encode())
+                edit.apply()
+            },
         )
     }
 
@@ -352,5 +368,8 @@ class LofiPodApp : Application() {
     companion object {
         @Volatile lateinit var instance: LofiPodApp
             private set
+
+        private const val YT_HEALTH_PREFS = "yt_health"
+        private const val YT_HEALTH_STREAM_KEY = "stream_state"
     }
 }
