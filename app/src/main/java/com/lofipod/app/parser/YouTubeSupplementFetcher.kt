@@ -14,6 +14,7 @@ import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 
 /**
@@ -31,7 +32,9 @@ import kotlin.math.abs
  *  - Every other `yt:` episode is "live": added from the feed, kept in
  *    history after it scrolls off the feed's 15-item window, and dropped
  *    again the moment the archive gains the same sermon as an MP3
- *    ([duplicatesOfArchive]) — the archive copy always wins.
+ *    ([duplicatesOfArchive]) — the archive copy always wins — or when it
+ *    is a stream whose edited long-form upload is listed
+ *    ([duplicatesAmongLive]) — the long-form copy wins.
  */
 object YouTubeSupplementFetcher {
 
@@ -125,13 +128,29 @@ object YouTubeSupplementFetcher {
      * video id ([LiveResult.entries]):
      *  - [YouTubeSupplement.feedPlaylistId] — for Agape the long-form
      *    uploads playlist (`UULF…`, the Videos tab): no Shorts, but no
-     *    livestream VODs either;
+     *    livestream VODs either. This is the "primary" playlist: whether
+     *    the channel feed is read depends on its answer alone;
      *  - when that is a `UULF…` playlist, its live sibling `UULV…` (the
-     *    Live tab: finished livestreams), derived from the channel id. A
-     *    church that streams its services posts its sermons there, and
-     *    21 of Agape's uploads are streams.
+     *    Live tab: livestreams), derived from the channel id. A church
+     *    that streams its services posts its sermons there, and 21 of
+     *    Agape's uploads are streams.
      * Two small conditional GETs (in parallel) per refresh, nothing else
-     * while either one lists something.
+     * while the primary one lists something (or answers 304, or fails).
+     *
+     * Accepted on purpose (re-review R1.0): `UULV` lists a stream from the
+     * moment it goes live, so a stream that is live now or still being
+     * processed — and a scheduled one, if YouTube dates its entry in the
+     * past rather than at its start (unverified; [planLive] holds back only
+     * a future `<published>`) — is merged like any upload. Playing it
+     * resolves to [com.lofipod.app.youtube.YtError.NotReady] ("YouTube
+     * hasn't finished preparing this sermon yet") until YouTube has the
+     * VOD, which keeps the stream's video id, so the same item becomes
+     * playable with no further action. A grace window would delay every
+     * streamed sermon by its length, and would need the [nextState]
+     * hold-back rule to survive 304s, for a phase NotReady already
+     * handles. What the window would also have prevented — a stream and
+     * the edited sermon cut from it both listed — [duplicatesAmongLive]
+     * handles: the long-form copy wins.
      */
     fun playlistFeedUrls(s: YouTubeSupplement): List<String> {
         val primary = s.feedPlaylistId ?: return emptyList()
@@ -148,10 +167,15 @@ object YouTubeSupplementFetcher {
     }
 
     /**
-     * The whole-channel feed: the fallback, read only when every playlist
-     * feed is missing (404/400/410) or empty — and on the next refresh the
-     * playlists are asked first again, so one transient miss never sticks.
-     * It lists Shorts, which [YouTubeAtomParser] drops.
+     * The whole-channel feed: the fallback, read only when the primary
+     * playlist ([playlistFeedUrls]' first) is missing (404/400/410) or
+     * empty, whatever the live playlist says — for Agape `UULV` lists its
+     * 2020 service streams indefinitely, so "any playlist lists something"
+     * would never let the fallback run. A primary that fails with a
+     * network or server error doesn't trigger it (transient, and logged
+     * as a failure). On the next refresh the playlists are asked first
+     * again, so one transient miss never sticks. It lists Shorts, which
+     * [YouTubeAtomParser] drops.
      */
     fun channelFeedUrl(s: YouTubeSupplement): String = "$ATOM_BASE?channel_id=${s.channelId}"
 
@@ -185,6 +209,12 @@ object YouTubeSupplementFetcher {
         val isAlive: Boolean
             get() = answer is Answer.NotModified ||
                 (answer is Answer.Listing && answer.entries.isNotEmpty())
+
+        /** YouTube answered, and there is nothing here: missing, or an empty
+         *  listing. Not a failure — that says nothing about the feed. */
+        val isGap: Boolean
+            get() = answer is Answer.Missing ||
+                (answer is Answer.Listing && answer.entries.isEmpty())
     }
 
     /** Every feed read this refresh, in preference order. */
@@ -203,13 +233,19 @@ object YouTubeSupplementFetcher {
 
     /**
      * Read the live feeds: the playlist feeds ([playlistFeedUrls]) in
-     * parallel, then — only if none of them is alive (each one missing or
-     * empty) — the channel feed. The order is fixed: [state] only decides
-     * which saved validators go to which URL, never which feed is asked.
-     * A playlist that fails with a network or server error while another
-     * one answers is reported in [LiveResult.failures]; when none answers,
-     * the error propagates (the caller logs it and carries on without live
-     * items), as does a channel-feed error. [conditional] = the caller
+     * parallel, then — when the primary one (the configured playlist) is
+     * missing or empty, whatever the others say — the channel feed, every
+     * answer merged by video id ([LiveResult.entries]). The order is
+     * fixed: [state] only decides which saved validators go to which URL,
+     * never which feed is asked.
+     *
+     * A feed that fails with a network or server error while another one
+     * is alive is reported in [LiveResult.failures]. A failing primary
+     * never brings in the channel (a transient error proves nothing about
+     * the playlist): with no other playlist alive, its error propagates
+     * (the caller logs it and carries on without live items). So does the
+     * channel's error when no playlist is alive, and [FeedMissing] when
+     * YouTube serves none of the candidates. [conditional] = the caller
      * still holds the content [state]'s validators describe.
      */
     suspend fun fetchLive(
@@ -231,17 +267,76 @@ object YouTubeSupplementFetcher {
         }
         val playlists = playlistFeedUrls(supplement).map { async { read(it) } }.awaitAll()
         ensureActive()
-        if (playlists.any { it.isAlive }) return@coroutineScope LiveResult(playlists)
-        playlists.firstNotNullOfOrNull { (it.answer as? Answer.Failed)?.error }?.let { throw it }
+        val primary = playlists.firstOrNull()
+        if (primary != null && !primary.isGap) {
+            // Listed something, 304, or failed: no fallback either way.
+            if (playlists.any { it.isAlive }) return@coroutineScope LiveResult(playlists)
+            throw (primary.answer as Answer.Failed).error
+        }
         val channel = read(channelFeedUrl(supplement))
         when (val a = channel.answer) {
-            is Answer.Failed -> throw a.error
+            is Answer.Failed -> if (playlists.none { it.isAlive }) throw a.error
             is Answer.Missing -> if (playlists.all { it.answer is Answer.Missing }) {
                 throw FeedMissing(channel.url, a.code)
             }
             else -> Unit
         }
         LiveResult(playlists + channel)
+    }
+
+    /**
+     * Video ids the primary playlist ([playlistFeedUrls]' first) listed
+     * this refresh — for Agape the long-form uploads — or empty when it
+     * answered 304, failed, was missing or empty: nothing is known then,
+     * and [duplicatesAmongLive] decides nothing from it.
+     */
+    fun longFormIds(s: YouTubeSupplement, result: LiveResult): Set<String> {
+        val url = playlistFeedUrls(s).firstOrNull() ?: return emptySet()
+        val a = result.reads.firstOrNull { it.url == url }?.answer as? Answer.Listing ?: return emptySet()
+        return a.entries.mapTo(LinkedHashSet()) { it.videoId }
+    }
+
+    /**
+     * The primary playlist's answer this refresh, reduced to what the
+     * diagnostics log needs. [gap] says why it gave nothing ("HTTP 404",
+     * "an empty listing") — the channel feed stood in — and is null when
+     * it listed something or answered 304.
+     */
+    class PrimaryCheck(val url: String, val gap: String?)
+
+    /** Null when there is no primary playlist, or it failed (logged as a
+     *  failure already) or wasn't read: nothing learned about it. */
+    fun primaryCheck(s: YouTubeSupplement, result: LiveResult): PrimaryCheck? {
+        val url = playlistFeedUrls(s).firstOrNull() ?: return null
+        val read = result.reads.firstOrNull { it.url == url } ?: return null
+        return when (val a = read.answer) {
+            is Answer.Missing -> PrimaryCheck(url, "HTTP ${a.code}")
+            is Answer.Listing -> PrimaryCheck(url, if (a.entries.isEmpty()) "an empty listing" else null)
+            is Answer.NotModified -> PrimaryCheck(url, null)
+            is Answer.Failed -> null
+        }
+    }
+
+    /**
+     * Once-per-lapse gate for the "primary playlist gave nothing" log entry.
+     * [nextState] keeps nothing for a missing or empty feed, so the saved
+     * state can't tell "was missing last time" from "never read"; this
+     * in-memory gate makes one entry when a primary goes missing or empty
+     * and another only after it has listed something in between — a
+     * lasting loss shows once per process (per cold launch), never once
+     * per refresh. Thread-safe.
+     */
+    class PrimaryLapses {
+        private val open: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+        /** True when [check] opens a lapse: the caller logs it. */
+        fun opens(check: PrimaryCheck): Boolean =
+            if (check.gap == null) {
+                open.remove(check.url)
+                false
+            } else {
+                open.add(check.url)
+            }
     }
 
     /** Blocking conditional GET + parse of one Atom feed. Missing feeds are
@@ -343,12 +438,21 @@ object YouTubeSupplementFetcher {
         /** Live episodes to merge in (new or updated), duplicates removed. */
         val add: List<Episode>,
         /** Guids to remove from the feed's history: live YouTube items the
-         *  archive now carries as MP3s. */
+         *  archive now carries as MP3s, and streams whose long-form upload
+         *  is listed ([duplicatesAmongLive]; only those already in the
+         *  history — a newcomer that loses there is just not added). */
         val drop: Set<String>,
     )
 
     /**
      * Plan the live merge.
+     *
+     * Live and post-live stream entries (see [playlistFeedUrls]) are
+     * planned like any upload: added, and playable once YouTube has
+     * processed them (until then playback says NotReady). Two YouTube
+     * copies of one sermon — a stream and its edited re-upload — are not
+     * both listed: [duplicatesAmongLive], the long-form copy winning.
+     * Backlog ids take part in neither rule.
      *
      * @param current the feed as published right now (archive + backlog +
      *   live items kept from earlier refreshes).
@@ -366,6 +470,10 @@ object YouTubeSupplementFetcher {
      *   Agape's 2020 service streams — and a title that differs a little
      *   from the archive's ("and" for "vs") would slip past
      *   [duplicatesOfArchive]. A new upload is always newer than that.
+     * @param longFormIds video ids the primary (long-form) playlist listed
+     *   this refresh ([longFormIds]); empty = unknown (304, failure,
+     *   fallback), and then the long-form rule of [duplicatesAmongLive]
+     *   decides nothing.
      */
     fun planLive(
         current: List<Episode>,
@@ -373,6 +481,7 @@ object YouTubeSupplementFetcher {
         backlogIds: Set<String>,
         nowMs: Long,
         curatedUntilMs: Long? = null,
+        longFormIds: Set<String> = emptySet(),
     ): LivePlan {
         fun isLive(ep: Episode): Boolean {
             val id = YtUri.videoIdOf(ep.audioUrl) ?: return false
@@ -384,8 +493,19 @@ object YouTubeSupplementFetcher {
             .distinctBy { it.guid }
         val archive = current.filter { !YtUri.isYouTube(it.audioUrl) }
         val kept = current.filter { isLive(it) }
-        val drop = duplicatesOfArchive(kept + fresh, archive)
-        return LivePlan(add = fresh.filter { it.guid !in drop }, drop = drop)
+        val archiveDups = duplicatesOfArchive(kept + fresh, archive)
+        // Fresh copies first: this refresh's title and date are the current ones.
+        val survivors = (fresh + kept).distinctBy { it.guid }.filter { it.guid !in archiveDups }
+        val inHistory = kept.mapTo(HashSet()) { it.guid }
+        val longFormReachMs = live
+            .filter { (YtUri.videoIdOf(it.audioUrl) ?: "") in longFormIds }
+            .mapNotNull { it.pubDateMillis }
+            .minOrNull()
+        val liveDups = duplicatesAmongLive(survivors, inHistory, longFormIds, longFormReachMs)
+        return LivePlan(
+            add = fresh.filter { it.guid !in archiveDups && it.guid !in liveDups },
+            drop = archiveDups + liveDups.filter { it in inHistory },
+        )
     }
 
     /** Longest gap between a YouTube upload and the archive's service
@@ -411,24 +531,81 @@ object YouTubeSupplementFetcher {
      */
     fun duplicatesOfArchive(candidates: List<Episode>, archive: List<Episode>): Set<String> {
         if (candidates.isEmpty() || archive.isEmpty()) return emptySet()
-        class Dated(val key: TitleKey, val dateMs: Long, val durationSeconds: Long?)
-        val dated = archive.mapNotNull { a ->
-            a.pubDateMillis?.let { Dated(TitleKey.of(a.title), it, a.durationSeconds) }
-        }
+        val dated = archive.mapNotNull(::dated)
         val out = HashSet<String>()
         for (c in candidates) {
-            val date = c.pubDateMillis ?: continue
-            val key = TitleKey.of(c.title)
-            val hit = dated.any { a ->
-                abs(a.dateMs - date) <= SAME_SERMON_WINDOW_MS &&
-                    lengthsAgree(c.durationSeconds, a.durationSeconds) &&
-                    key.part == a.key.part &&
-                    key.matches(a.key)
-            }
-            if (hit) out += c.guid
+            val d = dated(c) ?: continue
+            if (dated.any { sameSermon(d, it) }) out += c.guid
         }
         return out
     }
+
+    /**
+     * Guids of [candidates] — live YouTube episodes (never backlog ones),
+     * archive duplicates already removed, one per guid — that repeat
+     * another candidate: a service stream and the edited sermon cut from
+     * it, matched by the [duplicatesOfArchive] rule (title key, part,
+     * dates within three weeks, lengths). A copy only ever gives way to
+     * one at least as new (the edited sermon goes up after the stream it
+     * was cut from), and only on evidence this refresh has:
+     *  - the long-form copy wins: a copy the primary playlist lists
+     *    ([longFormIds]) beats a matching one it doesn't list although its
+     *    listing reaches back to that one's date ([longFormReachMs], the
+     *    oldest listed) — the stream, or an upload since deleted. Two
+     *    copies it lists are both kept (two uploads are two sermons), and
+     *    so is a copy older than its reach (scrolled off, not missing);
+     *  - a newcomer (not in [inHistory]) the primary doesn't list is not
+     *    added when a matching copy that stays in the feed is at least as
+     *    new. That keeps a stream dropped by the first rule out when the
+     *    live playlist lists it again while the long-form one answers 304;
+     *    a newer one (next week's stream under the same title) comes in.
+     * Anything else is kept, both copies listed — a pre-recorded upload
+     * older than its stream, two newcomers neither of them long-form —
+     * because dropping a sermon is worse than showing one twice. A copy
+     * dropped by the first rule can't come back past the second, so a feed
+     * never flips between copies.
+     */
+    internal fun duplicatesAmongLive(
+        candidates: List<Episode>,
+        inHistory: Set<String>,
+        longFormIds: Set<String>,
+        longFormReachMs: Long?,
+    ): Set<String> {
+        if (candidates.size < 2) return emptySet()
+        class Copy(val d: Dated, val longForm: Boolean, val listed: Boolean) {
+            val guid: String get() = d.ep.guid
+            fun yieldsTo(y: Copy): Boolean = y.d.dateMs >= d.dateMs && sameSermon(d, y.d)
+        }
+        val copies = candidates.mapNotNull { ep ->
+            dated(ep)?.let { d ->
+                Copy(d, (YtUri.videoIdOf(ep.audioUrl) ?: "") in longFormIds, ep.guid in inHistory)
+            }
+        }
+        val out = HashSet<String>()
+        if (longFormReachMs != null) {
+            for (x in copies) {
+                if (x.longForm || x.d.dateMs < longFormReachMs) continue
+                if (copies.any { y -> y.longForm && x.yieldsTo(y) }) out += x.guid
+            }
+        }
+        for (x in copies) {
+            if (x.longForm || x.listed || x.guid in out) continue
+            if (copies.any { y -> y.listed && y.guid !in out && x.yieldsTo(y) }) out += x.guid
+        }
+        return out
+    }
+
+    /** An episode with what the same-sermon rule compares. */
+    private class Dated(val ep: Episode, val key: TitleKey, val dateMs: Long)
+
+    private fun dated(ep: Episode): Dated? = ep.pubDateMillis?.let { Dated(ep, TitleKey.of(ep.title), it) }
+
+    /** The [duplicatesOfArchive] rule for one pair (symmetric). */
+    private fun sameSermon(a: Dated, b: Dated): Boolean =
+        abs(a.dateMs - b.dateMs) <= SAME_SERMON_WINDOW_MS &&
+            lengthsAgree(a.ep.durationSeconds, b.ep.durationSeconds) &&
+            a.key.part == b.key.part &&
+            a.key.matches(b.key)
 
     private fun lengthsAgree(a: Long?, b: Long?): Boolean =
         a == null || b == null || abs(a - b) <= SAME_SERMON_MAX_LENGTH_DIFF_S

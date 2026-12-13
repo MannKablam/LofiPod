@@ -212,6 +212,124 @@ class YouTubeSupplementFetcherTest {
         assertEquals(5, plain.add.size)
     }
 
+    // ---- YouTube vs YouTube (re-review R1.0) --------------------------------
+
+    private fun plan(
+        current: List<Episode>,
+        live: List<Episode>,
+        nowMs: Long,
+        longFormIds: Set<String> = emptySet(),
+        backlogIds: Set<String> = emptySet(),
+    ) = YouTubeSupplementFetcher.planLive(current, live, backlogIds, nowMs, longFormIds = longFormIds)
+
+    @Test
+    fun streamGivesWayToItsLongFormUpload() {
+        // Sunday's stream went in; on Tuesday the edited sermon is on UULF,
+        // whose listing reaches back a month.
+        val stream = yt("sssssssssss", "Love One Another", t0)
+        val upload = yt("rrrrrrrrrrr", "1 John: Love One Another", t0 + 2 * day)
+        val older = yt("ooooooooooo", "Walking in the Light", t0 - 30 * day)
+        val uulf = setOf("rrrrrrrrrrr", "ooooooooooo")
+        val tuesday = plan(listOf(stream), listOf(upload, older, stream), t0 + 3 * day, uulf)
+        assertEquals(setOf("yt:sssssssssss"), tuesday.drop)
+        assertEquals(setOf("yt:rrrrrrrrrrr", "yt:ooooooooooo"), tuesday.add.map { it.guid }.toSet())
+        // Both first seen in one refresh: the stream is never added, and
+        // there's nothing to prune.
+        val together = plan(emptyList(), listOf(upload, older, stream), t0 + 3 * day, uulf)
+        assertEquals(setOf("yt:rrrrrrrrrrr", "yt:ooooooooooo"), together.add.map { it.guid }.toSet())
+        assertTrue(together.drop.isEmpty())
+        // A copy only gives way to one at least as new: a pre-recorded upload
+        // older than the stream leaves both listed - and stays that way on
+        // a 304 refresh that lists the stream again, so nothing flips.
+        val early = yt("eeeeeeeeeee", "Love One Another", t0 - day)
+        val preRecorded = plan(listOf(stream), listOf(early, older), t0 + 3 * day, setOf("eeeeeeeeeee", "ooooooooooo"))
+        assertTrue(preRecorded.drop.isEmpty())
+        assertEquals(setOf("yt:eeeeeeeeeee", "yt:ooooooooooo"), preRecorded.add.map { it.guid }.toSet())
+        val after = plan(listOf(stream, early, older), listOf(stream), t0 + 4 * day)
+        assertEquals(listOf("yt:sssssssssss"), after.add.map { it.guid })
+        assertTrue(after.drop.isEmpty())
+    }
+
+    @Test
+    fun droppedStreamStaysOutWhileTheLongFormPlaylistAnswers304() {
+        // After the drop UULF answers 304 (nothing known about it) and UULV
+        // lists the stream again: not re-added, and no prune to write.
+        val upload = yt("rrrrrrrrrrr", "Love One Another", t0 + 2 * day)
+        val stream = yt("sssssssssss", "Love One Another", t0)
+        val again = plan(listOf(upload), listOf(stream), t0 + 5 * day)
+        assertTrue(again.add.isEmpty())
+        assertTrue(again.drop.isEmpty())
+        // A newer stream under the same title (next week's "Sunday Service")
+        // is another sermon: it comes in.
+        val nextWeek = yt("wwwwwwwwwww", "Love One Another", t0 + 9 * day)
+        assertEquals(listOf("yt:wwwwwwwwwww"), plan(listOf(upload), listOf(nextWeek), t0 + 10 * day).add.map { it.guid })
+    }
+
+    @Test
+    fun youTubeCopiesAreOnlyMergedOnEvidence() {
+        val a = yt("aaaaaaaaaaa", "Communion Meditation", t0)
+        val b = yt("bbbbbbbbbbb", "Communion Meditation", t0 + 14 * day)
+        // Both on UULF: two uploads are two sermons.
+        assertEquals(2, plan(emptyList(), listOf(b, a), t0 + 15 * day, setOf("aaaaaaaaaaa", "bbbbbbbbbbb")).add.size)
+        // One already in the feed and older than UULF's listing reaches
+        // (scrolled off its window, not missing): kept.
+        val scrolled = plan(listOf(a), listOf(b), t0 + 15 * day, setOf("bbbbbbbbbbb"))
+        assertEquals(listOf("yt:bbbbbbbbbbb"), scrolled.add.map { it.guid })
+        assertTrue(scrolled.drop.isEmpty())
+        // Two copies already in the feed, nothing known this refresh (304s): left alone.
+        val quiet = plan(listOf(a, b), emptyList(), t0 + 15 * day)
+        assertTrue(quiet.add.isEmpty() && quiet.drop.isEmpty())
+        // Two newcomers, neither on UULF (a restarted stream): both listed.
+        assertEquals(2, plan(emptyList(), listOf(b, a), t0 + 15 * day).add.size)
+        // Different parts, or lengths far apart, are different sermons.
+        val p2 = yt("ppppppppppp", "Communion Meditation, Part 2", t0 + day)
+        assertTrue(plan(listOf(p2), listOf(a, b), t0 + 15 * day, setOf("aaaaaaaaaaa", "bbbbbbbbbbb")).drop.isEmpty())
+        val long = yt("lllllllllll", "Communion Meditation", t0 + day, seconds = 5400)
+        val short = yt("ttttttttttt", "Communion Meditation", t0 + 2 * day, seconds = 2400)
+        val older = yt("ooooooooooo", "Walking in the Light", t0 - 30 * day)
+        assertTrue(plan(listOf(long), listOf(short, older), t0 + 15 * day, setOf("ttttttttttt", "ooooooooooo")).drop.isEmpty())
+    }
+
+    @Test
+    fun liveDedupeNeverTouchesBacklogIds() {
+        // A backlog item not on UULF, matching a live long-form upload: never dropped.
+        val backlogItem = yt("bbbbbbbbbbb", "Love One Another", t0)
+        val upload = yt("rrrrrrrrrrr", "Love One Another", t0 + day)
+        val older = yt("ooooooooooo", "Walking in the Light", t0 - 30 * day)
+        val p = plan(listOf(backlogItem), listOf(upload, older), t0 + 2 * day,
+            longFormIds = setOf("rrrrrrrrrrr", "ooooooooooo"), backlogIds = setOf("bbbbbbbbbbb"))
+        assertTrue(p.drop.isEmpty())
+        assertEquals(setOf("yt:rrrrrrrrrrr", "yt:ooooooooooo"), p.add.map { it.guid }.toSet())
+        // ... nor does a backlog copy keep a live one out.
+        val stream = yt("sssssssssss", "Love One Another", t0 - day)
+        assertEquals(listOf("yt:sssssssssss"),
+            plan(listOf(backlogItem), listOf(stream), t0 + 2 * day, backlogIds = setOf("bbbbbbbbbbb")).add.map { it.guid })
+    }
+
+    @Test
+    fun fetchedStreamAndUploadEndToEnd() {
+        // UULF lists the edited sermon (house title convention) and an older
+        // one; UULV still lists the stream that was merged on Sunday.
+        val http = client(seenList()) { req ->
+            when (req.url.toString()) {
+                playlistFeed -> Reply(200, atomOf(
+                    Triple("Rr1Rr1Rr1Rr", "1 John:  Love One Another", "2027-01-05T15:00:00+00:00"),
+                    Triple("Oo1Oo1Oo1Oo", "1 John:  Walking in the Light", "2026-12-06T15:00:00+00:00"),
+                ))
+                liveFeed -> Reply(200, atomOf(Triple("Ss1Ss1Ss1Ss", "Love One Another", "2027-01-03T15:00:00+00:00")))
+                else -> Reply(404)
+            }
+        }
+        val r = fetch(http)
+        val mapped = r.entries.map { YouTubeSermonMapper.fromFeedEntry("f", it) }
+        val stream = mapped.single { it.guid == YtUri.guid("Ss1Ss1Ss1Ss") }
+        val now = Instant.parse("2027-01-06T00:00:00Z").toEpochMilli()
+        val p = YouTubeSupplementFetcher.planLive(listOf(stream), mapped, emptySet(), now,
+            longFormIds = YouTubeSupplementFetcher.longFormIds(supplement, r))
+        assertEquals(setOf(YtUri.guid("Ss1Ss1Ss1Ss")), p.drop)
+        assertEquals(setOf(YtUri.guid("Rr1Rr1Rr1Rr"), YtUri.guid("Oo1Oo1Oo1Oo")), p.add.map { it.guid }.toSet())
+    }
+
     // ---- Live feed fetch (in-process HTTP) --------------------------------
 
     private val supplement = YouTubeSupplement(
@@ -223,11 +341,15 @@ class YouTubeSupplementFetcherTest {
     private val channelFeed = "https://www.youtube.com/feeds/videos.xml?channel_id=UCaaaaaaaaaaaaaaaaaaaaaa"
     private val candidates get() = YouTubeSupplementFetcher.feedUrls(supplement)
 
-    private fun atom(vararg ids: String, published: String = "2027-01-01T00:00:00+00:00") = buildString {
+    private fun atom(vararg ids: String, published: String = "2027-01-01T00:00:00+00:00", title: String = "T") =
+        atomOf(*ids.map { Triple(it, "$title $it", published) }.toTypedArray())
+
+    /** An Atom feed of (video id, title, published) entries. */
+    private fun atomOf(vararg entries: Triple<String, String, String>) = buildString {
         append("<?xml version=\"1.0\"?><feed xmlns:yt=\"http://www.youtube.com/xml/schemas/2015\" ")
         append("xmlns:media=\"http://search.yahoo.com/mrss/\" xmlns=\"http://www.w3.org/2005/Atom\">")
-        for (id in ids) {
-            append("<entry><yt:videoId>$id</yt:videoId><title>T $id</title>")
+        for ((id, title, published) in entries) {
+            append("<entry><yt:videoId>$id</yt:videoId><title>$title</title>")
             append("<published>$published</published></entry>")
         }
         append("</feed>")
@@ -307,14 +429,152 @@ class YouTubeSupplementFetcherTest {
     }
 
     @Test
-    fun oneLivePlaylistIsEnoughToSkipTheChannel() {
+    fun missingOrEmptyPrimaryReadsTheChannelWhateverTheLivePlaylistSays() {
+        // Re-review R1.1: Agape's UULV lists its 2020 service streams for
+        // good, so "some playlist is alive" would keep the fallback off
+        // forever. The primary (UULF) alone decides; every answer is merged
+        // by video id, the preferred copy winning.
+        for (primary in listOf(Reply(404), Reply(200, atom()), Reply(400), Reply(410))) {
+            val seen = seenList()
+            val http = client(seen) { req ->
+                when (req.url.toString()) {
+                    playlistFeed -> primary
+                    liveFeed -> Reply(200, atom("Ll1Ll1Ll1Ll", title = "Live"))
+                    else -> Reply(200, atom("Qq1Qq1Qq1Qq", "Ll1Ll1Ll1Ll", title = "Channel"))
+                }
+            }
+            val r = fetch(http)
+            assertEquals(listOf("Ll1Ll1Ll1Ll", "Qq1Qq1Qq1Qq"), r.entries.map { it.videoId })
+            assertEquals("Live Ll1Ll1Ll1Ll", r.entries.first().title)   // UULV's copy, not the channel's
+            assertEquals(setOf(playlistFeed, liveFeed), seen.urls().take(2).toSet())
+            assertEquals(channelFeed, seen.urls().last())
+            assertEquals(3, seen.size)
+            assertTrue(r.failures.isEmpty())
+        }
+        // The channel missing too: the live listing alone, not an error.
+        val r = fetch(client(seenList()) { req ->
+            if (req.url.toString() == liveFeed) Reply(200, atom("Ll1Ll1Ll1Ll")) else Reply(404)
+        })
+        assertEquals(listOf("Ll1Ll1Ll1Ll"), r.entries.map { it.videoId })
+    }
+
+    @Test
+    fun failingPrimaryNeverBringsInTheChannel() {
+        // A 5xx on UULF is transient and logged as a failure: the live
+        // playlist's answer is used and the channel isn't asked.
         val seen = seenList()
         val http = client(seen) { req ->
-            if (req.url.toString() == liveFeed) Reply(200, atom("Ll1Ll1Ll1Ll")) else Reply(404)
+            when (req.url.toString()) {
+                playlistFeed -> Reply(503)
+                liveFeed -> Reply(200, atom("Ll1Ll1Ll1Ll"))
+                else -> Reply(200, atom("Qq1Qq1Qq1Qq"))
+            }
         }
         val r = fetch(http)
         assertEquals(listOf("Ll1Ll1Ll1Ll"), r.entries.map { it.videoId })
+        assertEquals(listOf(playlistFeed), r.failures.map { it.url })
         assertTrue(channelFeed !in seen.urls())
+    }
+
+    @Test
+    fun channelFallbackReportsOtherFailuresWithoutFailing() {
+        // UULF missing, UULV failing: the channel still stands in.
+        val r = fetch(client(seenList()) { req ->
+            when (req.url.toString()) {
+                playlistFeed -> Reply(404)
+                liveFeed -> Reply(502)
+                else -> Reply(200, atom("Qq1Qq1Qq1Qq"))
+            }
+        })
+        assertEquals(listOf("Qq1Qq1Qq1Qq"), r.entries.map { it.videoId })
+        assertEquals(listOf(liveFeed), r.failures.map { it.url })
+        // The channel failing while UULV lists: a failure, not fatal.
+        val r2 = fetch(client(seenList()) { req ->
+            when (req.url.toString()) {
+                playlistFeed -> Reply(200, atom())
+                liveFeed -> Reply(200, atom("Ll1Ll1Ll1Ll"))
+                else -> Reply(503)
+            }
+        })
+        assertEquals(listOf("Ll1Ll1Ll1Ll"), r2.entries.map { it.videoId })
+        assertEquals(listOf(channelFeed), r2.failures.map { it.url })
+        // No playlist alive: the channel's error propagates.
+        try {
+            fetch(client(seenList()) { req -> if (req.url.toString() == channelFeed) Reply(503) else Reply(404) })
+            fail("expected the 503 to propagate")
+        } catch (e: IllegalStateException) {
+            assertTrue(e.message!!.contains("503"))
+        }
+    }
+
+    @Test
+    fun fallbackSteadyStateWritesNothing() {
+        // UULF gone for good: UULV and the channel are saved once, then 304s
+        // (and UULF's 404s) change nothing and write nothing.
+        val http = client(seenList()) { req ->
+            when {
+                req.url.toString() == playlistFeed -> Reply(404)
+                req.header("If-None-Match") != null -> Reply(304)
+                req.url.toString() == liveFeed -> Reply(200, atom("Ll1Ll1Ll1Ll"), mapOf("ETag" to "\"lv\""))
+                else -> Reply(200, atom("Qq1Qq1Qq1Qq"), mapOf("ETag" to "\"ch\""))
+            }
+        }
+        val now = Instant.parse("2027-02-01T00:00:00Z").toEpochMilli()
+        val first = YouTubeSupplementFetcher.nextState(YouTubeSupplementFetcher.FeedState(), fetch(http), candidates, now)
+        assertEquals(setOf(liveFeed, channelFeed), first.state.feeds.keys)
+        assertTrue(first.persist)
+        val second = fetch(http, first.state)
+        assertTrue(second.entries.isEmpty())
+        val update = YouTubeSupplementFetcher.nextState(first.state, second, candidates, now)
+        assertEquals(first.state, update.state)
+        assertFalse(update.persist)
+    }
+
+    @Test
+    fun primaryGapIsLoggedOncePerLapse() {
+        fun check(a: YouTubeSupplementFetcher.Answer) = YouTubeSupplementFetcher.primaryCheck(
+            supplement, result(playlistFeed to a, liveFeed to listing(entry("Ll1Ll1Ll1Ll"))))
+        val missing = check(YouTubeSupplementFetcher.Answer.Missing(404))!!
+        assertEquals(playlistFeed, missing.url)
+        assertEquals("HTTP 404", missing.gap)
+        val empty = check(listing())!!
+        assertEquals("an empty listing", empty.gap)   // an empty 200 counts too
+        val listed = check(listing(entry("Aa1Aa1Aa1Aa")))!!
+        assertNull(listed.gap)
+        assertNull(check(YouTubeSupplementFetcher.Answer.NotModified)!!.gap)
+        // A failure (logged on its own) or no read: nothing learned.
+        assertNull(check(YouTubeSupplementFetcher.Answer.Failed(IllegalStateException("HTTP 503"))))
+        assertNull(YouTubeSupplementFetcher.primaryCheck(supplement, result(liveFeed to listing())))
+        assertNull(YouTubeSupplementFetcher.primaryCheck(
+            supplement.copy(feedPlaylistId = null), result(channelFeed to listing(entry("Qq1Qq1Qq1Qq")))))
+
+        val gate = YouTubeSupplementFetcher.PrimaryLapses()
+        assertTrue(gate.opens(missing))
+        assertFalse(gate.opens(missing))   // every later refresh of the lapse: quiet
+        assertFalse(gate.opens(empty))     // missing, then empty: the same lapse
+        assertFalse(gate.opens(listed))    // listed again: the lapse closes
+        assertTrue(gate.opens(empty))      // a new lapse is noted again
+    }
+
+    @Test
+    fun longFormIdsComeOnlyFromThePrimaryListing() {
+        assertEquals(
+            setOf("Aa1Aa1Aa1Aa", "Bb2Bb2Bb2Bb"),
+            YouTubeSupplementFetcher.longFormIds(supplement, result(
+                playlistFeed to listing(entry("Aa1Aa1Aa1Aa"), entry("Bb2Bb2Bb2Bb")),
+                liveFeed to listing(entry("Ll1Ll1Ll1Ll")),
+            )),
+        )
+        // 304, missing: unknown; the live and channel listings never count.
+        assertTrue(YouTubeSupplementFetcher.longFormIds(supplement, result(
+            playlistFeed to YouTubeSupplementFetcher.Answer.NotModified,
+            liveFeed to listing(entry("Ll1Ll1Ll1Ll")),
+        )).isEmpty())
+        assertTrue(YouTubeSupplementFetcher.longFormIds(supplement, result(
+            playlistFeed to YouTubeSupplementFetcher.Answer.Missing(404),
+            liveFeed to listing(entry("Ll1Ll1Ll1Ll")),
+            channelFeed to listing(entry("Qq1Qq1Qq1Qq")),
+        )).isEmpty())
     }
 
     @Test
