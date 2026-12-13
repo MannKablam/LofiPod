@@ -116,9 +116,10 @@ import java.util.concurrent.ConcurrentHashMap
  * fetched by [runYouTubeDownload]: resolve to a googlevideo URL through the
  * shared [ytResolver] (memory only — the row keeps the lofipod-yt URL), then
  * pull it in [ChunkMath.DOWNLOAD_CHUNK_BYTES] Range requests into the same
- * `.bin` file. Automatic starts for YouTube episodes consult [ytHealth] and
- * stand down while the circuit breaker is open or the network was just
- * refused; a user tap always tries.
+ * `.bin` file. Automatic starts for YouTube episodes consult [ytHealth] —
+ * when called and again once their job holds a download slot — and stand
+ * down while the circuit breaker is open or the network was just refused;
+ * a user tap always tries.
  */
 class LofiPodDownloader(
     private val context: Context,
@@ -142,8 +143,26 @@ class LofiPodDownloader(
     private val cleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val parallelism = Semaphore(MAX_PARALLEL_DOWNLOADS)
 
-    /** Per-guid in-flight job, so [remove] can cancel the right coroutine. */
-    private val activeJobs = mutableMapOf<String, Job>()
+    /** How far an in-flight job's automatic/manual question is settled.
+     *  Read and written under [activeJobsLock] only. */
+    private enum class JobMode {
+        /** Automatic YouTube start still waiting for its permit: it re-checks
+         *  [YouTubeHealth.autoDownloadBlockReason] before resolving. */
+        AUTO_YT,
+        /** No re-check: a user tap, any http start, or an automatic
+         *  YouTube job a tap upgraded while it waited. */
+        MANUAL,
+        /** Past the re-check: will run. */
+        COMMITTED,
+    }
+
+    private class ActiveDownload(var mode: JobMode) {
+        lateinit var job: Job
+    }
+
+    /** Per-guid in-flight job, so [remove] can cancel the right coroutine
+     *  and a tap can upgrade a waiting automatic one. */
+    private val activeJobs = mutableMapOf<String, ActiveDownload>()
     private val activeJobsLock = Any()
 
     private val _byId = MutableStateFlow<Map<String, LofiDownload>>(emptyMap())
@@ -203,33 +222,12 @@ class LofiPodDownloader(
         val map = mutableMapOf<String, LofiDownload>()
         var revivedCount = 0
         for (row in rows) {
-            // If state was DOWNLOADING / QUEUED at app death, it's effectively
-            // paused — Convert to FAILED with a "interrupted" hint so the UI
-            // surfaces a retry affordance rather than a frozen spinner. The
-            // user retries from the row UI; that fires start() again and
-            // resume kicks via Range header from the saved bytesDownloaded.
-            val effectiveState = when (row.state) {
-                LofiDownload.State.DOWNLOADING.ordinal,
-                LofiDownload.State.QUEUED.ordinal -> {
-                    revivedCount++
-                    LofiDownload.State.FAILED
-                }
-                LofiDownload.State.COMPLETED.ordinal -> LofiDownload.State.COMPLETED
-                LofiDownload.State.FAILED.ordinal -> LofiDownload.State.FAILED
-                else -> LofiDownload.State.FAILED
+            if (row.state == LofiDownload.State.DOWNLOADING.ordinal ||
+                row.state == LofiDownload.State.QUEUED.ordinal
+            ) {
+                revivedCount++
             }
-            map[row.guid] = LofiDownload(
-                guid = row.guid,
-                state = effectiveState,
-                bytesDownloaded = row.bytesDownloaded,
-                contentLength = row.contentLength,
-                filePath = row.filePath,
-                errorMessage = if (effectiveState == LofiDownload.State.FAILED &&
-                    row.state != LofiDownload.State.FAILED.ordinal
-                ) {
-                    "Interrupted on app exit — tap to resume."
-                } else row.errorMessage,
-            )
+            map[row.guid] = entryFromRow(row)
         }
         // Merge, never replace: [start] can run before hydration finishes
         // (a cold-start play or deferred auto-download), and its live
@@ -278,8 +276,29 @@ class LofiPodDownloader(
      * The flag is explicit because "auto" can't be inferred from the
      * auto_download table — manual call sites delete that row right after
      * calling start(), which would race any check here.
+     *
+     * **An automatic YouTube start is checked twice**: here, and again in
+     * its job once that holds a parallelism permit. The launch orphan sweep
+     * queues every orphan within milliseconds, long before the first one
+     * can fail, so a breaker that opens on the 3rd refused video used to
+     * let every job already waiting behind the permit run into the same
+     * wall. A job that stands down there leaves no trace: it hasn't written
+     * its QUEUED row yet (an automatic YouTube job persists that only once
+     * it commits to running), and it puts the in-memory entry back the way
+     * start() found it — the prior FAILED entry with its offset, total and
+     * message, which the resume rule reads, or no entry at all. A user tap
+     * on a guid whose automatic job is still waiting upgrades that job to
+     * manual, so the tap is neither swallowed by the in-flight check nor
+     * stood down by the health re-check.
+     *
+     * The in-flight check and the job's registration share one critical
+     * section, so two racing calls can't launch two jobs for one guid.
+     *
+     * @return true when this call launched a download job; false when it
+     *   stood down, found one in flight (upgrading it on a tap), or found
+     *   nothing to download.
      */
-    fun start(ep: Episode, auto: Boolean = false) {
+    fun start(ep: Episode, auto: Boolean = false): Boolean {
         // Only http(s) enclosures and YouTube episodes are downloadable.
         // Device files (content:// via SAF) are already local — every
         // auto-download trigger in PlayerController funnels through here,
@@ -287,78 +306,81 @@ class LofiPodDownloader(
         // the scheme and pollutes the download table with a spurious
         // FAILED row.
         val ytVideoId = YtUri.videoIdOf(ep.audioUrl)
-        if (ytVideoId == null && !ep.audioUrl.startsWith("http", ignoreCase = true)) return
+        if (ytVideoId == null && !ep.audioUrl.startsWith("http", ignoreCase = true)) return false
         if (ytVideoId != null && auto) {
             val blocked = ytHealth.autoDownloadBlockReason(ytVideoId)
             if (blocked != null) {
                 ytHealth.noteAutoDownloadSkipped(ytVideoId, blocked)
-                return
+                return false
             }
         }
         synchronized(activeJobsLock) {
-            if (activeJobs[ep.guid]?.isActive == true) return
-        }
-        val filePath = fileFor(ep.guid).absolutePath
-        val now = System.currentTimeMillis()
-        val existing = _byId.value[ep.guid]
-        // Already downloaded and the file is still there: nothing to do.
-        // See the class KDoc — re-entering runDownload here would truncate
-        // or refetch a finished file underneath the player. Two cheap
-        // stats on the caller's thread; every caller is a user tap or an
-        // already-off-main housekeeping path.
-        if (existing?.state == LofiDownload.State.COMPLETED && isIntact(existing)) return
-        // Snapshot a QUEUED entry into _byId immediately so the UI flips
-        // state on the same tick. The worker will move it to DOWNLOADING
-        // once the semaphore permit is acquired.
-        val resumedBytes = if (existing?.state == LofiDownload.State.FAILED) existing.bytesDownloaded else 0L
-        val resumedTotal = if (existing?.state == LofiDownload.State.FAILED) existing.contentLength else -1L
-
-        _byId.update { current ->
-            current + (
-                ep.guid to LofiDownload(
-                    guid = ep.guid,
-                    state = LofiDownload.State.QUEUED,
-                    bytesDownloaded = resumedBytes,
-                    contentLength = resumedTotal,
-                    filePath = filePath,
-                    errorMessage = null,
-                )
-            )
-        }
-        val job = downloadScope.launch {
-            // Second half of the completed-file guard: the in-memory map may
-            // not have hydrated yet (cold start), so the authoritative
-            // "already done" answer is the Room row plus the file itself.
-            // Re-publish COMPLETED over the provisional QUEUED snapshot and
-            // leave the file untouched.
-            val priorRow = downloadDao.get(ep.guid)
-            if (priorRow != null &&
-                priorRow.state == LofiDownload.State.COMPLETED.ordinal &&
-                priorRow.bytesDownloaded > 0L &&
-                File(priorRow.filePath).length() == priorRow.bytesDownloaded
-            ) {
-                _byId.update { current ->
-                    current + (
-                        ep.guid to LofiDownload(
-                            guid = ep.guid,
-                            state = LofiDownload.State.COMPLETED,
-                            bytesDownloaded = priorRow.bytesDownloaded,
-                            contentLength = priorRow.contentLength,
-                            filePath = priorRow.filePath,
-                            errorMessage = null,
-                        )
-                    )
-                }
-                val self = coroutineContext[Job]
-                synchronized(activeJobsLock) {
-                    if (activeJobs[ep.guid] === self) activeJobs.remove(ep.guid)
-                }
-                return@launch
+            val running = activeJobs[ep.guid]
+            if (running != null && running.job.isActive) {
+                // The tap wins over a waiting automatic start: the job then
+                // skips its after-permit health check.
+                if (!auto && running.mode == JobMode.AUTO_YT) running.mode = JobMode.MANUAL
+                return false
             }
-            // Persist the QUEUED row before the network attempt — survives
-            // app death between start() and the first byte landing.
-            downloadDao.upsert(
-                LofiDownloadEntity(
+            val filePath = fileFor(ep.guid).absolutePath
+            val now = System.currentTimeMillis()
+            val existing = _byId.value[ep.guid]
+            // Already downloaded and the file is still there: nothing to do.
+            // See the class KDoc — re-entering runDownload here would truncate
+            // or refetch a finished file underneath the player. Two cheap
+            // stats on the caller's thread; every caller is a user tap or an
+            // already-off-main housekeeping path.
+            if (existing?.state == LofiDownload.State.COMPLETED && isIntact(existing)) return false
+            // Snapshot a QUEUED entry into _byId immediately so the UI flips
+            // state on the same tick. The worker will move it to DOWNLOADING
+            // once the semaphore permit is acquired.
+            val resumedBytes = if (existing?.state == LofiDownload.State.FAILED) existing.bytesDownloaded else 0L
+            val resumedTotal = if (existing?.state == LofiDownload.State.FAILED) existing.contentLength else -1L
+            val queuedEntry = LofiDownload(
+                guid = ep.guid,
+                state = LofiDownload.State.QUEUED,
+                bytesDownloaded = resumedBytes,
+                contentLength = resumedTotal,
+                filePath = filePath,
+                errorMessage = null,
+            )
+            _byId.update { current -> current + (ep.guid to queuedEntry) }
+            val autoYouTube = ytVideoId != null && auto
+            val active = ActiveDownload(if (autoYouTube) JobMode.AUTO_YT else JobMode.MANUAL)
+            active.job = downloadScope.launch {
+                // Second half of the completed-file guard: the in-memory map may
+                // not have hydrated yet (cold start), so the authoritative
+                // "already done" answer is the Room row plus the file itself.
+                // Re-publish COMPLETED over the provisional QUEUED snapshot and
+                // leave the file untouched.
+                val priorRow = downloadDao.get(ep.guid)
+                if (priorRow != null &&
+                    priorRow.state == LofiDownload.State.COMPLETED.ordinal &&
+                    priorRow.bytesDownloaded > 0L &&
+                    File(priorRow.filePath).length() == priorRow.bytesDownloaded
+                ) {
+                    _byId.update { current ->
+                        current + (
+                            ep.guid to LofiDownload(
+                                guid = ep.guid,
+                                state = LofiDownload.State.COMPLETED,
+                                bytesDownloaded = priorRow.bytesDownloaded,
+                                contentLength = priorRow.contentLength,
+                                filePath = priorRow.filePath,
+                                errorMessage = null,
+                            )
+                        )
+                    }
+                    synchronized(activeJobsLock) {
+                        if (activeJobs[ep.guid] === active) activeJobs.remove(ep.guid)
+                    }
+                    return@launch
+                }
+                // Persist the QUEUED row before the network attempt — survives
+                // app death between start() and the first byte landing. An
+                // automatic YouTube job writes it only once it commits (see
+                // the KDoc), so standing down leaves the row as it was.
+                val queuedRow = LofiDownloadEntity(
                     guid = ep.guid,
                     audioUrl = ep.audioUrl,
                     mimeType = ep.audioMimeType,
@@ -370,39 +392,84 @@ class LofiPodDownloader(
                     createdAt = now,
                     updatedAt = now,
                 )
-            )
-            try {
-                parallelism.withPermit {
-                    if (ytVideoId != null) {
-                        runYouTubeDownload(ep, ytVideoId, filePath)
-                    } else {
-                        runDownload(ep, filePath)
+                if (!autoYouTube) downloadDao.upsert(queuedRow)
+                // What a stand-down restores: the entry start() replaced, or
+                // (map not hydrated yet) what hydrate makes of the row.
+                val restoreTo = existing ?: priorRow?.let { entryFromRow(it) }
+                try {
+                    parallelism.withPermit {
+                        if (autoYouTube) {
+                            val blocked = commitOrStandDown(ep.guid, ytVideoId!!, active, queuedEntry, restoreTo)
+                            if (blocked != null) {
+                                ytHealth.noteAutoDownloadSkipped(ytVideoId, blocked)
+                                return@withPermit
+                            }
+                            downloadDao.upsert(queuedRow)
+                        }
+                        if (ytVideoId != null) {
+                            runYouTubeDownload(ep, ytVideoId, filePath)
+                        } else {
+                            runDownload(ep, filePath)
+                        }
+                    }
+                } catch (t: Throwable) {
+                    // SupervisorJob cancellation cascades as CancellationException —
+                    // don't mark the row failed if the user just cancelled.
+                    if (t is kotlinx.coroutines.CancellationException) return@launch
+                    val message = when {
+                        // The human sentence the row UI shows (no URL inside).
+                        t is YtError -> t.userMessage
+                        // Foreign messages on a YouTube path may name the
+                        // googlevideo URL — never persist that.
+                        ytVideoId != null -> "${t.javaClass.simpleName}: ${YtError.sanitize(t.message)}"
+                        else -> "${t.javaClass.simpleName}: ${t.message ?: "(no message)"}"
+                    }
+                    // The diagnostics entry also keeps the technical detail
+                    // (kind, client, status) behind a YouTube sentence.
+                    val detail = (t as? YtError)?.let { "${it.kind} ${YtError.sanitize(it.message)}" }
+                    markFailed(ep.guid, message, detail)
+                } finally {
+                    // Only our own registration: a job that stood down has
+                    // already left, and a newer one may hold the slot.
+                    synchronized(activeJobsLock) {
+                        if (activeJobs[ep.guid] === active) activeJobs.remove(ep.guid)
                     }
                 }
-            } catch (t: Throwable) {
-                // SupervisorJob cancellation cascades as CancellationException —
-                // don't mark the row failed if the user just cancelled.
-                if (t is kotlinx.coroutines.CancellationException) return@launch
-                val message = when {
-                    // The human sentence the row UI shows (no URL inside).
-                    t is YtError -> t.userMessage
-                    // Foreign messages on a YouTube path may name the
-                    // googlevideo URL — never persist that.
-                    ytVideoId != null -> "${t.javaClass.simpleName}: ${YtError.sanitize(t.message)}"
-                    else -> "${t.javaClass.simpleName}: ${t.message ?: "(no message)"}"
-                }
-                // The diagnostics entry also keeps the technical detail
-                // (kind, client, status) behind a YouTube sentence.
-                val detail = (t as? YtError)?.let { "${it.kind} ${YtError.sanitize(it.message)}" }
-                markFailed(ep.guid, message, detail)
-            } finally {
-                synchronized(activeJobsLock) {
-                    activeJobs.remove(ep.guid)
-                }
             }
+            activeJobs[ep.guid] = active
         }
+        return true
+    }
+
+    /**
+     * After an automatic YouTube job got its permit: run, or stand down?
+     * Returns the block reason when it stands down, null when it runs.
+     *
+     * Decided under [activeJobsLock], the lock start() takes to upgrade a
+     * waiting job, so a tap either lands before the decision (the job
+     * runs as manual) or finds the job gone (and starts a fresh one). A
+     * stand-down puts the in-memory entry back to [restoreTo] (null: no
+     * entry) — but only while it is still the [queuedEntry] start()
+     * published, so it never overwrites anyone else's state — and leaves
+     * [activeJobs] in the same critical section.
+     */
+    private fun commitOrStandDown(
+        guid: String,
+        videoId: String,
+        active: ActiveDownload,
+        queuedEntry: LofiDownload,
+        restoreTo: LofiDownload?,
+    ): String? {
+        // Health has its own lock; read it before taking ours.
+        val blocked = ytHealth.autoDownloadBlockReason(videoId)
         synchronized(activeJobsLock) {
-            activeJobs[ep.guid] = job
+            if (active.mode != JobMode.AUTO_YT || blocked == null) {
+                active.mode = JobMode.COMMITTED
+                return null
+            }
+            _byId.update { current -> afterStandDown(current, guid, queuedEntry, restoreTo) }
+            if (activeJobs[guid] === active) activeJobs.remove(guid)
+            return blocked
         }
     }
 
@@ -557,8 +624,17 @@ class LofiPodDownloader(
      *     the fresh URL is the same encoding (itag) of the same file (clen);
      *     otherwise truncate and restart from 0. A transient failure of that
      *     re-resolve (network, YouTube 5xx) is retried with the same backoff
-     *     as a failed chunk; a terminal one fails at once. Three consecutive
-     *     attempts without progress give up with the [YtError]'s sentence.
+     *     as a failed chunk; a terminal one fails at once.
+     *   - Giving up ([YtChunkFailures]): three consecutive failures without
+     *     progress, of any kind, end the attempt. Only a run in which every
+     *     one was a 403/410 on a URL resolved after the failure before it is
+     *     googlevideo refusing fresh URLs: that alone is recorded as a stream
+     *     refusal and fails as ExtractionBroken. Any other mix (a network
+     *     handover: I/O errors, then a 403 on the URL signed for the old IP)
+     *     fails with its last transient error, Network or ServerError, and
+     *     leaves no stream evidence. A 403 is never the end of an attempt
+     *     before one invalidate + re-resolve and one more GET, so the third
+     *     failure being such a 403 earns one extra try.
      *   - googlevideo 429: this IP is rate-limited on the media host — fail
      *     at once as Refused and record it in [ytHealth], which holds
      *     automatic starts off.
@@ -607,7 +683,8 @@ class LofiPodDownloader(
         // Row and in-memory entry both start from the real offset.
         flipToDownloading(ep.guid, position, total)
 
-        var failures = 0
+        // Consecutive no-progress failures, and how a give-up is classified.
+        val failures = YtChunkFailures(MAX_YT_CHUNK_FAILURES)
         // Set after a 403/410 or a mismatch: the next pass resolves first,
         // retrying the resolve itself (not a GET on the dead URL) when it
         // fails transiently.
@@ -626,14 +703,15 @@ class LofiPodDownloader(
                         } catch (e: YtError) {
                             // Refused, removed, broken contract: retrying won't change it.
                             if (e.isTerminal) throw e
-                            failures++
-                            if (failures >= MAX_YT_CHUNK_FAILURES) {
-                                throw e.withDetail("re-resolve failed; $failures consecutive failures")
+                            if (failures.onResolveFailed(e) != YtChunkFailures.Verdict.RETRY) {
+                                throw failures.giveUpError(audio.client)
                             }
-                            delay(YT_CHUNK_RETRY_BACKOFF_MS * failures)
+                            delay(YT_CHUNK_RETRY_BACKOFF_MS * failures.count)
                             continue
                         }
                         needsResolve = false
+                        // Compared, never logged: the URL embeds the device IP.
+                        failures.onResolved(newUrl = fresh.url != audio.url)
                         val sameFile = fresh.itag == audio.itag &&
                             (total < 0L || fresh.contentLength < 0L || fresh.contentLength == total)
                         if (!sameFile) {
@@ -716,7 +794,7 @@ class LofiPodDownloader(
 
                     val progressed = position > chunkStart
                     if (progressed) {
-                        failures = 0
+                        failures.onProgress()
                         // googlevideo served this client's URL: the signal
                         // that clears stream-level refusal evidence.
                         ytHealth.recordBytesDelivered(videoId)
@@ -728,19 +806,25 @@ class LofiPodDownloader(
                             ytHealth.recordStreamRateLimited(videoId, "download")
                             throw YtError.Refused("googlevideo HTTP 429", audio.client, 429)
                         }
-                        forbiddenCode != 0 -> {
-                            failures++
-                            ytHealth.recordReresolve(videoId, "download", forbiddenCode, failures)
-                            if (failures >= MAX_YT_CHUNK_FAILURES) {
+                        forbiddenCode != 0 -> when (failures.onRefused()) {
+                            YtChunkFailures.Verdict.GIVE_UP_REFUSED -> {
+                                // Every try was a fresh URL, and googlevideo
+                                // refused each one: stream-level evidence.
                                 ytHealth.recordStreamRefused(videoId, "download", forbiddenCode)
                                 throw YtError.ExtractionBroken(
-                                    "googlevideo HTTP $forbiddenCode on $failures consecutive tries",
+                                    "googlevideo HTTP $forbiddenCode on ${failures.count} consecutive " +
+                                        "freshly resolved URLs",
                                     audio.client,
                                     forbiddenCode,
                                 )
                             }
-                            ytResolver.invalidate(videoId, failedUrl = audio.url)
-                            needsResolve = true
+                            YtChunkFailures.Verdict.GIVE_UP ->
+                                throw failures.giveUpError(audio.client, refusedCode = forbiddenCode)
+                            YtChunkFailures.Verdict.RETRY -> {
+                                ytHealth.recordReresolve(videoId, "download", forbiddenCode, failures.count)
+                                ytResolver.invalidate(videoId, failedUrl = audio.url)
+                                needsResolve = true
+                            }
                         }
                         mismatch != null -> {
                             if (mismatchReresolved) {
@@ -751,24 +835,24 @@ class LofiPodDownloader(
                             needsResolve = true
                         }
                         failure != null -> {
-                            failures++
-                            if (failures >= MAX_YT_CHUNK_FAILURES) {
-                                val detail = "download failed $failures times: ${failure.javaClass.simpleName}: " +
-                                    YtError.sanitize(failure.message)
-                                // Still 5xx: YouTube's trouble, not the connection's.
-                                throw if (badStatus in 500..599) {
-                                    YtError.ServerError(detail, audio.client, badStatus)
-                                } else {
-                                    YtError.Network(detail, audio.client, failure)
-                                }
+                            val detail = "googlevideo GET failed: ${failure.javaClass.simpleName}: " +
+                                YtError.sanitize(failure.message)
+                            // Still 5xx: YouTube's trouble, not the connection's.
+                            val error = if (badStatus in 500..599) {
+                                YtError.ServerError(detail, audio.client, badStatus)
+                            } else {
+                                YtError.Network(detail, audio.client, failure)
                             }
-                            delay(YT_CHUNK_RETRY_BACKOFF_MS * failures)
+                            if (failures.onFailed(error) != YtChunkFailures.Verdict.RETRY) {
+                                throw failures.giveUpError(audio.client)
+                            }
+                            delay(YT_CHUNK_RETRY_BACKOFF_MS * failures.count)
                         }
                         !progressed -> {
                             // A 206 with an empty body: no progress, no error.
-                            failures++
-                            if (failures >= MAX_YT_CHUNK_FAILURES) {
-                                throw YtError.ExtractionBroken("googlevideo returned empty ranges", audio.client)
+                            val error = YtError.ExtractionBroken("googlevideo returned empty ranges", audio.client)
+                            if (failures.onFailed(error) != YtChunkFailures.Verdict.RETRY) {
+                                throw failures.giveUpError(audio.client)
                             }
                         }
                         else -> Unit
@@ -924,7 +1008,7 @@ class LofiPodDownloader(
      */
     fun remove(guid: String) {
         val toCancel = synchronized(activeJobsLock) {
-            activeJobs.remove(guid)
+            activeJobs.remove(guid)?.job
         }
         toCancel?.cancel()
         cleanupScope.launch {
@@ -1021,8 +1105,187 @@ class LofiPodDownloader(
          *  before deleting its file + row (see the comment there). */
         private const val REMOVE_JOIN_TIMEOUT_MS = 2_000L
         /** Consecutive no-progress chunk attempts (403/410 re-resolves,
-         *  I/O errors) before a YouTube download gives up. */
+         *  I/O errors) before a YouTube download gives up; see
+         *  [YtChunkFailures] for how the give-up is classified. */
         private const val MAX_YT_CHUNK_FAILURES = 3
         private const val YT_CHUNK_RETRY_BACKOFF_MS = 1_500L
+
+        /**
+         * The in-memory entry a persisted [row] stands for. A row left
+         * DOWNLOADING / QUEUED at app death is effectively paused: it becomes
+         * FAILED with an "interrupted" hint so the UI surfaces a retry
+         * affordance rather than a frozen spinner. The user retries from the
+         * row UI; that fires start() again and resume kicks via Range header
+         * from the saved bytesDownloaded.
+         */
+        internal fun entryFromRow(row: LofiDownloadEntity): LofiDownload {
+            val effectiveState = when (row.state) {
+                LofiDownload.State.DOWNLOADING.ordinal,
+                LofiDownload.State.QUEUED.ordinal -> LofiDownload.State.FAILED
+                LofiDownload.State.COMPLETED.ordinal -> LofiDownload.State.COMPLETED
+                LofiDownload.State.FAILED.ordinal -> LofiDownload.State.FAILED
+                else -> LofiDownload.State.FAILED
+            }
+            return LofiDownload(
+                guid = row.guid,
+                state = effectiveState,
+                bytesDownloaded = row.bytesDownloaded,
+                contentLength = row.contentLength,
+                filePath = row.filePath,
+                errorMessage = if (effectiveState == LofiDownload.State.FAILED &&
+                    row.state != LofiDownload.State.FAILED.ordinal
+                ) {
+                    "Interrupted on app exit — tap to resume."
+                } else row.errorMessage,
+            )
+        }
+
+        /**
+         * The download map once an automatic job for [guid] stands down:
+         * [restoreTo] back in place of the [queuedEntry] start() published
+         * (null: no entry at all). Anything else in that slot — a newer
+         * start, remove() — is someone else's state and stays.
+         */
+        internal fun afterStandDown(
+            current: Map<String, LofiDownload>,
+            guid: String,
+            queuedEntry: LofiDownload,
+            restoreTo: LofiDownload?,
+        ): Map<String, LofiDownload> = when {
+            current[guid] !== queuedEntry -> current
+            restoreTo != null -> current + (guid to restoreTo)
+            else -> current - guid
+        }
+    }
+}
+
+/**
+ * Give-up bookkeeping for one YouTube download's chunk loop: one counter of
+ * consecutive no-progress failures as the overall bound, plus what that run
+ * of failures says when it ends.
+ *
+ * The verdict matters because a stream refusal is sticky: it holds the
+ * video's automatic downloads off for the breaker window, counts toward the
+ * stream breaker, and only googlevideo delivering bytes clears it. It must
+ * mean "googlevideo refused URLs we had just resolved", so it is reached
+ * only when EVERY counted failure since the last progress was a 403/410 on
+ * a URL resolved after the failure before it (the first failure of a run
+ * has no "before", so its URL counts as fresh). Anything else — an I/O
+ * error, a failed re-resolve, an empty range, a 403 on a URL that was
+ * already in use when an earlier failure hit — is a transient run: it ends
+ * with the last such failure's error and records nothing at stream level.
+ *
+ * The network handover this exists for: a chunk dies with an I/O error,
+ * the retry can't connect, the next retry reaches googlevideo over the new
+ * network with the URL signed for the old IP and draws a 403. Three
+ * failures, but nothing was ever re-resolved. So a 403 never ends an
+ * attempt before one invalidate + re-resolve and one more GET: when the
+ * failure that reaches the limit is a 403 and no 403 of this run has had
+ * that yet, it earns one extra try (the bound is then limit + 1).
+ *
+ * Pure state machine, no I/O: the downloader feeds it events and acts on
+ * the [Verdict].
+ */
+internal class YtChunkFailures(private val limit: Int) {
+
+    enum class Verdict {
+        /** Try again; after a refusal, invalidate and re-resolve first. */
+        RETRY,
+        /** Give up: googlevideo refused every freshly resolved URL. */
+        GIVE_UP_REFUSED,
+        /** Give up with [giveUpError]: a transient run, no stream evidence. */
+        GIVE_UP,
+    }
+
+    /** Consecutive failures since the last progress. */
+    var count = 0
+        private set
+
+    /** The most recent failure that was not a 403/410 — what a transient
+     *  give-up reports. */
+    var lastError: YtError? = null
+        private set
+
+    /** Every failure counted so far was a refusal of a fresh URL. */
+    private var allFreshRefusals = true
+    /** The URL in use was resolved after the last counted failure. */
+    private var urlFresh = true
+    /** A refusal is waiting for its re-resolve + GET. */
+    private var refusalPending = false
+    /** The URL in use came from a resolve made while [refusalPending]. */
+    private var urlAfterRefusal = false
+    /** Some refusal of this run already had its re-resolve + GET. */
+    private var retriedAfterRefusal = false
+
+    /** A chunk delivered bytes: the run of failures is over. */
+    fun onProgress() {
+        count = 0
+        lastError = null
+        allFreshRefusals = true
+        urlFresh = true
+        refusalPending = false
+        urlAfterRefusal = false
+        retriedAfterRefusal = false
+    }
+
+    /** A (re-)resolve succeeded; [newUrl] when it handed out a different
+     *  URL from the one in use (an unchanged one is not fresh). */
+    fun onResolved(newUrl: Boolean) {
+        if (newUrl) urlFresh = true
+        if (refusalPending) urlAfterRefusal = true
+    }
+
+    /** A transient (non-terminal) re-resolve failure. */
+    fun onResolveFailed(error: YtError): Verdict {
+        count++
+        allFreshRefusals = false
+        urlFresh = false
+        lastError = error
+        return if (count < limit) Verdict.RETRY else Verdict.GIVE_UP
+    }
+
+    /** googlevideo answered 403/410 to a GET. */
+    fun onRefused(): Verdict {
+        afterGet()
+        count++
+        if (!urlFresh) allFreshRefusals = false
+        urlFresh = false
+        refusalPending = true
+        return when {
+            count < limit -> Verdict.RETRY
+            allFreshRefusals -> Verdict.GIVE_UP_REFUSED
+            // Never give up on a 403 before one re-resolve + GET.
+            count == limit && !retriedAfterRefusal -> Verdict.RETRY
+            else -> Verdict.GIVE_UP
+        }
+    }
+
+    /** A GET failed otherwise: I/O error, 5xx, or an empty range. */
+    fun onFailed(error: YtError): Verdict {
+        afterGet()
+        count++
+        allFreshRefusals = false
+        urlFresh = false
+        lastError = error
+        return if (count < limit) Verdict.RETRY else Verdict.GIVE_UP
+    }
+
+    /** What a [Verdict.GIVE_UP] throws: the last transient error, or (no
+     *  such error in the run) a Network error naming the refusal. */
+    fun giveUpError(client: String?, refusedCode: Int? = null): YtError {
+        val base = lastError ?: YtError.Network(
+            "googlevideo HTTP ${refusedCode ?: "403"} on a URL that was not freshly resolved",
+            client,
+        )
+        val last = if (refusedCode != null) "; last answer googlevideo HTTP $refusedCode" else ""
+        return base.withDetail("gave up after $count consecutive failures$last")
+    }
+
+    private fun afterGet() {
+        if (urlAfterRefusal) {
+            retriedAfterRefusal = true
+            refusalPending = false
+            urlAfterRefusal = false
+        }
     }
 }
