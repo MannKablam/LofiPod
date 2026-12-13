@@ -55,7 +55,7 @@ object RssParser {
             // UTF-8, exactly like the pre-v0.11.6 single path did; the
             // XML declaration is irrelevant to a Reader input.
             try {
-                val sanitized = AMPERSAND_FIXUP.replace(String(bytes, Charsets.UTF_8), "&amp;")
+                val sanitized = rescueText(bytes)
                 parseStream(feedUrl) { it.setInput(StringReader(sanitized)) }.also {
                     com.lofipod.app.diagnostics.AppDiagnostics.recordFeedRescue(
                         feedUrl, "bare ampersand"
@@ -69,6 +69,22 @@ object RssParser {
 
     private val AMPERSAND_FIXUP =
         Regex("&(?!(?:[a-zA-Z]+|#\\d+|#x[\\da-fA-F]+);)")
+
+    /**
+     * The rescue pass's text: the body decoded as UTF-8, a leading byte-order
+     * mark dropped, bare ampersands escaped.
+     *
+     * The BOM matters because the rescue hands the parser a Reader. KXmlParser
+     * skips a BOM only on its InputStream path; through a Reader the U+FEFF
+     * is a text token before the root and the parse dies with "Unexpected
+     * token", so the rescue re-threw the strict error for every BOM-prefixed
+     * feed. Calvary Chapel Modesto's two Sunday feeds start with a BOM and
+     * carry a bare `&` in `<itunes:new-feed-url>`: v0.11.6 (Reader rescue)
+     * through v0.11.8 failed both on every refresh. Before v0.11.6 the rescue
+     * re-encoded to bytes, which is why it used to work.
+     */
+    internal fun rescueText(bytes: ByteArray): String =
+        AMPERSAND_FIXUP.replace(String(bytes, Charsets.UTF_8).removePrefix("﻿"), "&amp;")
 
     private fun parseStream(feedUrl: String, setInput: (XmlPullParser) -> Unit): Podcast {
         val parser: XmlPullParser = Xml.newPullParser()

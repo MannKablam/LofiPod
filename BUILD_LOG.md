@@ -2,6 +2,33 @@
 
 Running notes on what's changed and why. Newest at top.
 
+## v0.11.9-dev — Calvary Chapel Modesto Sunday feeds refresh again (2026-12-12)
+
+Calvary Chapel Modesto's Sunday Morning and Sunday Evening feeds showed
+"Refresh failed — showing saved copy" on every refresh from v0.11.6
+through v0.11.8.
+
+- **Cause:** both feeds start with a UTF-8 byte-order mark and carry a
+  bare `&` in their `<itunes:new-feed-url>` (it points at the church's
+  Series Engine feeds), so the strict parse fails and the bare-ampersand
+  rescue has to run. v0.11.6 moved that rescue to a `StringReader` to
+  save memory. KXmlParser skips a BOM only on its InputStream path; via a
+  Reader the U+FEFF is a text token before the root ("Unexpected token"),
+  so the rescue failed and re-threw the strict `unterminated entity ref`.
+  Before v0.11.6 the rescue re-encoded to bytes, which is why it worked.
+- **Fix:** `RssParser.rescueText` drops a leading BOM before escaping
+  ampersands. No other parser hands KXmlParser text (packs parse bytes,
+  YouTube Atom goes through jsoup).
+- **Nothing was lost:** both feeds are frozen archives (last sermon
+  2019-06-04; 509 morning, 584 evening), so the saved copies were
+  complete. The new-feed-url is deliberately NOT followed: the Series
+  Engine feeds (already in the app as Topical Studies and Thru the Bible)
+  carry only their latest 50 sermons.
+- **Tests:** `RssParserRescueTest` (4); 213 unit tests pass.
+- **Verified on the emulator:** both feeds logged FEED_RESCUE instead of
+  FEED_FAILURE, their caches rebuilt with 509 and 584 episodes, the
+  catalog shows no refresh-failed text, no other feed failed.
+
 ## v0.11.8-dev — Gospel of John pack, built-in YouTube sermons, preacher chips, Agape YouTube top-up (2026-12-12)
 
 A multi-preacher kabod pack for the Gospel of John, and an in-app way to
