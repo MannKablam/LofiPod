@@ -603,10 +603,21 @@ fun EpisodesScreen(
                                 for (g in targets) {
                                     val ep = pod?.episodes?.find { it.guid == g } ?: continue
                                     val existing = byId[g]
+                                    if (existing?.state == LofiDownload.State.QUEUED) {
+                                        // Already queued, maybe as an automatic
+                                        // YouTube start that could still stand
+                                        // down when its slot comes: claim it as
+                                        // the user's (start() upgrades a waiting
+                                        // job to manual and returns false), and
+                                        // drop the auto flag so it keeps no expiry.
+                                        withContext(Dispatchers.IO) { app.db.autoDownloadDao().delete(g) }
+                                        app.downloadsApi.start(ep)
+                                        continue
+                                    }
                                     if (existing != null &&
                                         existing.state != LofiDownload.State.FAILED
                                     ) {
-                                        // QUEUED / DOWNLOADING / COMPLETED — skip.
+                                        // DOWNLOADING / COMPLETED — skip.
                                         continue
                                     }
                                     withContext(Dispatchers.IO) {

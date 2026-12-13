@@ -83,6 +83,20 @@ class YtChunkFailuresTest {
         assertEquals(YtFailureKind.NETWORK, failures.giveUpError("visionos").kind)
     }
 
+    @Test fun aThirdFailure403StillGetsItsOwnReresolve() {
+        // 403 -> re-resolve -> I/O on the new URL -> 403 again (the network
+        // flapped back): this 403 never had a re-resolve of its own.
+        assertEquals(Verdict.RETRY, failures.onRefused())
+        failures.onResolved(newUrl = true)
+        assertEquals(Verdict.RETRY, failures.onFailed(network()))
+        assertEquals(Verdict.RETRY, failures.onRefused())
+        failures.onResolved(newUrl = true)
+        // Its re-resolved URL is refused too: give up, as a transient run.
+        assertEquals(Verdict.GIVE_UP, failures.onRefused())
+        assertEquals(4, failures.count)
+        assertEquals(YtFailureKind.NETWORK, failures.giveUpError("visionos", refusedCode = 403).kind)
+    }
+
     @Test fun reresolveNetworkFailureInTheMiddleIsNotPersistent() {
         // R0.2 shape: 403, the re-resolve fails transiently, then the fresh
         // URL draws a 403. Only one fresh URL was ever refused.

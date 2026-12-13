@@ -1497,7 +1497,11 @@ class PlayerController(private val context: Context) {
             })
         val launched = app.downloadsApi.start(ep, auto = true)
         if (!launched) return
-        if (isRetry) {
+        // An automatic YouTube start can still stand down after it gets its
+        // download slot (health re-check) and then leaves no row, so the next
+        // launch would see it as fresh again: it too moves the clock only by
+        // producing the file, letting refused orphans age out.
+        if (isRetry || com.lofipod.app.youtube.YtUri.isYouTube(ep.audioUrl)) {
             // A retry moves the clock only by producing the file (an
             // interrupted podcast download finished on the next launch then
             // keeps its full TTL from when it became playable offline). A

@@ -1180,8 +1180,9 @@ class LofiPodDownloader(
  * network with the URL signed for the old IP and draws a 403. Three
  * failures, but nothing was ever re-resolved. So a 403 never ends an
  * attempt before one invalidate + re-resolve and one more GET: when the
- * failure that reaches the limit is a 403 and no 403 of this run has had
- * that yet, it earns one extra try (the bound is then limit + 1).
+ * failure that reaches the limit is a 403 drawn by a URL that was not
+ * re-resolved after an earlier refusal, it earns one extra try (once per
+ * run, so the bound is limit + 1).
  *
  * Pure state machine, no I/O: the downloader feeds it events and acts on
  * the [Verdict].
@@ -1214,8 +1215,9 @@ internal class YtChunkFailures(private val limit: Int) {
     private var refusalPending = false
     /** The URL in use came from a resolve made while [refusalPending]. */
     private var urlAfterRefusal = false
-    /** Some refusal of this run already had its re-resolve + GET. */
-    private var retriedAfterRefusal = false
+    /** The one extra try past [limit] (a 403 that had no re-resolve yet)
+     *  was already spent in this run. */
+    private var extraTryUsed = false
 
     /** A chunk delivered bytes: the run of failures is over. */
     fun onProgress() {
@@ -1225,7 +1227,7 @@ internal class YtChunkFailures(private val limit: Int) {
         urlFresh = true
         refusalPending = false
         urlAfterRefusal = false
-        retriedAfterRefusal = false
+        extraTryUsed = false
     }
 
     /** A (re-)resolve succeeded; [newUrl] when it handed out a different
@@ -1246,6 +1248,9 @@ internal class YtChunkFailures(private val limit: Int) {
 
     /** googlevideo answered 403/410 to a GET. */
     fun onRefused(): Verdict {
+        // Was THIS 403 drawn by a URL resolved after an earlier refusal? If
+        // not, it hasn't had its own re-resolve + GET yet.
+        val onPostRefusalUrl = urlAfterRefusal
         afterGet()
         count++
         if (!urlFresh) allFreshRefusals = false
@@ -1254,8 +1259,12 @@ internal class YtChunkFailures(private val limit: Int) {
         return when {
             count < limit -> Verdict.RETRY
             allFreshRefusals -> Verdict.GIVE_UP_REFUSED
-            // Never give up on a 403 before one re-resolve + GET.
-            count == limit && !retriedAfterRefusal -> Verdict.RETRY
+            // Never give up on a 403 before its own re-resolve + GET (one
+            // extra try per run, so a run still ends by limit + 1).
+            count == limit && !onPostRefusalUrl && !extraTryUsed -> {
+                extraTryUsed = true
+                Verdict.RETRY
+            }
             else -> Verdict.GIVE_UP
         }
     }
@@ -1283,7 +1292,6 @@ internal class YtChunkFailures(private val limit: Int) {
 
     private fun afterGet() {
         if (urlAfterRefusal) {
-            retriedAfterRefusal = true
             refusalPending = false
             urlAfterRefusal = false
         }
