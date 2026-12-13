@@ -625,10 +625,13 @@ class PodcastRepository(
      * The live step of a YouTube supplement: conditional GETs of the
      * channel's Atom feeds ([YouTubeSupplementFetcher.fetchLive]; own short
      * timeout inside the source's budget), then one commit that adds new
-     * live sermons and prunes live ones the archive now carries
-     * ([YouTubeSupplementFetcher.planLive]). A feed failure is logged and
-     * skipped — pruning still runs against the fresh archive. Only the
-     * outer cancellation (the source's timeout) propagates.
+     * live sermons and prunes live ones the archive now carries, or whose
+     * long-form upload is listed ([YouTubeSupplementFetcher.planLive]). A
+     * feed failure is logged and skipped — pruning still runs against the
+     * fresh archive. A primary playlist that answers missing or empty (the
+     * channel feed stands in) is logged once per lapse
+     * ([YouTubeSupplementFetcher.PrimaryLapses]). Only the outer
+     * cancellation (the source's timeout) propagates.
      *
      * Disk writes follow [YouTubeSupplementFetcher.nextState]: a refresh
      * whose listings hash the same as last time keeps any new validators
@@ -675,6 +678,19 @@ class PodcastRepository(
             System.err.println("YouTube feed failed: ${r.url} -> $msg")
             AppDiagnostics.recordFeedFailure(r.url, "YouTube feed: $msg")
         }
+        // The configured playlist missing or empty, the channel feed standing
+        // in: silent otherwise (nextState just forgets the URL), so a lasting
+        // loss gets one entry per lapse, not one per refresh.
+        live?.let { YouTubeSupplementFetcher.primaryCheck(supplement, it) }?.let { check ->
+            if (youTubePrimaryLapses.opens(check)) {
+                System.err.println("YouTube playlist answered ${check.gap}: ${check.url}")
+                AppDiagnostics.recordFeedFailure(
+                    check.url,
+                    "YouTube playlist answered ${check.gap}; the channel feed stands in " +
+                        "(noted once until the playlist lists again)",
+                )
+            }
+        }
         val nowMs = System.currentTimeMillis()
         val mapped = live?.entries?.map { YouTubeSermonMapper.fromFeedEntry(url, it) }.orEmpty()
         val plan = YouTubeSupplementFetcher.planLive(
@@ -683,6 +699,7 @@ class PodcastRepository(
             backlogIds = backlog.mapNotNullTo(HashSet()) { YtUri.videoIdOf(it.audioUrl) },
             nowMs = nowMs,
             curatedUntilMs = backlog.mapNotNull { it.pubDateMillis }.maxOrNull(),
+            longFormIds = live?.let { YouTubeSupplementFetcher.longFormIds(supplement, it) }.orEmpty(),
         )
         val update = live?.let { YouTubeSupplementFetcher.nextState(ytState, it, candidates, nowMs) }
         val base = validators[url] ?: FeedDiskCache.Validators()
@@ -711,6 +728,10 @@ class PodcastRepository(
         )
         if (memV != diskV) validators[url] = memV
     }
+
+    /** Once-per-lapse gate for [mergeYouTubeLive]'s "primary playlist gave
+     *  nothing" diagnostics entry (in memory: one entry per process). */
+    private val youTubePrimaryLapses = YouTubeSupplementFetcher.PrimaryLapses()
 
     /**
      * A fresh [Podcast] carrying [episodes] for a YouTube commit. Channel
@@ -762,8 +783,9 @@ class PodcastRepository(
      *
      * [dropGuids] are removed from the history before the merge — the one
      * way an episode ever leaves a feed's history (a live YouTube copy of a
-     * sermon the archive now has). The result is still compared against the
-     * untouched [previous], so a removal alone counts as a change.
+     * sermon the archive, or the long-form playlist, now has). The result is
+     * still compared against the untouched [previous], so a removal alone
+     * counts as a change.
      */
     private fun commit(
         fresh: Podcast,
