@@ -32,6 +32,49 @@ class PreacherFilterTest {
         assertTrue(PreacherFilter.preachersOf(listOf(null, " ")).isEmpty())
     }
 
+    @Test fun pinnedPastorLeadsThenFirstAppearanceOrder() {
+        val got = PreacherFilter.preachersOf(
+            listOf("Martyn Lloyd-Jones", "John Piper", "Paul Twiss", "Martyn Lloyd-Jones", "Paul Twiss", "Jeff Durbin")
+        )
+        assertEquals(
+            listOf(
+                Preacher("Paul Twiss", 2),
+                Preacher("Martyn Lloyd-Jones", 2),
+                Preacher("John Piper", 1),
+                Preacher("Jeff Durbin", 1),
+            ),
+            got,
+        )
+        // A pack without him keeps plain first-appearance order.
+        assertEquals(
+            listOf(Preacher("John Piper", 1), Preacher("Jeff Durbin", 1)),
+            PreacherFilter.preachersOf(listOf("John Piper", "Jeff Durbin")),
+        )
+    }
+
+    @Test fun longPressShowsOnlyThatPreacherThenEveryoneAgain() {
+        val names = listOf("Paul Twiss", "John Piper", "Jeff Durbin")
+        val other = mapOf("kabod://other" to setOf("X"))
+        val only = PreacherFilter.withOnly(other, pack, "John Piper", names)
+        assertEquals(setOf("Paul Twiss", "Jeff Durbin"), only[pack])
+        assertEquals(setOf("X"), only["kabod://other"])
+        // Same chip again: everyone is back and the feed's key is gone.
+        val back = PreacherFilter.withOnly(only, pack, "John Piper", names)
+        assertFalse(pack in back)
+        assertEquals(setOf("X"), back["kabod://other"])
+        // A different chip while isolated switches the isolation.
+        assertEquals(
+            setOf("John Piper", "Jeff Durbin"),
+            PreacherFilter.withOnly(only, pack, "Paul Twiss", names)[pack],
+        )
+        // Orphaned names in the stored set don't block the "again" case.
+        val withOrphan = mapOf(pack to setOf("Paul Twiss", "Jeff Durbin", "Gone"))
+        assertFalse(pack in PreacherFilter.withOnly(withOrphan, pack, "John Piper", names))
+        // Single-preacher pack or unknown name: unchanged.
+        assertEquals(other, PreacherFilter.withOnly(other, pack, "John Piper", listOf("John Piper")))
+        assertEquals(other, PreacherFilter.withOnly(other, pack, "Nobody", names))
+    }
+
     @Test fun effectiveHiddenIgnoresSinglePreacherPacksAndOrphans() {
         val multi = listOf(Preacher("A", 3), Preacher("B", 1))
         assertEquals(setOf("B"), PreacherFilter.effectiveHidden(multi, setOf("B", "Renamed")))

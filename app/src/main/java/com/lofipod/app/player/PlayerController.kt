@@ -3214,10 +3214,15 @@ class PlayerController(private val context: Context) {
             // meant to be playing, and not for a seek (the user just asked
             // for a jump; a beep on top would read as an error). The cue
             // uses a fresh BeepPlayer (light — buffers + a transient
-            // AudioTrack per beep) and is released in finally.
+            // AudioTrack per beep) and is released in finally. Off unless
+            // Settings "Beep when switching to the download" is on
+            // (v0.11.10: beeps off by default).
             if (wasPlaying && reason != "seek") {
-                val cuePlayer = com.lofipod.app.audio.BeepPlayer(c)
                 scope.launch {
+                    if (!com.lofipod.app.data.Settings(context).handoffCueEnabled.first()) {
+                        return@launch
+                    }
+                    val cuePlayer = com.lofipod.app.audio.BeepPlayer(c)
                     try {
                         cuePlayer.playHandoffCue()
                     } finally {

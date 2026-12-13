@@ -10,6 +10,7 @@ import android.provider.OpenableColumns
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -26,6 +27,8 @@ import androidx.compose.runtime.*
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -1283,9 +1286,13 @@ private val GoldInk = Color(0xFF3A2B04)
  * The collapsed Kabod card — one gold card standing in for every bundled
  * pack. Deliberately theme-independent: bullion gold in all five themes,
  * with the same Stam-script כבוד the individual pack chips carry, sized
- * up to be the card's identity rather than a corner badge. A small stack
- * of gold ingots on the left sells the "bars of gold" read without any
- * imagery beyond gradient rectangles.
+ * up to be the card's identity rather than a corner badge.
+ *
+ * Background (v0.11.10, user direction): the books of the Bible engraved in
+ * black on a gold gradient, cropped so names run off the edges —
+ * `kabod_card_engraved.webp`, rendered by tools/make-kabod-art.py in the
+ * same style as the pack covers. The Hebrew and the counts sit on a clean
+ * gold plate with an engraved rule so they read over the lettering.
  */
 @Composable
 internal fun GoldKabodCard(
@@ -1316,30 +1323,27 @@ internal fun GoldKabodCard(
             ),
         border = BorderStroke(1.5.dp, GoldDeep),
     ) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(GoldDeep, GoldMid, GoldBright, GoldMid, GoldDeep)
-                    )
-                )
-        ) {
+        Box(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+            Image(
+                painter = painterResource(R.drawable.kabod_card_engraved),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize(),
+            )
             Row(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 16.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Ingot stack: two bars below, one bridging on top.
+                Box(Modifier.weight(1f)) {
                 Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                    Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(
+                            Brush.linearGradient(listOf(GoldBright, GoldMid, GoldBright))
+                        )
+                        .border(1.dp, GoldDeep.copy(alpha = 0.85f), RoundedCornerShape(8.dp))
+                        .padding(horizontal = 14.dp, vertical = 6.dp)
                 ) {
-                    GoldIngot(width = 30.dp)
-                    GoldIngot(width = 42.dp)
-                    GoldIngot(width = 54.dp)
-                }
-                Spacer(Modifier.width(16.dp))
-                Column(Modifier.weight(1f)) {
                     Text(
                         text = "כבוד",
                         fontSize = 34.sp,
@@ -1355,10 +1359,12 @@ internal fun GoldKabodCard(
                             "Kabod packs  ·  $packCount packs  ·  $itemCount items"
                         else "Kabod packs",
                         style = MaterialTheme.typography.bodySmall,
-                        color = GoldInk.copy(alpha = 0.85f),
+                        color = GoldInk,
                     )
                 }
+                }
                 if (newCount > 0) {
+                    Spacer(Modifier.width(8.dp))
                     Surface(
                         color = GoldInk,
                         contentColor = GoldBright,
@@ -1394,21 +1400,6 @@ internal fun GoldKabodCard(
         }
     }
     }
-}
-
-/** One bullion bar: bright top-lit gradient with a darker edge. */
-@Composable
-private fun GoldIngot(width: androidx.compose.ui.unit.Dp) {
-    Box(
-        Modifier
-            .width(width)
-            .height(11.dp)
-            .background(
-                Brush.verticalGradient(listOf(GoldBright, GoldMid, GoldDeep)),
-                shape = RoundedCornerShape(2.dp),
-            )
-            .border(0.5.dp, GoldDeep.copy(alpha = 0.8f), RoundedCornerShape(2.dp))
-    )
 }
 
 // Cool-slate palette for the device card — deliberately the tonal

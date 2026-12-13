@@ -67,7 +67,8 @@ fun SettingsScreen(
     val theme by settings.theme.collectAsState(initial = LofiTheme.LOWLIGHT)
     val pauseOnNote by settings.pauseOnNote.collectAsState(initial = true)
     val autoPlayNextInFeed by settings.autoPlayNextInFeed.collectAsState(initial = true)
-    val autoplayConfirmEnabled by settings.autoplayConfirmEnabled.collectAsState(initial = true)
+    val autoplayConfirmEnabled by settings.autoplayConfirmEnabled.collectAsState(initial = false)
+    val handoffCueEnabled by settings.handoffCueEnabled.collectAsState(initial = false)
     val smartResume by settings.smartResumeEnabled.collectAsState(initial = true)
     val autoArchiveDays by settings.autoArchiveDays.collectAsState(initial = 3)
     val textScale by settings.textScale.collectAsState(initial = 1.0f)
@@ -131,6 +132,13 @@ fun SettingsScreen(
                     "and pause at 3:10 unless you tap the play button (or a Bluetooth " +
                     "play/pause press) to confirm. Stops indefinite background playback.",
                 onCheckedChange = { v -> scope.launch { settings.setAutoplayConfirmEnabled(v) } }
+            )
+            SwitchRow(
+                checked = handoffCueEnabled,
+                title = "Beep when switching to the download",
+                subtitle = "Play a short tone when an episode you're streaming switches " +
+                    "over to its finished download mid-play.",
+                onCheckedChange = { v -> scope.launch { settings.setHandoffCueEnabled(v) } }
             )
             // "Show played episodes" moved to the Episodes screen's list
             // menu (v0.11, per user direction): it only affects browsing

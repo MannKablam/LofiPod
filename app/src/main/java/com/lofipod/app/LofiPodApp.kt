@@ -342,6 +342,13 @@ class LofiPodApp : Application() {
         // to do every time.
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
             val settings = Settings(this@LofiPodApp)
+            // Best-effort: a failed write (e.g. storage full) must not crash
+            // startup or skip the worker scheduling below; it retries next launch.
+            try {
+                settings.applyBeepsOffDefault()
+            } catch (e: Exception) {
+                System.err.println("Beeps-off default migration failed: ${e.message}")
+            }
             BackupWorker.schedule(this@LofiPodApp, settings.backupIntervalHours.first())
             UpdateWorker.schedule(this@LofiPodApp, settings.updateAutoCheckEnabled.first())
             // Periodic background feed refresh (every 6 h on a connected

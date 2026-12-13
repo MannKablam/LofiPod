@@ -85,24 +85,14 @@ object Sources {
      * packId must match the bundled file at `assets/kabod/<packId>.kabod`.
      */
     val KABOD_PACKS: List<SourceEntry> = listOf(
-        // Multi-preacher pack, passage by passage through John (Piper, Durbin,
-        // Morrison, Washer, Twiss, White, Baucham). Built by
-        // tools/build-john-pack.py from tools/john-catalog.json; its preacher
-        // chips hide whole voices. A few items are YouTube-only
-        // (lofipod-yt:// enclosures, resolved at play time), and Morrison's
-        // items reuse the Agape feed's guids so progress is shared.
-        SourceEntry(
-            feedUrl = "kabod://gospel-of-john",
-            displayName = null
-        ),
-        SourceEntry(
-            feedUrl = "kabod://desiringgod-piper-romans",
-            displayName = null  // pack file's own title wins
-        ),
-        // Verse-by-verse Old-Testament expositions, ordered Pentateuch →
-        // Prophets. One pack per book: the 2026-07 curation kept only Mark
-        // Chanski's Leviticus series and retired the William Still, Cities
-        // Church (Parnell) and Andy Davis Leviticus packs — see
+        // Canonical order (user direction, v0.11.10): the Kabod packs list
+        // reads Genesis to Revelation. KabodArtTest checks this against each
+        // pack file's <kabod:bookOfBible>, so a new pack must be slotted in
+        // by book, not appended.
+        //
+        // Old Testament. One pack per book: the 2026-07 curation kept only
+        // Mark Chanski's Leviticus series and retired the William Still,
+        // Cities Church (Parnell) and Andy Davis Leviticus packs — see
         // [com.lofipod.app.data.KabodAssetLoader.RETIRED_PACK_IDS] for the
         // DB cleanup that removes them from existing installs.
         SourceEntry(
@@ -116,6 +106,25 @@ object Sources {
         SourceEntry(
             feedUrl = "kabod://monergism-still-hosea",
             displayName = null
+        ),
+        // The two multi-preacher gospel packs, passage by passage (Twiss,
+        // Lloyd-Jones, Piper, Durbin, White, Morrison, Washer, Baucham),
+        // built by tools/build-gospel-pack.py from tools/<book>-catalog.json.
+        // Preacher chips hide whole voices. Some items are YouTube-only
+        // (lofipod-yt:// enclosures, resolved at play time); Agape and
+        // Bethany items reuse those feeds' guids so progress is shared, and
+        // no guid is in both packs (episode_kabod is keyed by guid alone).
+        SourceEntry(
+            feedUrl = "kabod://gospel-of-matthew",
+            displayName = null
+        ),
+        SourceEntry(
+            feedUrl = "kabod://gospel-of-john",
+            displayName = null
+        ),
+        SourceEntry(
+            feedUrl = "kabod://desiringgod-piper-romans",
+            displayName = null  // pack file's own title wins
         ),
     )
 

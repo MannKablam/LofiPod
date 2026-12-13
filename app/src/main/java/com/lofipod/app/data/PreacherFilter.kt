@@ -34,10 +34,18 @@ object PreacherFilter {
     fun packFeedUrl(packId: String): String = "kabod://$packId"
 
     /**
-     * Distinct preachers in order of FIRST appearance (the pack's own
-     * order — canonical passage order for the John pack, so the chips read
-     * like a table of contents), each with its item count. Items with no
-     * speaker are not a preacher: they get no chip and are never hidden.
+     * Preachers whose chip always leads, in this order, in every pack they
+     * appear in. Paul Twiss is the listener's own pastor (user direction,
+     * v0.11.10).
+     */
+    val PINNED_FIRST: List<String> = listOf("Paul Twiss")
+
+    /**
+     * Distinct preachers, each with its item count: [PINNED_FIRST] names the
+     * pack contains lead, then everyone else in order of FIRST appearance
+     * (the pack's own order — canonical passage order for the gospel packs,
+     * so the chips read like a table of contents). Items with no speaker are
+     * not a preacher: they get no chip and are never hidden.
      */
     fun preachersOf(speakers: Iterable<String?>): List<Preacher> {
         val counts = LinkedHashMap<String, Int>()
@@ -45,7 +53,9 @@ object PreacherFilter {
             val name = normalize(s) ?: continue
             counts[name] = (counts[name] ?: 0) + 1
         }
-        return counts.map { (name, n) -> Preacher(name, n) }
+        val pinned = PINNED_FIRST.mapNotNull { name -> counts[name]?.let { Preacher(name, it) } }
+        val rest = counts.filterKeys { it !in PINNED_FIRST }.map { (name, n) -> Preacher(name, n) }
+        return pinned + rest
     }
 
     /** Chips (and every hidden-preacher rule) apply only past one preacher. */
@@ -92,6 +102,29 @@ object PreacherFilter {
         if (hide) current.add(name) else current.remove(name)
         val out = LinkedHashMap(stored)
         if (current.isEmpty()) out.remove(feedUrl) else out[feedUrl] = current
+        return out
+    }
+
+    /**
+     * Long-press on a chip (v0.11.10): show only [speaker] in [feedUrl] by
+     * hiding every other name in [preacherNames] (the pack's current
+     * preachers). If that is already the state, long-pressing the same chip
+     * again shows everyone. A no-op for a single-preacher pack or a name the
+     * pack doesn't have.
+     */
+    fun withOnly(
+        stored: Map<String, Set<String>>,
+        feedUrl: String,
+        speaker: String,
+        preacherNames: Collection<String>,
+    ): Map<String, Set<String>> {
+        val name = normalize(speaker) ?: return stored
+        val names = preacherNames.mapNotNullTo(LinkedHashSet()) { normalize(it) }
+        if (names.size < 2 || name !in names) return stored
+        val others = names - name
+        val current = stored[feedUrl].orEmpty().filterTo(LinkedHashSet()) { it in names }
+        val out = LinkedHashMap(stored)
+        if (current == others) out.remove(feedUrl) else out[feedUrl] = LinkedHashSet(others)
         return out
     }
 

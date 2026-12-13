@@ -14,6 +14,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
@@ -1066,6 +1069,11 @@ fun EpisodesScreen(
                         )
                     }
                 },
+                onShowOnly = { name ->
+                    scope.launch {
+                        settings.showOnlySpeaker(feedUrl, name, preachers.map { it.name })
+                    }
+                },
             )
         }
         Box(Modifier.fillMaxSize()) {
@@ -1742,28 +1750,76 @@ private fun PreacherChipRow(
     preachers: List<com.lofipod.app.data.PreacherFilter.Preacher>,
     hidden: Set<String>,
     onToggle: (String) -> Unit,
+    /** Long-press: show only this preacher (again: everyone). */
+    onShowOnly: (String) -> Unit,
 ) {
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     LazyRow(
         modifier = Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(horizontal = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         items(preachers, key = { it.name }) { p ->
-            val shown = p.name !in hidden
-            FilterChip(
-                selected = shown,
+            PreacherChip(
+                label = "${p.name} (${p.count})",
+                shown = p.name !in hidden,
                 onClick = { onToggle(p.name) },
-                label = { Text("${p.name} (${p.count})") },
-                leadingIcon = if (shown) {
-                    {
-                        Icon(
-                            painterResource(R.drawable.check_24),
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                        )
-                    }
-                } else null,
+                onLongClick = {
+                    haptics.performHapticFeedback(
+                        androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress
+                    )
+                    onShowOnly(p.name)
+                },
             )
+        }
+    }
+}
+
+/**
+ * One preacher chip. Material 3's FilterChip has no long-press, so this is
+ * the same look built on combinedClickable: shown = tonal container with a
+ * check, hidden = outlined. Tap toggles; long-press isolates.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun PreacherChip(
+    label: String,
+    shown: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        shape = MaterialTheme.shapes.small,
+        color = if (shown) colors.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent,
+        contentColor = if (shown) colors.onSecondaryContainer else colors.onSurfaceVariant,
+        border = if (shown) null else androidx.compose.foundation.BorderStroke(1.dp, colors.outline),
+        modifier = Modifier
+            // FilterChip's 48dp touch target and row height around the 32dp look.
+            .minimumInteractiveComponentSize()
+            .height(32.dp)
+            .clip(MaterialTheme.shapes.small)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick,
+                onLongClickLabel = "Show only this preacher",
+                role = androidx.compose.ui.semantics.Role.Checkbox,
+            )
+            .semantics { selected = shown },
+    ) {
+        Row(
+            modifier = Modifier.padding(start = if (shown) 8.dp else 12.dp, end = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (shown) {
+                Icon(
+                    painterResource(R.drawable.check_24),
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+            }
+            Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
         }
     }
 }

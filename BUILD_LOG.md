@@ -2,6 +2,79 @@
 
 Running notes on what's changed and why. Newest at top.
 
+## v0.11.10-dev — Gospel of Matthew pack, engraved covers, minimize, chip long-press, beeps off (2026-12-13)
+
+**Gospel of Matthew pack (`kabod://gospel-of-matthew`, 520 sermons)**
+- Same eight preachers as John, passage by passage: Paul Twiss 185 (his
+  complete Bethany Bible Church Sunday series, Matthew 1:1 on 2022-01-02 to
+  the finale "What Matthew Has Taught Me" on 2026-08-23, plus Grace Community
+  Church and Master's University messages), Jeff Durbin 124 (Apologia's
+  "The Kingdom of God" exposition of Matthew and more), John Piper 76 (Desiring
+  God), Paul Washer 45, Martyn Lloyd-Jones 31 (MLJ Trust; his Sermon on the
+  Mount series predates the 1953 start of recording, so it has no audio),
+  James White 28, Voddie Baucham 17, Mike Morrison 14 (Agape's Life of
+  Christ, sermons with a stated Matthew text). 495 direct MP3s, 25
+  YouTube-only.
+- Bethany and Agape items carry those built-in feeds' guids (shared
+  progress). No guid, YouTube id or MP3 is in both gospel packs:
+  `episode_kabod` is keyed by guid alone, so a sermon lives in one pack.
+- Twiss's whole-book finale is pinned after the passage run (catalog
+  `"placement": "end"`) instead of sorting right after 1:1.
+- Researched by seven agents and checked by two independent verifiers
+  (re-HEAD of every MP3, source-page checks, coverage passes). Reports in
+  gitignored `tools/_matthew-research/`. Merge: `build_catalog.py` there ->
+  tracked `tools/matthew-catalog.json`.
+- `tools/build-gospel-pack.py john|matthew` replaces the John-only builder
+  (`build-john-pack.py` is now a shim); it rebuilds John byte-for-byte and
+  refuses a guid another bundled pack already has.
+
+**Kabod covers and card**
+- Every pack shows its book's standard abbreviation (TMS Style Guide rev.
+  5-15-20, "Bible Books", PDF p. 50) engraved in black on a gold gradient,
+  over the engraved names of the books on either side of it in the canon
+  (before it above, after it below; no wrap past Genesis or Revelation).
+  `tools/make-kabod-art.py` renders all 66 (`assets/kabod_art/*.webp`, 768 px,
+  2.6 MB); `KabodArt` maps a pack's `<kabod:bookOfBible>` to its tile and the
+  pack parser prefers it over the pack's own image (fixes the Romans pack's
+  404 cover too).
+- The gold Kabod card in the catalog: books of the Bible engraved across a
+  gold gradient (`kabod_card_engraved.webp`), the Hebrew and counts on a clean
+  gold plate. The ingot bars are gone.
+- The Kabod packs list is in canonical order (Leviticus, Ezekiel, Hosea,
+  Matthew, John, Romans); `KabodArtTest` fails if a pack is added out of order.
+
+**Preacher chips**
+- Paul Twiss (the listener's pastor) leads the chips in every pack he is in
+  (`PreacherFilter.PINNED_FIRST`); the rest keep first-appearance order.
+- Long-press a chip: show only that preacher; long-press it again: everyone.
+  The chip is now a custom combinedClickable chip (FilterChip has no
+  long-press) with the same look and a 48 dp touch target.
+
+**Mini player minimize**
+- On the catalog and the Kabod packs list the mini player has a "-" at its
+  top right. It collapses the player into a round audio button (bars move
+  while playing) floating where the "-" was; a tap restores it. Other
+  screens always show the full mini player; the choice is remembered. The
+  bubble's position is kept as a distance from the bottom-right corner in
+  physical coordinates, so rotation and RTL layouts keep it in place.
+
+**Beeps off by default**
+- "Confirm autoplay continues" now defaults off; a one-time, best-effort
+  reset clears a stored choice so existing installs follow the new default
+  (turning it back on afterwards sticks).
+- The stream-to-download handoff tone has its own Settings switch, "Beep
+  when switching to the download", default off. The message still shows.
+
+**Checked**
+- 218 unit tests (new: KabodArtTest 3, PreacherFilter pinned order and
+  long-press). Adversarial review of the UI changes: 7 candidates, 5
+  confirmed (RTL and rotation placement of the bubble, its clipped shadow
+  and button role, a startup crash path in the beeps reset, the chips'
+  touch target), all fixed; 2 refuted.
+- Emulator: catalog card, canonical pack list with covers, Matthew pack
+  (Twiss chip first, passage order, a Bethany sermon streams), chip
+  long-press both ways, minimize and restore, both beep switches off.
+
 ## v0.11.9-dev — Calvary Chapel Modesto Sunday feeds refresh again (2026-12-12)
 
 Calvary Chapel Modesto's Sunday Morning and Sunday Evening feeds showed

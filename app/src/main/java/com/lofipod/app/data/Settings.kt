@@ -88,13 +88,43 @@ class Settings(private val context: Context) {
      * beeps, ducking playback for the duration of each beep; at 3:10 the
      * episode auto-pauses unless the user (or a Bluetooth play/pause press)
      * has confirmed. Prevents indefinite background autoplay when nobody's
-     * listening. Default true.
+     * listening. Default false since v0.11.10 (user direction: beeps off by
+     * default); [applyBeepsOffDefault] clears a stored value once so existing
+     * installs pick the new default up too.
      */
     val autoplayConfirmEnabled: Flow<Boolean> =
-        context.dataStore.data.map { it[KEY_AUTOPLAY_CONFIRM] ?: true }
+        context.dataStore.data.map { it[KEY_AUTOPLAY_CONFIRM] ?: false }
 
     suspend fun setAutoplayConfirmEnabled(v: Boolean) {
         context.dataStore.edit { it[KEY_AUTOPLAY_CONFIRM] = v }
+    }
+
+    /**
+     * Play a short cue when playback hands over from the stream to the
+     * just-finished download mid-episode. Default false (v0.11.10: beeps
+     * off by default); the "Now playing from the downloaded file" message
+     * still shows either way.
+     */
+    val handoffCueEnabled: Flow<Boolean> =
+        context.dataStore.data.map { it[KEY_HANDOFF_CUE] ?: false }
+
+    suspend fun setHandoffCueEnabled(v: Boolean) {
+        context.dataStore.edit { it[KEY_HANDOFF_CUE] = v }
+    }
+
+    /**
+     * One-time move to "beeps off by default" (v0.11.10). Clears any stored
+     * autoplay-confirm choice so the new false default applies on installs
+     * that had it on, then never runs again: turning it back on in Settings
+     * after this sticks.
+     */
+    suspend fun applyBeepsOffDefault() {
+        context.dataStore.edit {
+            if (it[KEY_BEEPS_OFF_DEFAULT_APPLIED] != true) {
+                it.remove(KEY_AUTOPLAY_CONFIRM)
+                it[KEY_BEEPS_OFF_DEFAULT_APPLIED] = true
+            }
+        }
     }
 
     /**
@@ -199,6 +229,19 @@ class Settings(private val context: Context) {
             val next = PreacherFilter.withSpeakerHidden(
                 decodeHiddenSpeakers(prefs[KEY_HIDDEN_SPEAKERS]),
                 feedUrl, speaker, hidden, keepOnly,
+            )
+            writeHiddenSpeakers(prefs, next)
+        }
+    }
+
+    /**
+     * Chip long-press: show only [speaker] in [feedUrl], or everyone again
+     * if that is already the state ([PreacherFilter.withOnly]).
+     */
+    suspend fun showOnlySpeaker(feedUrl: String, speaker: String, preacherNames: Collection<String>) {
+        context.dataStore.edit { prefs ->
+            val next = PreacherFilter.withOnly(
+                decodeHiddenSpeakers(prefs[KEY_HIDDEN_SPEAKERS]), feedUrl, speaker, preacherNames,
             )
             writeHiddenSpeakers(prefs, next)
         }
@@ -806,6 +849,10 @@ class Settings(private val context: Context) {
             androidx.datastore.preferences.core.booleanPreferencesKey("autoplay_direction_up")
         private val KEY_AUTOPLAY_CONFIRM =
             androidx.datastore.preferences.core.booleanPreferencesKey("autoplay_confirm_enabled")
+        private val KEY_HANDOFF_CUE =
+            androidx.datastore.preferences.core.booleanPreferencesKey("handoff_cue_enabled")
+        private val KEY_BEEPS_OFF_DEFAULT_APPLIED =
+            androidx.datastore.preferences.core.booleanPreferencesKey("beeps_off_default_applied")
         private val KEY_TEXT_SCALE =
             androidx.datastore.preferences.core.floatPreferencesKey("text_scale")
         private val KEY_SHOW_PLAYED =

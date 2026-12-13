@@ -42,6 +42,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.foundation.layout.absoluteOffset
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.navigation.compose.NavHost
@@ -462,17 +469,46 @@ private fun AppNav(
                 (onPlayerRoute && forceMiniPlayerOnPlayer)
             )
 
+    // Minimize (v0.11.10, user direction): on the catalog screens the mini
+    // player's "-" collapses it to a floating audio button where the "-"
+    // sat; tapping the button brings the player back. Other screens have no
+    // "-" and always show the full mini player; the choice is remembered, so
+    // coming back to the catalog finds it collapsed again.
+    val onCatalogRoute = currentRoute == "catalog" || currentRoute == "kabodPacks"
+    var miniMinimized by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    // Where the "-" sat, as its distance from the window's bottom-right
+    // corner (physical, not RTL-relative), so the bubble keeps its place
+    // across rotation, resizing and right-to-left layouts.
+    var minimizeAnchor by remember { mutableStateOf<androidx.compose.ui.geometry.Offset?>(null) }
+    var rootBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    val miniCollapsed = miniPlayerVisible && onCatalogRoute && miniMinimized
+
     Scaffold(
+        modifier = Modifier.onGloballyPositioned { rootBounds = it.boundsInWindow() },
         bottomBar = {
-            if (miniPlayerVisible) {
+            if (miniPlayerVisible && !miniCollapsed) {
                 MiniPlayer(
                     controller = controller,
                     state = playerState,
-                    onClick = { navigateToPlayerCleanly(nav) }
+                    onClick = { navigateToPlayerCleanly(nav) },
+                    onMinimize = if (onCatalogRoute) ({ miniMinimized = true }) else null,
+                    onMinimizeAnchor = { center ->
+                        rootBounds?.let { r ->
+                            minimizeAnchor = androidx.compose.ui.geometry.Offset(
+                                r.right - center.x, r.bottom - center.y,
+                            )
+                        }
+                    },
                 )
             }
         }
     ) { padding ->
+        var hostBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+        Box(
+            Modifier
+                .fillMaxSize()
+                .onGloballyPositioned { hostBounds = it.boundsInWindow() }
+        ) {
         NavHost(
             navController = nav,
             startDestination = "catalog",
@@ -750,6 +786,120 @@ private fun AppNav(
                 )
             }
         }
+        MiniPlayerBubble(
+            visible = miniCollapsed,
+            anchorFromBottomRight = minimizeAnchor,
+            rootBounds = rootBounds,
+            hostBounds = hostBounds,
+            isPlaying = playerState.isPlaying,
+            onExpand = { miniMinimized = false },
+        )
+        }
+    }
+}
+
+/**
+ * The collapsed mini player (v0.11.10): a round audio button floating on the
+ * right where the mini player's "-" was. Its bars move while audio plays and
+ * rest while paused; a tap restores the mini player. Falls back to the lower
+ * right if the "-" was never laid out this session (e.g. restored collapsed
+ * after process death).
+ */
+@Composable
+private fun MiniPlayerBubble(
+    visible: Boolean,
+    /** The "-" centre's distance from the window's bottom-right corner. */
+    anchorFromBottomRight: androidx.compose.ui.geometry.Offset?,
+    rootBounds: androidx.compose.ui.geometry.Rect?,
+    hostBounds: androidx.compose.ui.geometry.Rect?,
+    isPlaying: Boolean,
+    onExpand: () -> Unit,
+) {
+    val size = 52.dp
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val sizePx = with(density) { size.roundToPx() }
+    val marginPx = with(density) { 8.dp.roundToPx() }
+    Box(Modifier.fillMaxSize()) {
+        val placement = if (anchorFromBottomRight != null && rootBounds != null && hostBounds != null) {
+            // Window position of the bubble's centre, then host-local and
+            // clamped. Physical coordinates throughout (absoluteOffset from
+            // the physical top-left), so an RTL layout doesn't mirror it.
+            val cx = rootBounds.right - anchorFromBottomRight.x - hostBounds.left
+            val cy = rootBounds.bottom - anchorFromBottomRight.y - hostBounds.top
+            val maxX = (hostBounds.width.toInt() - sizePx - marginPx).coerceAtLeast(0)
+            val maxY = (hostBounds.height.toInt() - sizePx - marginPx).coerceAtLeast(0)
+            val x = (cx - sizePx / 2f).toInt().coerceIn(0, maxX)
+            val y = (cy - sizePx / 2f).toInt().coerceIn(0, maxY)
+            Modifier
+                .align(androidx.compose.ui.AbsoluteAlignment.TopLeft)
+                .absoluteOffset { androidx.compose.ui.unit.IntOffset(x, y) }
+        } else {
+            Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 12.dp, bottom = 96.dp)
+        }
+        androidx.compose.animation.AnimatedVisibility(
+            visible = visible,
+            modifier = placement,
+            enter = androidx.compose.animation.scaleIn() + androidx.compose.animation.fadeIn(),
+            exit = androidx.compose.animation.scaleOut() + androidx.compose.animation.fadeOut(),
+        ) {
+            // The clickable Surface overload: round ripple inside the shadow
+            // layer (an outer clip would cut the shadow off) and Role.Button.
+            androidx.compose.material3.Surface(
+                onClick = onExpand,
+                shape = androidx.compose.foundation.shape.CircleShape,
+                color = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                shadowElevation = 6.dp,
+                modifier = Modifier
+                    .size(size)
+                    .semantics { contentDescription = "Show player" },
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    AudioBars(isPlaying = isPlaying, modifier = Modifier.size(26.dp))
+                }
+            }
+        }
+    }
+}
+
+/** Four rounded level bars: animated while playing, a resting shape while paused. */
+@Composable
+private fun AudioBars(isPlaying: Boolean, modifier: Modifier = Modifier) {
+    val color = androidx.compose.material3.LocalContentColor.current
+    val rest = floatArrayOf(0.45f, 0.8f, 0.6f, 0.35f)
+    val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "bars")
+    val levels = (0 until 4).map { i ->
+        if (isPlaying) {
+            transition.animateFloat(
+                initialValue = 0.25f,
+                targetValue = 1f,
+                animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                    animation = androidx.compose.animation.core.tween(
+                        durationMillis = 420 + i * 110,
+                        easing = androidx.compose.animation.core.FastOutSlowInEasing,
+                    ),
+                    repeatMode = androidx.compose.animation.core.RepeatMode.Reverse,
+                    initialStartOffset = androidx.compose.animation.core.StartOffset(i * 90),
+                ),
+                label = "bar$i",
+            ).value
+        } else rest[i]
+    }
+    androidx.compose.foundation.Canvas(modifier) {
+        val n = 4
+        val gap = this.size.width * 0.12f
+        val barW = (this.size.width - gap * (n - 1)) / n
+        for (i in 0 until n) {
+            val h = this.size.height * levels[i]
+            drawRoundRect(
+                color = color,
+                topLeft = androidx.compose.ui.geometry.Offset(i * (barW + gap), this.size.height - h),
+                size = androidx.compose.ui.geometry.Size(barW, h),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(barW / 2, barW / 2),
+            )
+        }
     }
 }
 
@@ -763,7 +913,12 @@ private fun AppNav(
 private fun MiniPlayer(
     controller: PlayerController,
     state: PlayerState,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    /** Non-null on the catalog screens: shows the "-" that collapses the
+     *  mini player into [MiniPlayerBubble]. */
+    onMinimize: (() -> Unit)? = null,
+    /** Window-space centre of the "-", so the bubble can appear there. */
+    onMinimizeAnchor: (androidx.compose.ui.geometry.Offset) -> Unit = {},
 ) {
     var positionMs by remember { mutableStateOf(0L) }
     var durationMs by remember { mutableStateOf(0L) }
@@ -825,6 +980,21 @@ private fun MiniPlayer(
                         "${formatMiniTime(displayPosMs)} / ${formatMiniTime(durationMs)}",
                         style = MaterialTheme.typography.labelMedium
                     )
+                }
+                if (onMinimize != null) {
+                    IconButton(
+                        onClick = onMinimize,
+                        modifier = Modifier
+                            .align(Alignment.Top)
+                            .size(36.dp)
+                            .onGloballyPositioned { onMinimizeAnchor(it.boundsInWindow().center) },
+                    ) {
+                        Icon(
+                            painterResource(R.drawable.remove_24),
+                            contentDescription = "Minimize player",
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
                 }
             }
             // Drag-only scrubber (MiniScrubBar): a horizontal drag past
