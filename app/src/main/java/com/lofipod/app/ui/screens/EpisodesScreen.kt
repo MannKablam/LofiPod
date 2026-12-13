@@ -106,13 +106,36 @@ internal object EpisodeListLabels {
         return if (startCh != null && startCh > 0) "$b $startCh" else b
     }
 
-    /** [selection] restricted to guids still in the visible list. Returns
-     *  [selection] itself when nothing needs dropping. */
+    /** [selection] restricted to guids in [visibleGuids], in selection
+     *  order. Returns [selection] itself when nothing needs dropping. */
     fun pruneSelection(selection: Set<String>, visibleGuids: Collection<String>): Set<String> {
         if (selection.isEmpty()) return selection
         val visible = visibleGuids as? Set<String> ?: visibleGuids.toHashSet()
         return if (selection.all { it in visible }) selection
         else selection.filterTo(LinkedHashSet()) { it in visible }
+    }
+
+    /**
+     * What the selection-mode top bar shows and acts on. [targets]: the
+     * selected rows on screen right now (selection order) — the count and
+     * every bulk action use only these. [hiddenCount]: selected rows a
+     * search, preacher chip or visibility toggle currently hides. Those
+     * stay selected (a typo in the search box must not wipe a selection
+     * built across several queries) but are never acted on.
+     */
+    data class SelectionView(val targets: Set<String>, val hiddenCount: Int)
+
+    fun selectionView(selection: Set<String>, visibleGuids: Collection<String>): SelectionView {
+        val targets = pruneSelection(selection, visibleGuids)
+        return SelectionView(targets, selection.size - targets.size)
+    }
+
+    /** The selection after a bulk action on [acted]: those rows leave it,
+     *  the hidden ones it skipped stay selected. */
+    fun afterBulkAction(selection: Set<String>, acted: Collection<String>): Set<String> {
+        if (acted.isEmpty()) return selection
+        val done = acted as? Set<String> ?: acted.toHashSet()
+        return selection.filterTo(LinkedHashSet()) { it !in done }
     }
 }
 
@@ -418,18 +441,28 @@ fun EpisodesScreen(
         sortOrder != com.lofipod.app.data.Settings.EPISODE_SORT_NEWEST &&
         sortOrder != com.lofipod.app.data.Settings.EPISODE_SORT_OLDEST
 
-    // Selection only ever covers rows the user can SEE. Hiding a preacher
-    // chip, typing a search, or flipping Show played / Show archived while
-    // rows are selected drops the rows that left the list — otherwise the
-    // top bar kept counting them and Archive / Download / Mark played /
-    // Queue acted on sermons no longer on screen. Keyed on the visible
-    // guids (structural list equality), and only while selecting, so an
-    // ordinary recomposition never restarts it.
-    val visibleGuidsWhileSelecting: List<String>? =
-        if (inSelectionMode) visibleEpisodes.map { it.guid } else null
-    LaunchedEffect(visibleGuidsWhileSelecting) {
-        val visible = visibleGuidsWhileSelecting ?: return@LaunchedEffect
-        val pruned = EpisodeListLabels.pruneSelection(selection, visible)
+    // Bulk actions only ever act on rows the user can SEE. The full
+    // `selection` is kept as built — a search, a hidden preacher chip, or
+    // Show played / Show archived can hide selected rows, and a typo (or a
+    // query that matches nothing) must not wipe a selection built across
+    // several queries — but the "N selected" count and Archive / Download
+    // / Mark played / Mark unplayed / Queue use selection ∩ visible rows
+    // only, so nothing off screen is ever touched. Selection mode itself
+    // is gated on the full set (see inSelectionMode), so it survives a
+    // no-match query. Only computed while selecting.
+    val selectionView = if (!inSelectionMode) EpisodeListLabels.SelectionView(emptySet(), 0)
+    else EpisodeListLabels.selectionView(selection, visibleEpisodes.mapTo(HashSet()) { it.guid })
+    val selectionTargets = selectionView.targets
+    // The one prune left: rows that truly LEFT the feed (a pack content
+    // update dropping an item) can never come back on screen, so they'd
+    // keep selection mode open with nothing to show for it. Keyed on the
+    // feed's guid set, not the visible list, so search / chips / toggles
+    // never prune.
+    val feedGuids = remember(pod) { pod?.episodes?.mapTo(HashSet()) { it.guid } }
+    LaunchedEffect(feedGuids, inSelectionMode) {
+        if (!inSelectionMode) return@LaunchedEffect
+        val inFeed = feedGuids ?: return@LaunchedEffect
+        val pruned = EpisodeListLabels.pruneSelection(selection, inFeed)
         if (pruned.size != selection.size) selection = pruned
     }
 
@@ -464,7 +497,21 @@ fun EpisodesScreen(
             // set (lives in podcast_state); no in-app UI to edit it now.
             if (inSelectionMode) {
                 TopAppBar(
-                    title = { Text("${selection.size} selected", maxLines = 1) },
+                    title = {
+                        Column {
+                            Text("${selectionTargets.size} selected", maxLines = 1)
+                            // Selected rows the current search / chips /
+                            // toggles hide: kept, but out of every action.
+                            if (selectionView.hiddenCount > 0) {
+                                Text(
+                                    "+${selectionView.hiddenCount} not shown",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    },
                     navigationIcon = {
                         IconButton(onClick = { selection = emptySet() }) {
                             Icon(
@@ -482,9 +529,9 @@ fun EpisodesScreen(
                         // undo, not zero). Download cleanup is deferred until
                         // the undo window closes so an undone archive is
                         // lossless — nothing to re-download.
-                        IconButton(onClick = {
-                            val targets = selection.toList()
-                            selection = emptySet()
+                        IconButton(enabled = selectionTargets.isNotEmpty(), onClick = {
+                            val targets = selectionTargets.toList()
+                            selection = EpisodeListLabels.afterBulkAction(selection, targets)
                             scope.launch {
                                 val priorUi = targets.associateWith { episodeStates[it] }
                                 val priorArchived = withContext(Dispatchers.IO) {
@@ -547,9 +594,9 @@ fun EpisodesScreen(
                         // episodes that don't already have one in flight /
                         // completed. Manual user-driven, so we use the
                         // inline start path (no autoplay delayed-fire).
-                        IconButton(onClick = {
-                            val targets = selection.toList()
-                            selection = emptySet()
+                        IconButton(enabled = selectionTargets.isNotEmpty(), onClick = {
+                            val targets = selectionTargets.toList()
+                            selection = EpisodeListLabels.afterBulkAction(selection, targets)
                             scope.launch {
                                 val startedGuids = mutableListOf<String>()
                                 val byId = app.downloadsApi.byId.value
@@ -599,9 +646,9 @@ fun EpisodesScreen(
                         // and recency are left alone. Undo restores each
                         // row's full prior progress (position, duration,
                         // lastPlayed, furthest, completedAt).
-                        IconButton(onClick = {
-                            val targets = selection.toList()
-                            selection = emptySet()
+                        IconButton(enabled = selectionTargets.isNotEmpty(), onClick = {
+                            val targets = selectionTargets.toList()
+                            selection = EpisodeListLabels.afterBulkAction(selection, targets)
                             scope.launch {
                                 val priorUi = targets.associateWith { episodeStates[it] }
                                 val now = System.currentTimeMillis()
@@ -672,7 +719,7 @@ fun EpisodesScreen(
                         // to this icon (matches the app's other overflows).
                         var bulkMenuOpen by remember { mutableStateOf(false) }
                         Box {
-                        IconButton(onClick = { bulkMenuOpen = true }) {
+                        IconButton(enabled = selectionTargets.isNotEmpty(), onClick = { bulkMenuOpen = true }) {
                             Icon(
                                 painterResource(R.drawable.more_vert_24),
                                 contentDescription = "More bulk actions",
@@ -685,13 +732,14 @@ fun EpisodesScreen(
                         ) {
                             DropdownMenuItem(
                                 text = { Text("Mark as unplayed") },
+                                enabled = selectionTargets.isNotEmpty(),
                                 leadingIcon = {
                                     Icon(painterResource(R.drawable.replay_24), contentDescription = null)
                                 },
                                 onClick = {
                                     bulkMenuOpen = false
-                                    val targets = selection.toList()
-                                    selection = emptySet()
+                                    val targets = selectionTargets.toList()
+                                    selection = EpisodeListLabels.afterBulkAction(selection, targets)
                                     scope.launch {
                                         val priorUi = targets.associateWith { episodeStates[it] }
                                         // The loaded episode (if selected and
@@ -749,13 +797,14 @@ fun EpisodesScreen(
                             )
                             DropdownMenuItem(
                                 text = { Text("Add to queue") },
+                                enabled = selectionTargets.isNotEmpty(),
                                 leadingIcon = {
                                     Icon(painterResource(R.drawable.playlist_add_24), contentDescription = null)
                                 },
                                 onClick = {
                                     bulkMenuOpen = false
-                                    val targets = selection.toList()
-                                    selection = emptySet()
+                                    val targets = selectionTargets.toList()
+                                    selection = EpisodeListLabels.afterBulkAction(selection, targets)
                                     scope.launch {
                                         val p = pod ?: return@launch
                                         val added = mutableListOf<String>()

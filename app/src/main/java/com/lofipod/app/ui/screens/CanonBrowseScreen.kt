@@ -36,6 +36,7 @@ import com.lofipod.app.data.model.Episode
 import com.lofipod.app.data.model.Podcast
 import com.lofipod.app.player.PlayerController
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -224,26 +225,70 @@ private data class Coverage(
 
 private suspend fun loadCoverage(app: LofiPodApp, excluded: Set<String>): Coverage {
     val all = app.db.episodeScriptureDao().getAll()
-    val excludedGuids: Set<String> = if (excluded.isEmpty()) emptySet() else {
+    // Read once per load. The grid reloads on every entry to this screen,
+    // and the preacher chips live on the Episodes screen, so they can't
+    // change while this snapshot is on screen.
+    val stored = Settings(app).hiddenSpeakers.first()
+    val droppedGuids: Set<String> =
+        if (excluded.isEmpty() && !CanonSermonSources.anyHidden(stored)) emptySet() else {
         // Resolve guid → owning feed (the same rule the sermon list uses,
-        // [CanonSermonSources.candidateFeeds]) to filter rows whose feed is
-        // excluded: episode_state's feedUrl, else — for rows nobody has
-        // touched yet — the kabod pack, else the feed cache. One pass per
-        // table; lookup maps kept local.
+        // [CanonSermonSources.candidateFeeds] + [CanonSermonSources.listing])
+        // to drop the rows the list would not show: rows whose feed is
+        // excluded (episode_state's feedUrl, else — for rows nobody has
+        // touched yet — the kabod pack, else the feed cache; a row owned by
+        // an excluded pack moves to an included church feed carrying the
+        // same guid), and pack-context rows by a preacher hidden with the
+        // pack's chips. One pass per table; lookup maps kept local.
         val stateFeed = app.db.episodeStateDao().getAll().associate { it.guid to it.feedUrl }
-        val packId = app.db.episodeKabodDao().getAll().associate { it.guid to it.packId }
-        val orphans = all.mapNotNullTo(HashSet()) { row ->
-            row.guid.takeIf { it !in stateFeed && it !in packId }
+        val kabod = app.db.episodeKabodDao().getAll().associateBy { it.guid }
+        // Orphans only matter to the source filter: a guid with no kabod
+        // row is never in pack context, so the preacher filter skips it.
+        val orphans = if (excluded.isEmpty()) emptySet<String>() else all.mapNotNullTo(HashSet()) { row ->
+            row.guid.takeIf { it !in stateFeed && it !in kabod }
         }
         val cachedFeed = feedsInCache(app, orphans)
+        val carriers = if (excluded.isEmpty()) emptyMap() else ordinaryFeedsCarrying(
+            app,
+            all.mapNotNullTo(HashSet()) { row ->
+                row.guid.takeIf { g ->
+                    CanonSermonSources.ownerIsExcludedPack(
+                        CanonSermonSources.candidateFeeds(stateFeed[g], kabod[g]?.packId, null),
+                        excluded,
+                    )
+                }
+            },
+        )
+        val pods = PodcastMemo(app)
+        val hiddenByPack = hiddenPreachersByPack(stored, kabod.values.mapTo(HashSet()) { it.packId }, pods)
+        // The pack's own Episode.speaker — what the Episodes chips and the
+        // part-order walk test — for the packs that hide anyone.
+        val packSpeaker = HashMap<String, Map<String, String?>>()
+        for (packId in hiddenByPack.keys) {
+            packSpeaker[packId] = pods.get(com.lofipod.app.data.PreacherFilter.packFeedUrl(packId))
+                ?.episodes?.associate { it.guid to it.speaker }.orEmpty()
+        }
         all.mapNotNullTo(HashSet()) { row ->
-            val owner = CanonSermonSources.candidateFeeds(
-                stateFeed[row.guid], packId[row.guid], cachedFeed[row.guid],
-            ).firstOrNull()
-            row.guid.takeIf { owner != null && owner in excluded }
+            val g = row.guid
+            val k = kabod[g]
+            val candidates = CanonSermonSources.candidateFeeds(stateFeed[g], k?.packId, cachedFeed[g])
+            // Nothing knows this guid: not filterable (as before).
+            if (candidates.isEmpty()) return@mapNotNullTo null
+            val listing = CanonSermonSources.listing(candidates, excluded, carriers[g].orEmpty())
+                ?: return@mapNotNullTo g
+            // The pack's Episode.speaker, as the list tests it; the kabod
+            // row's only for a guid the loaded pack no longer has.
+            val speaker = k?.let { kr ->
+                val inPack = packSpeaker[kr.packId]
+                if (inPack != null && g in inPack) inPack[g] else kr.speaker
+            }
+            g.takeUnless {
+                CanonSermonSources.passesPreacherFilter(g, listing.owner, k?.packId, speaker) { packId ->
+                    hiddenByPack[packId].orEmpty()
+                }
+            }
         }
     }
-    val filtered = if (excludedGuids.isEmpty()) all else all.filter { it.guid !in excludedGuids }
+    val filtered = if (droppedGuids.isEmpty()) all else all.filter { it.guid !in droppedGuids }
     val bookCounts = HashMap<String, Int>()
     val chapters = HashMap<String, MutableSet<Int>>()
     for (row in filtered) {
@@ -378,6 +423,15 @@ private fun NumericCell(
  * through the hydrated feed cache. All on IO with batched reads; each
  * feed/pack is loaded at most once per call ([PodcastRepository.ensureLoaded]
  * parses a bundled pack once per process and is a map lookup after that).
+ *
+ * The list shows exactly what canon autoplay would walk through: a row in
+ * PACK context (owned by kabod://<packId>) by a preacher hidden with that
+ * pack's chips is left out, the rule of
+ * [com.lofipod.app.data.PreacherFilter.isVisibleCanonCandidate]; a row owned
+ * by a church feed lists regardless, as it plays there. A row owned by an
+ * EXCLUDED pack lists under an included church feed that carries the same
+ * guid (and plays there), so unchecking the pack never hides a church
+ * feed's own sermon.
  */
 private suspend fun loadSermonsForChapter(
     app: LofiPodApp,
@@ -402,12 +456,16 @@ private suspend fun loadSermonsForChapter(
         .associate { it.guid to it.packId }
     val orphans = guids.filterTo(HashSet()) { it !in stateFeed && it !in packId }
     val cachedFeed = feedsInCache(app, orphans)
+    val carriers = ordinaryFeedsCarrying(app, guids.filterTo(HashSet()) { g ->
+        CanonSermonSources.ownerIsExcludedPack(
+            CanonSermonSources.candidateFeeds(stateFeed[g], packId[g], null), excluded,
+        )
+    })
 
-    // Per-feed memo, nulls included (a feed that isn't loadable stays so).
-    val pods = HashMap<String, Podcast?>()
-    suspend fun podcast(feedUrl: String): Podcast? =
-        if (pods.containsKey(feedUrl)) pods[feedUrl]
-        else app.repo.ensureLoaded(feedUrl).also { pods[feedUrl] = it }
+    val pods = PodcastMemo(app)
+    // Once per call, like the coverage grid (same snapshot rule).
+    val stored = Settings(app).hiddenSpeakers.first()
+    val hiddenByPack = hiddenPreachersByPack(stored, packId.values.toHashSet(), pods)
 
     val out = ArrayList<EnrichedSermon>(inChapter.size)
     for (m in inChapter) {
@@ -417,12 +475,18 @@ private suspend fun loadSermonsForChapter(
         // The owning feed decides the source filter, exactly as the
         // coverage grid does, so a chapter the grid grays out for an
         // excluded source never lists that source's sermons either.
-        val owner = candidates.firstOrNull() ?: continue
-        if (owner in excluded) continue
-        for (feedUrl in candidates) {
-            if (feedUrl in excluded) continue
-            val podcast = podcast(feedUrl) ?: continue
+        val listing = CanonSermonSources.listing(candidates, excluded, carriers[m.guid].orEmpty())
+            ?: continue
+        for (feedUrl in listing.feeds) {
+            val podcast = pods.get(feedUrl) ?: continue
             val ep = podcast.episodes.firstOrNull { it.guid == m.guid } ?: continue
+            // Pack context: the pack's own Episode.speaker against the
+            // pack's hidden set, as canon autoplay and the chips do. A
+            // hidden row is dropped, not looked up in a later feed.
+            if (!CanonSermonSources.passesPreacherFilter(
+                    m.guid, listing.owner, packId[m.guid], ep.speaker,
+                ) { id -> hiddenByPack[id].orEmpty() }
+            ) break
             // Credit the preacher when the row's own speaker isn't
             // just the feed's author: multi-preacher kabod packs
             // ("Various preachers") and guest preachers in a church
@@ -461,6 +525,67 @@ private suspend fun feedsInCache(app: LofiPodApp, guids: Set<String>): Map<Strin
     return out
 }
 
+/**
+ * The ORDINARY (non-kabod) hydrated feeds that carry each of [guids], in
+ * cache order — the church feeds a cross-listed sermon (spec A1) can list
+ * under when the pack owning its row is excluded from the index. Packs are
+ * never scanned: the owning pack is already known, and another pack is not
+ * a church feed. Empty input does no work.
+ */
+private suspend fun ordinaryFeedsCarrying(
+    app: LofiPodApp,
+    guids: Set<String>,
+): Map<String, List<String>> {
+    if (guids.isEmpty()) return emptyMap()
+    app.repo.hydrateFromDisk()
+    val out = HashMap<String, MutableList<String>>()
+    for (p in app.repo.allCached()) {
+        if (CanonSermonSources.isPackFeed(p.feedUrl)) continue
+        for (e in p.episodes) {
+            if (e.guid !in guids) continue
+            val feeds = out.getOrPut(e.guid) { ArrayList(1) }
+            if (p.feedUrl !in feeds) feeds.add(p.feedUrl)
+        }
+    }
+    return out
+}
+
+/** Per-load feed memo, nulls included (a feed that isn't loadable stays so). */
+private class PodcastMemo(private val app: LofiPodApp) {
+    private val pods = HashMap<String, Podcast?>()
+    suspend fun get(feedUrl: String): Podcast? =
+        if (pods.containsKey(feedUrl)) pods[feedUrl]
+        else app.repo.ensureLoaded(feedUrl).also { pods[feedUrl] = it }
+}
+
+/**
+ * The hidden preachers that apply to each of [packIds] — the stored names
+ * through [com.lofipod.app.data.PreacherFilter.effectiveHidden] against the
+ * pack's current preachers, the same computation as the player's canon
+ * skip. A pack is only loaded when the store names someone in it; packs
+ * hiding nobody are absent from the result.
+ */
+private suspend fun hiddenPreachersByPack(
+    stored: Map<String, Set<String>>,
+    packIds: Collection<String>,
+    pods: PodcastMemo,
+): Map<String, Set<String>> {
+    if (!CanonSermonSources.anyHidden(stored)) return emptyMap()
+    val out = HashMap<String, Set<String>>()
+    for (packId in packIds) {
+        val feedUrl = com.lofipod.app.data.PreacherFilter.packFeedUrl(packId)
+        val storedHere = stored[feedUrl]
+        if (storedHere.isNullOrEmpty()) continue
+        val pack = pods.get(feedUrl) ?: continue
+        val hidden = com.lofipod.app.data.PreacherFilter.effectiveHidden(
+            com.lofipod.app.data.PreacherFilter.preachersOf(pack.episodes.map { it.speaker }),
+            storedHere,
+        )
+        if (hidden.isNotEmpty()) out[packId] = hidden
+    }
+    return out
+}
+
 /** Under SQLite's 999-bound-variable limit on older devices. */
 private const val SQL_CHUNK = 900
 
@@ -490,6 +615,71 @@ internal object CanonSermonSources {
             ?.let { com.lofipod.app.data.PreacherFilter.packFeedUrl(it) },
         cachedFeedUrl?.takeIf { it.isNotBlank() },
     ).distinct()
+
+    /** A kabod pack's synthetic feed (`kabod://<packId>`). */
+    fun isPackFeed(feedUrl: String): Boolean =
+        feedUrl.startsWith(com.lofipod.app.data.PreacherFilter.packFeedUrl(""))
+
+    /**
+     * Where a row lists after the source filter: [owner] decides the
+     * filter (and the preacher rule, see [passesPreacherFilter]); [feeds]
+     * are the feeds to build the row from, best first.
+     */
+    data class Listing(val owner: String, val feeds: List<String>)
+
+    /**
+     * True when the row's owner ([candidates]' first entry) is a kabod pack
+     * the user excluded — the only case that needs [listing]'s church-feed
+     * lookup, so the only guids worth scanning the feed cache for.
+     */
+    fun ownerIsExcludedPack(candidates: List<String>, excluded: Set<String>): Boolean {
+        val owner = candidates.firstOrNull() ?: return false
+        return owner in excluded && isPackFeed(owner)
+    }
+
+    /**
+     * The row's [Listing], or null when the source filter hides it (or no
+     * feed knows the guid). An included owner lists under its candidates
+     * minus excluded fallbacks, as before. An owner that is an EXCLUDED
+     * pack hands the row to the first included ordinary feed among
+     * [ordinaryCarriers] (the church feeds carrying the same guid, spec
+     * A1), built from that feed alone so it plays in the church feed's
+     * context. An excluded ordinary owner hides the row.
+     */
+    fun listing(
+        candidates: List<String>,
+        excluded: Set<String>,
+        ordinaryCarriers: List<String>,
+    ): Listing? {
+        val owner = candidates.firstOrNull() ?: return null
+        if (owner !in excluded) return Listing(owner, candidates.filter { it !in excluded })
+        if (!isPackFeed(owner)) return null
+        val alt = ordinaryCarriers.firstOrNull { it !in excluded && !isPackFeed(it) } ?: return null
+        return Listing(alt, listOf(alt))
+    }
+
+    /**
+     * The preacher-chip rule for one row, shared with canon autoplay
+     * ([com.lofipod.app.data.PreacherFilter.isVisibleCanonCandidate]): a
+     * row whose [owner] is its own pack (kabod://[packId]) is pack context,
+     * and is left out when [speaker] is hidden in that pack; a row owned
+     * by any other feed plays there, where the pack's chips don't apply.
+     */
+    fun passesPreacherFilter(
+        guid: String,
+        owner: String,
+        packId: String?,
+        speaker: String?,
+        hiddenForPack: (packId: String) -> Set<String>,
+    ): Boolean = com.lofipod.app.data.PreacherFilter.isVisibleCanonCandidate(
+        com.lofipod.app.data.PreacherFilter.CanonCandidate(
+            guid = guid, packId = packId, speaker = speaker, playFeedUrl = owner,
+        ),
+        hiddenForPack,
+    )
+
+    /** Any pack hides anyone (else the preacher rule can't drop a row). */
+    fun anyHidden(stored: Map<String, Set<String>>): Boolean = stored.values.any { it.isNotEmpty() }
 }
 
 @Composable

@@ -203,4 +203,70 @@ class PlayedFromContextTest {
         assertNull(pick)
         assertEquals(listOf("dead"), skipped)
     }
+
+    @Test fun studySheetContextFollowsTheLiveItem() {
+        // Morrison sermon whose row was created from Agape, now playing
+        // from the pack: pack context, so the sheet keeps "Part N".
+        assertEquals(
+            PreacherFilter.EpisodeContext(pack, inPack = true),
+            PreacherFilter.episodeContext(
+                guid = shared, liveGuid = shared, liveFeedUrl = pack,
+                lastPlay = null, stateFeedUrl = agape, kabodPackId = "gospel-of-john",
+            ),
+        )
+        // Same sermon playing from Agape (row created from the pack): no part.
+        assertEquals(
+            PreacherFilter.EpisodeContext(agape, inPack = false),
+            PreacherFilter.episodeContext(
+                guid = shared, liveGuid = shared, liveFeedUrl = agape,
+                lastPlay = PlayedFrom(shared, pack), stateFeedUrl = pack, kabodPackId = "gospel-of-john",
+            ),
+        )
+    }
+
+    @Test fun studySheetContextFallsBackToLastPlayThenTheRow() {
+        val bethany = "https://bethanyto.org/feed/podcast"
+        val twiss = "https://www.bethanybiblechurch.org/file/10a1f3f0"
+        // Nothing loaded, last play of this guid was from Bethany.
+        assertEquals(
+            PreacherFilter.EpisodeContext(bethany, inPack = false),
+            PreacherFilter.episodeContext(
+                guid = twiss, liveGuid = "other", liveFeedUrl = pack,
+                lastPlay = PlayedFrom(twiss, bethany), stateFeedUrl = pack, kabodPackId = "gospel-of-john",
+            ),
+        )
+        // Last play names another guid: the state row's feed answers.
+        assertEquals(
+            PreacherFilter.EpisodeContext(bethany, inPack = false),
+            PreacherFilter.episodeContext(
+                guid = twiss, liveGuid = null, liveFeedUrl = null,
+                lastPlay = PlayedFrom("other", pack), stateFeedUrl = bethany, kabodPackId = "gospel-of-john",
+            ),
+        )
+        // Untouched-from-anywhere-else pack row: pack context.
+        assertEquals(
+            PreacherFilter.EpisodeContext(pack, inPack = true),
+            PreacherFilter.episodeContext(
+                guid = twiss, liveGuid = null, liveFeedUrl = " ",
+                lastPlay = null, stateFeedUrl = pack, kabodPackId = "gospel-of-john",
+            ),
+        )
+    }
+
+    @Test fun studySheetContextWithoutAKabodRowIsNeverPack() {
+        assertEquals(
+            PreacherFilter.EpisodeContext(agape, inPack = false),
+            PreacherFilter.episodeContext(
+                guid = "g", liveGuid = "g", liveFeedUrl = agape,
+                lastPlay = null, stateFeedUrl = agape, kabodPackId = null,
+            ),
+        )
+    }
+
+    @Test fun liveItemAnswersOnlyForTheLoadedGuidWithAFeed() {
+        assertEquals(true, PreacherFilter.liveItemAnswers(shared, shared, pack))
+        assertEquals(false, PreacherFilter.liveItemAnswers(shared, "other", pack))
+        assertEquals(false, PreacherFilter.liveItemAnswers(shared, shared, null))
+        assertEquals(false, PreacherFilter.liveItemAnswers(shared, shared, ""))
+    }
 }
