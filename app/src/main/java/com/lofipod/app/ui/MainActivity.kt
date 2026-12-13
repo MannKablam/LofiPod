@@ -474,7 +474,8 @@ private fun AppNav(
     // sat; tapping the button brings the player back. Other screens have no
     // "-" and always show the full mini player; the choice is remembered, so
     // coming back to the catalog finds it collapsed again.
-    val onCatalogRoute = currentRoute == "catalog" || currentRoute == "kabodPacks"
+    val onCatalogRoute = currentRoute == "catalog" || currentRoute == "kabodPacks" ||
+        currentRoute == "sermonsByBook"
     var miniMinimized by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     // Where the "-" sat, as its distance from the window's bottom-right
     // corner (physical, not RTL-relative), so the bubble keeps its place
@@ -531,6 +532,7 @@ private fun AppNav(
                     onOpenSearch = { nav.navigate("search") },
                     onOpenCanonBrowse = { nav.navigate("canonBrowse") },
                     onOpenKabodPacks = { nav.navigate("kabodPacks") },
+                    onOpenSermonsByBook = { nav.navigate("sermonsByBook") },
                     onOpenDeviceFiles = { nav.navigate("deviceFiles") },
                 )
             }
@@ -542,6 +544,17 @@ private fun AppNav(
                         val encoded = URLEncoder.encode(pod.feedUrl, "UTF-8")
                         nav.navigate("episodes/$encoded")
                     },
+                )
+            }
+
+            composable("sermonsByBook") {
+                KabodPacksScreen(
+                    onBack = { smartBack(nav, "sermonsByBook") },
+                    onPackClick = { pod ->
+                        val encoded = URLEncoder.encode(pod.feedUrl, "UTF-8")
+                        nav.navigate("episodes/$encoded")
+                    },
+                    sermonsByBook = true,
                 )
             }
 

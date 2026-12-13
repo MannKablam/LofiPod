@@ -262,8 +262,13 @@ fun EpisodesScreen(
         // a single-preacher pack it would repeat the same name on every row.
         val speakerByGuid = if (preachers.isEmpty()) emptyMap()
         else pod?.episodes?.associate { it.guid to it.speaker }.orEmpty()
+        // Sermons by book gather many preachers, so no "Part N" (the
+        // number only orders autoplay there); Kabod packs keep it.
+        val showParts = com.lofipod.app.data.Sources.showsPartNumbers(feedUrl.removePrefix("kabod://"))
         kabodRows.mapNotNull { row ->
-            EpisodeListLabels.kabodLine(row.partNumber, row.scripture, speakerByGuid[row.guid])
+            EpisodeListLabels.kabodLine(
+                row.partNumber.takeIf { showParts }, row.scripture, speakerByGuid[row.guid]
+            )
                 ?.let { row.guid to it }
         }.toMap()
     }

@@ -54,14 +54,15 @@ PACKS = {
         book="John",
         verses=JOHN_VERSES,
         source_site="https://www.desiringgod.org/series/the-gospel-of-john",
-        version=1,
-        revision_date="2026-12-12",
+        version=2,
+        revision_date="2026-12-13",
         # Pack cover for app versions before the engraved covers (v0.11.10
         # shows assets/kabod_art/john.webp instead): a wordless sunrise from
         # DG's "In the Beginning Was the Word" (John 1:1).
         artwork=("https://dg.imgix.net/in-the-beginning-was-the-word-qhrnjf08-en/landscape/"
                  "in-the-beginning-was-the-word-qhrnjf08.jpg?ts=1483484031&fit=crop&w=600&h=600"),
-        sources_phrase="Desiring God, Apologia Church podcast, SermonAudio, SermonIndex, church podcasts",
+        sources_phrase=("Desiring God, Apologia Church podcast, SermonAudio, SermonIndex, "
+                        "Calvary Chapel Modesto, church podcasts"),
     ),
     "matthew": dict(
         id="gospel-of-matthew",
@@ -70,7 +71,7 @@ PACKS = {
         book="Matthew",
         verses=MATTHEW_VERSES,
         source_site="https://www.mljtrust.org/",
-        version=1,
+        version=2,
         revision_date="2026-12-13",
         artwork=None,  # the app shows assets/kabod_art/matthew.webp
         sources_phrase=None,  # computed from the catalog's sources
@@ -81,6 +82,9 @@ SOURCE_NAMES = {
     "mljtrust": "MLJ Trust", "desiringgod": "Desiring God", "apologia-podcast": "Apologia Church podcast",
     "sermonaudio": "SermonAudio", "sermonindex": "SermonIndex", "agape": "Agape Baptist Church",
     "bethany": "Bethany Bible Church", "podbean": "church podcasts",
+    "ccmodesto": "Calvary Chapel Modesto", "gracechurch": "Grace Community Church",
+    "founders": "Founders Ministries", "cbts": "Covenant Baptist Theological Seminary",
+    "pinelands": "Pinelands Baptist Church",
 }
 
 PACK_AUTHOR = "Various preachers"
@@ -114,6 +118,13 @@ CROSS_LISTED = [
     # Bethany Bible Church media library: the feed's permalink guid.
     ("https://d2114hmso7dut1.cloudfront.net/customers/b644a1dc-9a80-11ec-9c45-0614187498c1/",
      re.compile(r"^https://www\.bethanybiblechurch\.org/file/[0-9a-f-]{36}$")),
+    # Calvary Chapel Modesto: a Sunday Morning / Sunday Evening feed item's
+    # UUID guid, else the Series Engine guid (what the Topical Studies and
+    # Thru the Bible feeds give a message), else an own id for a file that is
+    # in no feed and no archive (the 2000-series Thru the Bible files).
+    ("https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/",
+     re.compile(r"^(?:[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}"
+                r"|https://ccmodesto\.com\?enmse_mid=\d+|(?:matt|john)-ccm-[a-z0-9]+)$")),
 ]
 
 

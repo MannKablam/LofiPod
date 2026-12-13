@@ -124,6 +124,34 @@
   "source": "sermonaudio"
  },
  {
+  "guid": "yt:sA2xVzn67OI",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 1",
+  "scripture": "Matthew 1",
+  "ref": {
+   "startCh": 1,
+   "startV": 1,
+   "endCh": 1,
+   "endV": 25
+  },
+  "datePreached": null,
+  "durationSeconds": 2911,
+  "enclosureUrl": "lofipod-yt://video/sA2xVzn67OI",
+  "enclosureType": "audio/mp4",
+  "enclosureLength": null,
+  "artworkUrl": "https://i.ytimg.com/vi/sA2xVzn67OI/hqdefault.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (2000 series)",
+  "notes": [
+   "Verse-by-verse Thru the Bible teaching; the passage is taken from the YouTube title.",
+   "Date not recorded. Probably taught in 2000, in the church's 2000-series pass through the Bible.",
+   "From a YouTube upload by Ken Zenk (2015), not the church's channel. The church's own recording of this pass is not online."
+  ],
+  "source": "youtube"
+ },
+ {
   "guid": "matt-gracechurch-16204",
   "preacher": "Paul Twiss",
   "title": "What Child Is This?",
@@ -148,6 +176,30 @@
    "Christmas-season sermon; Grace Church lists the text as “Matthew 1 & 2” (stored as 1:1–2:23)."
   ],
   "source": "gracechurch"
+ },
+ {
+  "guid": "3C6E0D45-95F7-4146-B223-C4617497FE41",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 1–3",
+  "scripture": "Matthew 1–3",
+  "ref": {
+   "startCh": 1,
+   "startV": 1,
+   "endCh": 3,
+   "endV": 17
+  },
+  "datePreached": "2015-05-03",
+  "durationSeconds": 4782,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sn3336.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 38369387,
+  "artworkUrl": "https://www.ccmodesto.com/wp-content/uploads/2018/12/Matthew-Screen-1080-1000x563.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (3000 series)",
+  "notes": [],
+  "source": "ccmodesto"
  },
  {
   "guid": "matt-apologia-IkWDl72AWhI",
@@ -225,6 +277,109 @@
   "series": "The Gospel of Matthew (Bethany Sunday-morning series, 2022–2026), sermon 2 of 178",
   "notes": [],
   "source": "bethany"
+ },
+ {
+  "guid": "https://ccmodesto.com?enmse_mid=1401",
+  "preacher": "Damian Kyle",
+  "title": "Jesus Came to Save Sinners",
+  "scripture": "Matthew 1:18–25",
+  "ref": {
+   "startCh": 1,
+   "startV": 18,
+   "endCh": 1,
+   "endV": 25
+  },
+  "datePreached": "2006-07-02",
+  "durationSeconds": 3354,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm0944.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 13417096,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
+  "guid": "17BC692B-9415-4018-BBC7-9A0B1762EF98",
+  "preacher": "Damian Kyle",
+  "title": "A Savior from Sin",
+  "scripture": "Matthew 1:18–25",
+  "ref": {
+   "startCh": 1,
+   "startV": 18,
+   "endCh": 1,
+   "endV": 25
+  },
+  "datePreached": "2011-12-25",
+  "durationSeconds": 1929,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1181.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 15437518,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Special Messages",
+  "notes": [
+   "Christmas message."
+  ],
+  "source": "ccmodesto"
+ },
+ {
+  "guid": "1BAD9EFB-8DCF-4FE7-BC6F-970D83BBD301",
+  "preacher": "Damian Kyle",
+  "title": "Receive the Gift",
+  "scripture": "Matthew 1:18–25",
+  "ref": {
+   "startCh": 1,
+   "startV": 18,
+   "endCh": 1,
+   "endV": 25
+  },
+  "datePreached": "2013-12-22",
+  "durationSeconds": 3090,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1264.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 24722602,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Special Messages",
+  "notes": [
+   "Christmas message.",
+   "The MP3 tag gives the text as Matthew 1:18."
+  ],
+  "source": "ccmodesto"
+ },
+ {
+  "guid": "0603DD26-C0CE-4CFD-961C-5006304926DD",
+  "preacher": "Damian Kyle",
+  "title": "He Will Save...From...Sin",
+  "scripture": "Matthew 1:18–25",
+  "ref": {
+   "startCh": 1,
+   "startV": 18,
+   "endCh": 1,
+   "endV": 25
+  },
+  "datePreached": "2018-12-23",
+  "durationSeconds": 2750,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1459.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 21997926,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Special Messages",
+  "notes": [
+   "Christmas message."
+  ],
+  "source": "ccmodesto"
  },
  {
   "guid": "matt-apologia-69erYPNo2vg",
@@ -430,6 +585,56 @@
   "source": "bethany"
  },
  {
+  "guid": "https://ccmodesto.com?enmse_mid=1400",
+  "preacher": "Damian Kyle",
+  "title": "The Good, the Bad, the Indifferent",
+  "scripture": "Matthew 2:1–18",
+  "ref": {
+   "startCh": 2,
+   "startV": 1,
+   "endCh": 2,
+   "endV": 18
+  },
+  "datePreached": "2006-07-16",
+  "durationSeconds": 3378,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm0946.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 13514689,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
+  "guid": "323534FB-B5E1-40E6-93FA-C12D47D1F4CB",
+  "preacher": "Damian Kyle",
+  "title": "Wise Men Still Seek Him",
+  "scripture": "Matthew 2:1–18",
+  "ref": {
+   "startCh": 2,
+   "startV": 1,
+   "endCh": 2,
+   "endV": 18
+  },
+  "datePreached": "2014-12-21",
+  "durationSeconds": 2974,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1301.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 23797449,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Special Messages",
+  "notes": [
+   "Christmas message."
+  ],
+  "source": "ccmodesto"
+ },
+ {
   "guid": "matt-sa-122217213521",
   "preacher": "Voddie Baucham",
   "title": "Jesus, the Protected Seed",
@@ -478,6 +683,34 @@
    "The church lists Matthew 2 and Luke 2; it follows the sermon on Matthew 2:1-12, so the Matthew part is likely 2:13-23."
   ],
   "source": "agape"
+ },
+ {
+  "guid": "yt:40GntTBxbMo",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 2–3",
+  "scripture": "Matthew 2–3",
+  "ref": {
+   "startCh": 2,
+   "startV": 1,
+   "endCh": 3,
+   "endV": 17
+  },
+  "datePreached": null,
+  "durationSeconds": 3628,
+  "enclosureUrl": "lofipod-yt://video/40GntTBxbMo",
+  "enclosureType": "audio/mp4",
+  "enclosureLength": null,
+  "artworkUrl": "https://i.ytimg.com/vi/40GntTBxbMo/hqdefault.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (2000 series)",
+  "notes": [
+   "Verse-by-verse Thru the Bible teaching; the passage is taken from the YouTube title.",
+   "Date not recorded. Probably taught in 2000, in the church's 2000-series pass through the Bible.",
+   "From a YouTube upload by Ken Zenk (2015), not the church's channel. The church's own recording of this pass is not online."
+  ],
+  "source": "youtube"
  },
  {
   "guid": "https://www.bethanybiblechurch.org/file/9a351f90-8bce-11ed-a2fe-9bf22088585a",
@@ -655,6 +888,54 @@
   "source": "desiringgod"
  },
  {
+  "guid": "https://ccmodesto.com?enmse_mid=1395",
+  "preacher": "Damian Kyle",
+  "title": "Baptized",
+  "scripture": "Matthew 3:1–17",
+  "ref": {
+   "startCh": 3,
+   "startV": 1,
+   "endCh": 3,
+   "endV": 17
+  },
+  "datePreached": "2006-07-30",
+  "durationSeconds": 2735,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm0948.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 10942151,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
+  "guid": "https://ccmodesto.com?enmse_mid=2791",
+  "preacher": "Damian Kyle",
+  "title": "Jesus and John, His Baptizer",
+  "scripture": "Matthew 3:1–17",
+  "ref": {
+   "startCh": 3,
+   "startV": 1,
+   "endCh": 3,
+   "endV": 17
+  },
+  "datePreached": "2026-04-12",
+  "durationSeconds": 2735,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1742.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 87541906,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/04/28100246/Web-Topical-Encounters-With-Jesus-1000x563.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Encounters With Jesus",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
   "guid": "https://www.bethanybiblechurch.org/file/356f0220-9a88-11ec-84e9-eb46d78ce524",
   "preacher": "Paul Twiss",
   "title": "Portraits of Judgement",
@@ -754,6 +1035,30 @@
   "source": "desiringgod"
  },
  {
+  "guid": "54B73C73-81E7-4B33-BBD8-DE1CBCBF7B9A",
+  "preacher": "Damian Kyle",
+  "title": "Jesus, Our Example in Temptation",
+  "scripture": "Matthew 4:1–11",
+  "ref": {
+   "startCh": 4,
+   "startV": 1,
+   "endCh": 4,
+   "endV": 11
+  },
+  "datePreached": "2015-05-03",
+  "durationSeconds": 3771,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1316.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 30170073,
+  "artworkUrl": "https://www.ccmodesto.com/wp-content/uploads/2018/12/choice-passages-screen-1080-web-1000x563.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Choice Passages (Matthew)",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
   "guid": "https://www.bethanybiblechurch.org/file/e8511930-8bd4-11ed-a2fe-9bf22088585a",
   "preacher": "Paul Twiss",
   "title": "Tested and Triumphant: Jesus, The Son of God",
@@ -776,6 +1081,30 @@
   "series": "The Gospel of Matthew (Bethany Sunday-morning series, 2022–2026), sermon 11 of 178",
   "notes": [],
   "source": "bethany"
+ },
+ {
+  "guid": "66F7A87C-55D0-41AD-9EA5-3753960F7237",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 4",
+  "scripture": "Matthew 4",
+  "ref": {
+   "startCh": 4,
+   "startV": 1,
+   "endCh": 4,
+   "endV": 25
+  },
+  "datePreached": "2015-05-10",
+  "durationSeconds": 2588,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sn3337.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 20710612,
+  "artworkUrl": "https://www.ccmodesto.com/wp-content/uploads/2018/12/Matthew-Screen-1080-1000x563.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (3000 series)",
+  "notes": [],
+  "source": "ccmodesto"
  },
  {
   "guid": "yt:2Xdtxm8pEXA",
@@ -883,6 +1212,34 @@
   "source": "apologia-podcast"
  },
  {
+  "guid": "yt:F_uUPSMJm4c",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 4",
+  "scripture": "Matthew 4",
+  "ref": {
+   "startCh": 4,
+   "startV": 1,
+   "endCh": 4,
+   "endV": 25
+  },
+  "datePreached": null,
+  "durationSeconds": 3472,
+  "enclosureUrl": "lofipod-yt://video/F_uUPSMJm4c",
+  "enclosureType": "audio/mp4",
+  "enclosureLength": null,
+  "artworkUrl": "https://i.ytimg.com/vi/F_uUPSMJm4c/hqdefault.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (2000 series)",
+  "notes": [
+   "Verse-by-verse Thru the Bible teaching; the passage is taken from the YouTube title.",
+   "Date not recorded. Probably taught in 2000, in the church's 2000-series pass through the Bible.",
+   "From a YouTube upload by Ken Zenk (2015), not the church's channel. The church's own recording of this pass is not online."
+  ],
+  "source": "youtube"
+ },
+ {
   "guid": "matt-dg-you-shall-worship-the-lord-your-god",
   "preacher": "John Piper",
   "title": "You Shall Worship the Lord Your God",
@@ -934,6 +1291,30 @@
   "source": "bethany"
  },
  {
+  "guid": "https://ccmodesto.com?enmse_mid=1384",
+  "preacher": "Damian Kyle",
+  "title": "Jesus' Call to \"Repent\"",
+  "scripture": "Matthew 4:17",
+  "ref": {
+   "startCh": 4,
+   "startV": 17,
+   "endCh": 4,
+   "endV": 17
+  },
+  "datePreached": "2006-10-15",
+  "durationSeconds": 2701,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm0955.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 10805687,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
   "guid": "https://www.bethanybiblechurch.org/file/22503590-8bca-11ed-a2fe-9bf22088585a",
   "preacher": "Paul Twiss",
   "title": "And Jesus Said, \"Follow Me\"",
@@ -956,6 +1337,30 @@
   "series": "The Gospel of Matthew (Bethany Sunday-morning series, 2022–2026), sermon 13 of 178",
   "notes": [],
   "source": "bethany"
+ },
+ {
+  "guid": "https://ccmodesto.com?enmse_mid=2819",
+  "preacher": "Damian Kyle",
+  "title": "Follow Me",
+  "scripture": "Matthew 4:18–22",
+  "ref": {
+   "startCh": 4,
+   "startV": 18,
+   "endCh": 4,
+   "endV": 22
+  },
+  "datePreached": "2026-07-19",
+  "durationSeconds": 3147,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1751.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 100695472,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/04/28100246/Web-Topical-Encounters-With-Jesus-1000x563.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Encounters With Jesus",
+  "notes": [],
+  "source": "ccmodesto"
  },
  {
   "guid": "matt-mlj-5331",
@@ -1030,6 +1435,34 @@
   "source": "bethany"
  },
  {
+  "guid": "yt:UlHfF3SXv9Q",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 5:1–7",
+  "scripture": "Matthew 5:1–7",
+  "ref": {
+   "startCh": 5,
+   "startV": 1,
+   "endCh": 5,
+   "endV": 7
+  },
+  "datePreached": null,
+  "durationSeconds": 3453,
+  "enclosureUrl": "lofipod-yt://video/UlHfF3SXv9Q",
+  "enclosureType": "audio/mp4",
+  "enclosureLength": null,
+  "artworkUrl": "https://i.ytimg.com/vi/UlHfF3SXv9Q/hqdefault.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (2000 series)",
+  "notes": [
+   "Verse-by-verse Thru the Bible teaching; the passage is taken from the YouTube title.",
+   "Date not recorded. Probably taught in 2000, in the church's 2000-series pass through the Bible.",
+   "From a YouTube upload by Ken Zenk (2015), not the church's channel. The church's own recording of this pass is not online."
+  ],
+  "source": "youtube"
+ },
+ {
   "guid": "matt-dg-the-beatitudes-and-the-gospel-of-the-kingdom",
   "preacher": "John Piper",
   "title": "The Beatitudes and the Gospel of the Kingdom",
@@ -1055,6 +1488,54 @@
    "DG serves this file as binary/octet-stream (as with the shipped Romans pack); the bytes are MP3 (ID3 tag and MPEG frames checked)."
   ],
   "source": "desiringgod"
+ },
+ {
+  "guid": "https://ccmodesto.com?enmse_mid=1377",
+  "preacher": "Damian Kyle",
+  "title": "Recipe for a Blessed Life",
+  "scripture": "Matthew 5:1–12",
+  "ref": {
+   "startCh": 5,
+   "startV": 1,
+   "endCh": 5,
+   "endV": 12
+  },
+  "datePreached": "2007-02-18",
+  "durationSeconds": 3618,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm0970.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 14471816,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
+  "guid": "250E7815-DB72-46EB-B181-7CE69132D76F",
+  "preacher": "Damian Kyle",
+  "title": "Recipe for a Blessed Life",
+  "scripture": "Matthew 5:1–12",
+  "ref": {
+   "startCh": 5,
+   "startV": 1,
+   "endCh": 5,
+   "endV": 12
+  },
+  "datePreached": "2015-05-10",
+  "durationSeconds": 3414,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1317.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 27679224,
+  "artworkUrl": "https://www.ccmodesto.com/wp-content/uploads/2018/12/choice-passages-screen-1080-web-1000x563.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Choice Passages (Matthew)",
+  "notes": [],
+  "source": "ccmodesto"
  },
  {
   "guid": "matt-sa-121081354453",
@@ -1164,6 +1645,30 @@
    "SermonIndex only; no date given."
   ],
   "source": "sermonindex"
+ },
+ {
+  "guid": "AB4FBF9C-7D29-4922-84E0-BBF39B70F402",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 5:1–20",
+  "scripture": "Matthew 5:1–20",
+  "ref": {
+   "startCh": 5,
+   "startV": 1,
+   "endCh": 5,
+   "endV": 20
+  },
+  "datePreached": "2015-05-31",
+  "durationSeconds": 4035,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sn3338.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 32282021,
+  "artworkUrl": "https://www.ccmodesto.com/wp-content/uploads/2018/12/Matthew-Screen-1080-1000x563.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (3000 series)",
+  "notes": [],
+  "source": "ccmodesto"
  },
  {
   "guid": "55148f12e4b0179c6ec5cdf9:5de715af379f6e349512ee57:613ec773a0b3b36eceb39875",
@@ -1780,6 +2285,34 @@
   "source": "bethany"
  },
  {
+  "guid": "yt:Vo6b1rVCgfw",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 5:8–12",
+  "scripture": "Matthew 5:8–12",
+  "ref": {
+   "startCh": 5,
+   "startV": 8,
+   "endCh": 5,
+   "endV": 12
+  },
+  "datePreached": null,
+  "durationSeconds": 2780,
+  "enclosureUrl": "lofipod-yt://video/Vo6b1rVCgfw",
+  "enclosureType": "audio/mp4",
+  "enclosureLength": null,
+  "artworkUrl": "https://i.ytimg.com/vi/Vo6b1rVCgfw/hqdefault.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (2000 series)",
+  "notes": [
+   "Verse-by-verse Thru the Bible teaching; the passage is taken from the YouTube title.",
+   "Date not recorded. Probably taught in 2000, in the church's 2000-series pass through the Bible.",
+   "From a YouTube upload by Ken Zenk (2015), not the church's channel. The church's own recording of this pass is not online."
+  ],
+  "source": "youtube"
+ },
+ {
   "guid": "matt-dg-blessed-are-the-peacemakers",
   "preacher": "John Piper",
   "title": "Blessed Are the Peacemakers",
@@ -1983,6 +2516,30 @@
   "source": "desiringgod"
  },
  {
+  "guid": "https://ccmodesto.com?enmse_mid=1379",
+  "preacher": "Damian Kyle",
+  "title": "Being an Influence for God",
+  "scripture": "Matthew 5:13–16",
+  "ref": {
+   "startCh": 5,
+   "startV": 13,
+   "endCh": 5,
+   "endV": 16
+  },
+  "datePreached": "2007-02-25",
+  "durationSeconds": 2822,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm0971.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 11288221,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
   "guid": "matt-sa-31215830414",
   "preacher": "Paul Washer",
   "title": "Salt and Light to Every Generation",
@@ -2009,6 +2566,30 @@
    "YouTube copy: HeartCry V5kDKcK2vVs."
   ],
   "source": "sermonaudio"
+ },
+ {
+  "guid": "9F904796-EFDF-4C07-870F-19231E04A4A0",
+  "preacher": "Damian Kyle",
+  "title": "An Influence for God",
+  "scripture": "Matthew 5:13–16",
+  "ref": {
+   "startCh": 5,
+   "startV": 13,
+   "endCh": 5,
+   "endV": 16
+  },
+  "datePreached": "2015-05-31",
+  "durationSeconds": 3284,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1318.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 26272394,
+  "artworkUrl": "https://www.ccmodesto.com/wp-content/uploads/2018/12/choice-passages-screen-1080-web-1000x563.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Choice Passages (Matthew)",
+  "notes": [],
+  "source": "ccmodesto"
  },
  {
   "guid": "matt-apologia-podcast-cdb631bd-f671-4bc6-946b-f5ecc046880f",
@@ -2163,6 +2744,58 @@
   "source": "bethany"
  },
  {
+  "guid": "yt:6izK5KwBzow",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 5:13–16",
+  "scripture": "Matthew 5:13–16",
+  "ref": {
+   "startCh": 5,
+   "startV": 13,
+   "endCh": 5,
+   "endV": 16
+  },
+  "datePreached": null,
+  "durationSeconds": 2358,
+  "enclosureUrl": "lofipod-yt://video/6izK5KwBzow",
+  "enclosureType": "audio/mp4",
+  "enclosureLength": null,
+  "artworkUrl": "https://i.ytimg.com/vi/6izK5KwBzow/hqdefault.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (2000 series)",
+  "notes": [
+   "Verse-by-verse Thru the Bible teaching; the passage is taken from the YouTube title.",
+   "Date not recorded. Probably taught in 2000, in the church's 2000-series pass through the Bible.",
+   "From a YouTube upload by Ken Zenk (2015), not the church's channel. The church's own recording of this pass is not online."
+  ],
+  "source": "youtube"
+ },
+ {
+  "guid": "https://ccmodesto.com?enmse_mid=1369",
+  "preacher": "Damian Kyle",
+  "title": "A Higher Law",
+  "scripture": "Matthew 5:17–20",
+  "ref": {
+   "startCh": 5,
+   "startV": 17,
+   "endCh": 5,
+   "endV": 20
+  },
+  "datePreached": "2007-03-04",
+  "durationSeconds": 3184,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm0972.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 12735613,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
   "guid": "matt-sa-53091753303",
   "preacher": "Voddie Baucham",
   "title": "The Law of God in Light of the Kingdom",
@@ -2289,6 +2922,34 @@
   "source": "bethany"
  },
  {
+  "guid": "yt:iBAJKthvVQ8",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 5:17–26",
+  "scripture": "Matthew 5:17–26",
+  "ref": {
+   "startCh": 5,
+   "startV": 17,
+   "endCh": 5,
+   "endV": 26
+  },
+  "datePreached": null,
+  "durationSeconds": 3143,
+  "enclosureUrl": "lofipod-yt://video/iBAJKthvVQ8",
+  "enclosureType": "audio/mp4",
+  "enclosureLength": null,
+  "artworkUrl": "https://i.ytimg.com/vi/iBAJKthvVQ8/hqdefault.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (2000 series)",
+  "notes": [
+   "Verse-by-verse Thru the Bible teaching; the passage is taken from the YouTube title.",
+   "Date not recorded. Probably taught in 2000, in the church's 2000-series pass through the Bible.",
+   "From a YouTube upload by Ken Zenk (2015), not the church's channel. The church's own recording of this pass is not online."
+  ],
+  "source": "youtube"
+ },
+ {
   "guid": "matt-apologia-Lw90I0zCDLE",
   "preacher": "Jeff Durbin",
   "title": "Exceeding Righteousness",
@@ -2340,6 +3001,30 @@
   "source": "desiringgod"
  },
  {
+  "guid": "https://ccmodesto.com?enmse_mid=1368",
+  "preacher": "Damian Kyle",
+  "title": "Jesus' Warning Concerning Anger",
+  "scripture": "Matthew 5:21–26",
+  "ref": {
+   "startCh": 5,
+   "startV": 21,
+   "endCh": 5,
+   "endV": 26
+  },
+  "datePreached": "2007-03-11",
+  "durationSeconds": 3025,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm0973.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 12099271,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
   "guid": "https://www.bethanybiblechurch.org/file/ee122b60-8bd0-11ed-a2fe-9bf22088585a",
   "preacher": "Paul Twiss",
   "title": "A Greater Righteousness, Part 2: Don't Be Angry",
@@ -2362,6 +3047,54 @@
   "series": "The Gospel of Matthew (Bethany Sunday-morning series, 2022–2026), sermon 26 of 178",
   "notes": [],
   "source": "bethany"
+ },
+ {
+  "guid": "AF07E81F-F327-46DE-BA5D-7552B3717BB5",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 5:21–42",
+  "scripture": "Matthew 5:21–42",
+  "ref": {
+   "startCh": 5,
+   "startV": 21,
+   "endCh": 5,
+   "endV": 42
+  },
+  "datePreached": "2015-06-07",
+  "durationSeconds": 3879,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sn3339.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 31039637,
+  "artworkUrl": "https://www.ccmodesto.com/wp-content/uploads/2018/12/Matthew-Screen-1080-1000x563.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (3000 series)",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
+  "guid": "https://ccmodesto.com?enmse_mid=1370",
+  "preacher": "Damian Kyle",
+  "title": "Blessing and Protection of a Pure Heart",
+  "scripture": "Matthew 5:27–30",
+  "ref": {
+   "startCh": 5,
+   "startV": 27,
+   "endCh": 5,
+   "endV": 30
+  },
+  "datePreached": "2007-03-18",
+  "durationSeconds": 3402,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm0974.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 13609148,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
  },
  {
   "guid": "matt-sa-53091755325",
@@ -2436,6 +3169,58 @@
   "series": "The Gospel of Matthew (Bethany Sunday-morning series, 2022–2026), sermon 27 of 178",
   "notes": [],
   "source": "bethany"
+ },
+ {
+  "guid": "yt:A8CuyGk4-DM",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 5:27–48",
+  "scripture": "Matthew 5:27–48",
+  "ref": {
+   "startCh": 5,
+   "startV": 27,
+   "endCh": 5,
+   "endV": 48
+  },
+  "datePreached": null,
+  "durationSeconds": 2795,
+  "enclosureUrl": "lofipod-yt://video/A8CuyGk4-DM",
+  "enclosureType": "audio/mp4",
+  "enclosureLength": null,
+  "artworkUrl": "https://i.ytimg.com/vi/A8CuyGk4-DM/hqdefault.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (2000 series)",
+  "notes": [
+   "Verse-by-verse Thru the Bible teaching; the passage is taken from the YouTube title.",
+   "Date not recorded. Probably taught in 2000, in the church's 2000-series pass through the Bible.",
+   "From a YouTube upload by Ken Zenk (2015), not the church's channel. The church's own recording of this pass is not online."
+  ],
+  "source": "youtube"
+ },
+ {
+  "guid": "https://ccmodesto.com?enmse_mid=1372",
+  "preacher": "Damian Kyle",
+  "title": "Jesus' Teaching on Divorce",
+  "scripture": "Matthew 5:31–32",
+  "ref": {
+   "startCh": 5,
+   "startV": 31,
+   "endCh": 5,
+   "endV": 32
+  },
+  "datePreached": "2007-04-15",
+  "durationSeconds": 3585,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm0977.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 14340368,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
  },
  {
   "guid": "matt-sa-11309913170",
@@ -2538,6 +3323,30 @@
   "source": "apologia-podcast"
  },
  {
+  "guid": "https://ccmodesto.com?enmse_mid=1373",
+  "preacher": "Damian Kyle",
+  "title": "True to Our Word",
+  "scripture": "Matthew 5:33–37",
+  "ref": {
+   "startCh": 5,
+   "startV": 33,
+   "endCh": 5,
+   "endV": 37
+  },
+  "datePreached": "2007-04-22",
+  "durationSeconds": 2287,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm0978.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 9150568,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
   "guid": "https://www.bethanybiblechurch.org/file/04428f10-8bd1-11ed-a2fe-9bf22088585a",
   "preacher": "Paul Twiss",
   "title": "A Greater Righteousness, Part 5: Walk with Integrity",
@@ -2560,6 +3369,30 @@
   "series": "The Gospel of Matthew (Bethany Sunday-morning series, 2022–2026), sermon 29 of 178",
   "notes": [],
   "source": "bethany"
+ },
+ {
+  "guid": "https://ccmodesto.com?enmse_mid=1367",
+  "preacher": "Damian Kyle",
+  "title": "Living Higher Than \"Eye for Eye\"",
+  "scripture": "Matthew 5:38–42",
+  "ref": {
+   "startCh": 5,
+   "startV": 38,
+   "endCh": 5,
+   "endV": 42
+  },
+  "datePreached": "2007-05-06",
+  "durationSeconds": 2866,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm0979.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 11463137,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
  },
  {
   "guid": "https://www.bethanybiblechurch.org/file/157055f0-8bd2-11ed-a2fe-9bf22088585a",
@@ -2664,6 +3497,30 @@
   "source": "desiringgod"
  },
  {
+  "guid": "https://ccmodesto.com?enmse_mid=1359",
+  "preacher": "Damian Kyle",
+  "title": "Loving Our Enemies",
+  "scripture": "Matthew 5:43–48",
+  "ref": {
+   "startCh": 5,
+   "startV": 43,
+   "endCh": 5,
+   "endV": 48
+  },
+  "datePreached": "2007-05-13",
+  "durationSeconds": 2691,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm0980.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 10765145,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
   "guid": "yt:FrtjiUSVoCY",
   "preacher": "Jeff Durbin",
   "title": "Love Your Enemies",
@@ -2716,6 +3573,30 @@
   "source": "sermonaudio"
  },
  {
+  "guid": "A7B7B49C-6851-4146-BB1E-FC6B832FAB1A",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 5:43–6:15",
+  "scripture": "Matthew 5:43–6:15",
+  "ref": {
+   "startCh": 5,
+   "startV": 43,
+   "endCh": 6,
+   "endV": 15
+  },
+  "datePreached": "2015-06-14",
+  "durationSeconds": 2535,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sn3340.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 20284293,
+  "artworkUrl": "https://www.ccmodesto.com/wp-content/uploads/2018/12/Matthew-Screen-1080-1000x563.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (3000 series)",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
   "guid": "https://www.bethanybiblechurch.org/file/2b4971e0-8bd2-11ed-a2fe-9bf22088585a",
   "preacher": "Paul Twiss",
   "title": "A Greater Righteousness, Part 8: Be Perfect, As Your Heavenly Father is Perfect",
@@ -2738,6 +3619,30 @@
   "series": "The Gospel of Matthew (Bethany Sunday-morning series, 2022–2026), sermon 32 of 178",
   "notes": [],
   "source": "bethany"
+ },
+ {
+  "guid": "https://ccmodesto.com?enmse_mid=1360",
+  "preacher": "Damian Kyle",
+  "title": "Doing Good: Right Way, Right Reasons",
+  "scripture": "Matthew 6:1–4",
+  "ref": {
+   "startCh": 6,
+   "startV": 1,
+   "endCh": 6,
+   "endV": 4
+  },
+  "datePreached": "2007-05-20",
+  "durationSeconds": 2603,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm0981.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 10413432,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
  },
  {
   "guid": "https://www.bethanybiblechurch.org/file/40eb5130-8bd2-11ed-a2fe-9bf22088585a",
@@ -2840,6 +3745,58 @@
    "Live stream. Verses inferred from the chapters (giving, prayer and fasting in secret)."
   ],
   "source": "youtube"
+ },
+ {
+  "guid": "yt:hq7DyLBxQIU",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 6:1–18",
+  "scripture": "Matthew 6:1–18",
+  "ref": {
+   "startCh": 6,
+   "startV": 1,
+   "endCh": 6,
+   "endV": 18
+  },
+  "datePreached": null,
+  "durationSeconds": 2858,
+  "enclosureUrl": "lofipod-yt://video/hq7DyLBxQIU",
+  "enclosureType": "audio/mp4",
+  "enclosureLength": null,
+  "artworkUrl": "https://i.ytimg.com/vi/hq7DyLBxQIU/hqdefault.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (2000 series)",
+  "notes": [
+   "Verse-by-verse Thru the Bible teaching; the passage is taken from the YouTube title.",
+   "Date not recorded. Probably taught in 2000, in the church's 2000-series pass through the Bible.",
+   "From a YouTube upload by Ken Zenk (2015), not the church's channel. The church's own recording of this pass is not online."
+  ],
+  "source": "youtube"
+ },
+ {
+  "guid": "https://ccmodesto.com?enmse_mid=1361",
+  "preacher": "Damian Kyle",
+  "title": "The Do's & Don'ts of Prayer",
+  "scripture": "Matthew 6:5–8",
+  "ref": {
+   "startCh": 6,
+   "startV": 5,
+   "endCh": 6,
+   "endV": 8
+  },
+  "datePreached": "2007-05-27",
+  "durationSeconds": 3212,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm0982.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 12850970,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
  },
  {
   "guid": "yt:tI6y_beFW0c",
@@ -3159,6 +4116,30 @@
   "source": "youtube"
  },
  {
+  "guid": "B6A552AB-FF90-42AC-B10E-8A3DBB5BF4F3",
+  "preacher": "Damian Kyle",
+  "title": "In This Manner Pray",
+  "scripture": "Matthew 6:9–13",
+  "ref": {
+   "startCh": 6,
+   "startV": 9,
+   "endCh": 6,
+   "endV": 13
+  },
+  "datePreached": "2015-06-07",
+  "durationSeconds": 3073,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1319.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 24598050,
+  "artworkUrl": "https://www.ccmodesto.com/wp-content/uploads/2018/12/choice-passages-screen-1080-web-1000x563.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Choice Passages (Matthew)",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
   "guid": "matt-dg-are-we-adopted-for-us-or-for-god",
   "preacher": "John Piper",
   "title": "Are We Adopted for Us or for God?",
@@ -3212,6 +4193,30 @@
    "The MP3 file is dated 2021-02-21; DG's page date is used."
   ],
   "source": "desiringgod"
+ },
+ {
+  "guid": "https://ccmodesto.com?enmse_mid=1362",
+  "preacher": "Damian Kyle",
+  "title": "Jesus Teaches Us What to Pray",
+  "scripture": "Matthew 6:9–15",
+  "ref": {
+   "startCh": 6,
+   "startV": 9,
+   "endCh": 6,
+   "endV": 15
+  },
+  "datePreached": "2007-06-03",
+  "durationSeconds": 3098,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm0983.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 12394559,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
  },
  {
   "guid": "yt:PN0AmOEZHdg",
@@ -3317,6 +4322,30 @@
   "source": "desiringgod"
  },
  {
+  "guid": "https://ccmodesto.com?enmse_mid=1364",
+  "preacher": "Damian Kyle",
+  "title": "When We Fast",
+  "scripture": "Matthew 6:16–18",
+  "ref": {
+   "startCh": 6,
+   "startV": 16,
+   "endCh": 6,
+   "endV": 18
+  },
+  "datePreached": "2007-06-24",
+  "durationSeconds": 2477,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm0984.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 9909164,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
   "guid": "https://www.bethanybiblechurch.org/file/6fc555f0-8bd2-11ed-a2fe-9bf22088585a",
   "preacher": "Paul Twiss",
   "title": "Fasting for a Heavenly Reward",
@@ -3339,6 +4368,54 @@
   "series": "The Gospel of Matthew (Bethany Sunday-morning series, 2022–2026), sermon 36 of 178",
   "notes": [],
   "source": "bethany"
+ },
+ {
+  "guid": "90AABF59-38B2-4BFB-9E0F-D039624EED24",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 6:16–7:29",
+  "scripture": "Matthew 6:16–7:29",
+  "ref": {
+   "startCh": 6,
+   "startV": 16,
+   "endCh": 7,
+   "endV": 29
+  },
+  "datePreached": "2015-06-21",
+  "durationSeconds": 4032,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sn3341.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 32259242,
+  "artworkUrl": "https://www.ccmodesto.com/wp-content/uploads/2018/12/Matthew-Screen-1080-1000x563.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (3000 series)",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
+  "guid": "https://ccmodesto.com?enmse_mid=1363",
+  "preacher": "Damian Kyle",
+  "title": "Lay Up Treasures in Heaven",
+  "scripture": "Matthew 6:19–21",
+  "ref": {
+   "startCh": 6,
+   "startV": 19,
+   "endCh": 6,
+   "endV": 21
+  },
+  "datePreached": "2007-07-01",
+  "durationSeconds": 3351,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm0985.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 13403094,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
  },
  {
   "guid": "yt:SX-Go7wIF0k",
@@ -3496,6 +4573,58 @@
   "source": "youtube"
  },
  {
+  "guid": "yt:gnef4dBydy4",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 6:19–34",
+  "scripture": "Matthew 6:19–34",
+  "ref": {
+   "startCh": 6,
+   "startV": 19,
+   "endCh": 6,
+   "endV": 34
+  },
+  "datePreached": null,
+  "durationSeconds": 3123,
+  "enclosureUrl": "lofipod-yt://video/gnef4dBydy4",
+  "enclosureType": "audio/mp4",
+  "enclosureLength": null,
+  "artworkUrl": "https://i.ytimg.com/vi/gnef4dBydy4/hqdefault.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (2000 series)",
+  "notes": [
+   "Verse-by-verse Thru the Bible teaching; the passage is taken from the YouTube title.",
+   "Date not recorded. Probably taught in 2000, in the church's 2000-series pass through the Bible.",
+   "From a YouTube upload by Ken Zenk (2015), not the church's channel. The church's own recording of this pass is not online."
+  ],
+  "source": "youtube"
+ },
+ {
+  "guid": "https://ccmodesto.com?enmse_mid=1365",
+  "preacher": "Damian Kyle",
+  "title": "God or Mammon",
+  "scripture": "Matthew 6:22–24",
+  "ref": {
+   "startCh": 6,
+   "startV": 22,
+   "endCh": 6,
+   "endV": 24
+  },
+  "datePreached": "2007-07-08",
+  "durationSeconds": 2909,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm0986.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 11637426,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
   "guid": "matt-dg-do-not-be-anxious-about-your-life",
   "preacher": "John Piper",
   "title": "Do Not Be Anxious About Your Life",
@@ -3548,6 +4677,30 @@
    "DG serves this file as binary/octet-stream (as with the shipped Romans pack); the bytes are MP3 (ID3 tag and MPEG frames checked)."
   ],
   "source": "desiringgod"
+ },
+ {
+  "guid": "https://ccmodesto.com?enmse_mid=1366",
+  "preacher": "Damian Kyle",
+  "title": "No Need to Worry",
+  "scripture": "Matthew 6:25–34",
+  "ref": {
+   "startCh": 6,
+   "startV": 25,
+   "endCh": 6,
+   "endV": 34
+  },
+  "datePreached": "2007-07-15",
+  "durationSeconds": 2860,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm0987.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 11442030,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
  },
  {
   "guid": "https://www.bethanybiblechurch.org/file/f3c72b70-8bd3-11ed-a2fe-9bf22088585a",
@@ -3678,6 +4831,30 @@
   "source": "desiringgod"
  },
  {
+  "guid": "https://ccmodesto.com?enmse_mid=1358",
+  "preacher": "Damian Kyle",
+  "title": "Judging Specks While Ignoring Planks",
+  "scripture": "Matthew 7:1–6",
+  "ref": {
+   "startCh": 7,
+   "startV": 1,
+   "endCh": 7,
+   "endV": 6
+  },
+  "datePreached": "2007-07-22",
+  "durationSeconds": 3141,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm0988.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 12564459,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
   "guid": "https://www.bethanybiblechurch.org/file/26c757c0-8f99-11ed-99a8-3b668e504892",
   "preacher": "Paul Twiss",
   "title": "Specks, Planks and Judging Rightly",
@@ -3700,6 +4877,58 @@
   "series": "The Gospel of Matthew (Bethany Sunday-morning series, 2022–2026), sermon 39 of 178",
   "notes": [],
   "source": "bethany"
+ },
+ {
+  "guid": "yt:xnZWuEkQM3Y",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 7",
+  "scripture": "Matthew 7",
+  "ref": {
+   "startCh": 7,
+   "startV": 1,
+   "endCh": 7,
+   "endV": 29
+  },
+  "datePreached": null,
+  "durationSeconds": 2604,
+  "enclosureUrl": "lofipod-yt://video/xnZWuEkQM3Y",
+  "enclosureType": "audio/mp4",
+  "enclosureLength": null,
+  "artworkUrl": "https://i.ytimg.com/vi/xnZWuEkQM3Y/hqdefault.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (2000 series)",
+  "notes": [
+   "Verse-by-verse Thru the Bible teaching; the passage is taken from the YouTube title.",
+   "Date not recorded. Probably taught in 2000, in the church's 2000-series pass through the Bible.",
+   "From a YouTube upload by Ken Zenk (2015), not the church's channel. The church's own recording of this pass is not online."
+  ],
+  "source": "youtube"
+ },
+ {
+  "guid": "https://ccmodesto.com?enmse_mid=1357",
+  "preacher": "Damian Kyle",
+  "title": "A Great Confidence in Prayer",
+  "scripture": "Matthew 7:7–11",
+  "ref": {
+   "startCh": 7,
+   "startV": 7,
+   "endCh": 7,
+   "endV": 11
+  },
+  "datePreached": "2007-07-29",
+  "durationSeconds": 3033,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm0989.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 12133961,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
  },
  {
   "guid": "https://www.bethanybiblechurch.org/file/670543c0-951a-11ed-8976-552f71130548",
@@ -3802,6 +5031,30 @@
    "Jesus died for sinners. And that group includes those who have had or committed abortions."
   ],
   "source": "desiringgod"
+ },
+ {
+  "guid": "https://ccmodesto.com?enmse_mid=1348",
+  "preacher": "Damian Kyle",
+  "title": "The Golden Rule",
+  "scripture": "Matthew 7:12",
+  "ref": {
+   "startCh": 7,
+   "startV": 12,
+   "endCh": 7,
+   "endV": 12
+  },
+  "datePreached": "2007-08-05",
+  "durationSeconds": 2709,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm0990.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 10837661,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
  },
  {
   "guid": "https://www.bethanybiblechurch.org/file/1d0b26d0-9a98-11ed-854a-838794d48a89",
@@ -3933,6 +5186,30 @@
   "source": "sermonaudio"
  },
  {
+  "guid": "https://ccmodesto.com?enmse_mid=1349",
+  "preacher": "Damian Kyle",
+  "title": "Narrow But True",
+  "scripture": "Matthew 7:13–14",
+  "ref": {
+   "startCh": 7,
+   "startV": 13,
+   "endCh": 7,
+   "endV": 14
+  },
+  "datePreached": "2007-08-12",
+  "durationSeconds": 3358,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm0991.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 13433605,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
   "guid": "matt-sa-123081222590",
   "preacher": "Paul Washer",
   "title": "The Cost of Discipleship (Faith Bible Church)",
@@ -3982,6 +5259,32 @@
   "series": "The Sermon on the Mount (Grace Family Baptist Church, 2009)",
   "notes": [],
   "source": "sermonaudio"
+ },
+ {
+  "guid": "EF122B25-27C9-48E1-93AE-C612C52029F6",
+  "preacher": "Damian Kyle",
+  "title": "Narrow But True",
+  "scripture": "Matthew 7:13–14",
+  "ref": {
+   "startCh": 7,
+   "startV": 13,
+   "endCh": 7,
+   "endV": 14
+  },
+  "datePreached": "2015-06-14",
+  "durationSeconds": 3189,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1320.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 25510873,
+  "artworkUrl": "https://www.ccmodesto.com/wp-content/uploads/2018/12/choice-passages-screen-1080-web-1000x563.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Choice Passages (Matthew)",
+  "notes": [
+   "The MP3 tag gives the text as Matthew 7:12–14."
+  ],
+  "source": "ccmodesto"
  },
  {
   "guid": "yt:W6NkN9l5q_8",
@@ -4298,6 +5601,30 @@
   "source": "sermonindex"
  },
  {
+  "guid": "https://ccmodesto.com?enmse_mid=1350",
+  "preacher": "Damian Kyle",
+  "title": "Beware of False Prophets",
+  "scripture": "Matthew 7:15–20",
+  "ref": {
+   "startCh": 7,
+   "startV": 15,
+   "endCh": 7,
+   "endV": 20
+  },
+  "datePreached": "2007-08-19",
+  "durationSeconds": 2911,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm0992.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 11645576,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
   "guid": "matt-sa-112091641129",
   "preacher": "Voddie Baucham",
   "title": "Beware False Prophets",
@@ -4399,6 +5726,30 @@
   "source": "sermonaudio"
  },
  {
+  "guid": "https://ccmodesto.com?enmse_mid=1354",
+  "preacher": "Damian Kyle",
+  "title": "The Danger of Self-Deception",
+  "scripture": "Matthew 7:21–23",
+  "ref": {
+   "startCh": 7,
+   "startV": 21,
+   "endCh": 7,
+   "endV": 23
+  },
+  "datePreached": "2007-08-26",
+  "durationSeconds": 3247,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm0993.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 12990777,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
   "guid": "matt-sa-1020241737181696",
   "preacher": "Paul Washer",
   "title": "Matthew 7:21-23",
@@ -4477,6 +5828,30 @@
   "source": "sermonaudio"
  },
  {
+  "guid": "073B7675-F919-4D90-931B-68BFB20FECDC",
+  "preacher": "Damian Kyle",
+  "title": "Living Rock-Solid",
+  "scripture": "Matthew 7:24–27",
+  "ref": {
+   "startCh": 7,
+   "startV": 24,
+   "endCh": 7,
+   "endV": 27
+  },
+  "datePreached": "2015-06-21",
+  "durationSeconds": 3089,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1321.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 24710272,
+  "artworkUrl": "https://www.ccmodesto.com/wp-content/uploads/2018/12/choice-passages-screen-1080-web-1000x563.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Choice Passages (Matthew)",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
   "guid": "https://www.bethanybiblechurch.org/file/63f1af40-ab20-11ed-8649-d35c4b29712f",
   "preacher": "Paul Twiss",
   "title": "You are Building, The Storm is Coming",
@@ -4499,6 +5874,30 @@
   "series": "The Gospel of Matthew (Bethany Sunday-morning series, 2022–2026), sermon 44 of 178",
   "notes": [],
   "source": "bethany"
+ },
+ {
+  "guid": "https://ccmodesto.com?enmse_mid=1355",
+  "preacher": "Damian Kyle",
+  "title": "Wise and Foolish Builders",
+  "scripture": "Matthew 7:24–29",
+  "ref": {
+   "startCh": 7,
+   "startV": 24,
+   "endCh": 7,
+   "endV": 29
+  },
+  "datePreached": "2007-09-02",
+  "durationSeconds": 3074,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm0994.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 12298637,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
  },
  {
   "guid": "matt-sa-112091810166",
@@ -4601,6 +6000,58 @@
    "Live stream. The description says Matthew 8. Verses inferred."
   ],
   "source": "youtube"
+ },
+ {
+  "guid": "yt:-d6mC9RwXUI",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 8",
+  "scripture": "Matthew 8",
+  "ref": {
+   "startCh": 8,
+   "startV": 1,
+   "endCh": 8,
+   "endV": 34
+  },
+  "datePreached": null,
+  "durationSeconds": 2674,
+  "enclosureUrl": "lofipod-yt://video/-d6mC9RwXUI",
+  "enclosureType": "audio/mp4",
+  "enclosureLength": null,
+  "artworkUrl": "https://i.ytimg.com/vi/-d6mC9RwXUI/hqdefault.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (2000 series)",
+  "notes": [
+   "Verse-by-verse Thru the Bible teaching; the passage is taken from the YouTube title.",
+   "Date not recorded. Probably taught in 2000, in the church's 2000-series pass through the Bible.",
+   "From a YouTube upload by Ken Zenk (2015), not the church's channel. The church's own recording of this pass is not online."
+  ],
+  "source": "youtube"
+ },
+ {
+  "guid": "60E1AD3E-D357-4D33-9766-BA0D47ED96E1",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 8:1–9:17",
+  "scripture": "Matthew 8:1–9:17",
+  "ref": {
+   "startCh": 8,
+   "startV": 1,
+   "endCh": 9,
+   "endV": 17
+  },
+  "datePreached": "2015-07-12",
+  "durationSeconds": 3243,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sn3342.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 26261319,
+  "artworkUrl": "https://www.ccmodesto.com/wp-content/uploads/2018/12/Matthew-Screen-1080-1000x563.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (3000 series)",
+  "notes": [],
+  "source": "ccmodesto"
  },
  {
   "guid": "https://www.bethanybiblechurch.org/file/2936cb30-b627-11ed-8531-aded55f5bf9a",
@@ -4871,6 +6322,34 @@
   "source": "bethany"
  },
  {
+  "guid": "yt:8tlGtt1TtrE",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 9",
+  "scripture": "Matthew 9",
+  "ref": {
+   "startCh": 9,
+   "startV": 1,
+   "endCh": 9,
+   "endV": 38
+  },
+  "datePreached": null,
+  "durationSeconds": 3972,
+  "enclosureUrl": "lofipod-yt://video/8tlGtt1TtrE",
+  "enclosureType": "audio/mp4",
+  "enclosureLength": null,
+  "artworkUrl": "https://i.ytimg.com/vi/8tlGtt1TtrE/hqdefault.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (2000 series)",
+  "notes": [
+   "Verse-by-verse Thru the Bible teaching; the passage is taken from the YouTube title.",
+   "Date not recorded. Probably taught in 2000, in the church's 2000-series pass through the Bible.",
+   "From a YouTube upload by Ken Zenk (2015), not the church's channel. The church's own recording of this pass is not online."
+  ],
+  "source": "youtube"
+ },
+ {
   "guid": "matt-mlj-5335",
   "preacher": "Martyn Lloyd-Jones",
   "title": "The Call of Christ",
@@ -4921,6 +6400,30 @@
    "Sermon 2 of 5 on Matthew 9:1–17 preached on consecutive Sundays, 1962-01-14 to 1962-02-11."
   ],
   "source": "mljtrust"
+ },
+ {
+  "guid": "ABAF93EC-D862-4C2A-B387-409A2588B241",
+  "preacher": "Damian Kyle",
+  "title": "The Friend of Sinners",
+  "scripture": "Matthew 9:9–13",
+  "ref": {
+   "startCh": 9,
+   "startV": 9,
+   "endCh": 9,
+   "endV": 13
+  },
+  "datePreached": "2015-07-12",
+  "durationSeconds": 2857,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1323.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 22858295,
+  "artworkUrl": "https://www.ccmodesto.com/wp-content/uploads/2018/12/choice-passages-screen-1080-web-1000x563.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Choice Passages (Matthew)",
+  "notes": [],
+  "source": "ccmodesto"
  },
  {
   "guid": "https://www.bethanybiblechurch.org/file/f3807c90-ed1a-11ed-9b1b-c91ada2663c2",
@@ -5076,6 +6579,32 @@
   "source": "bethany"
  },
  {
+  "guid": "54416E55-9B04-4C70-A873-44BE8003AC2C",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 9:18–10:6",
+  "scripture": "Matthew 9:18–10:6",
+  "ref": {
+   "startCh": 9,
+   "startV": 18,
+   "endCh": 10,
+   "endV": 6
+  },
+  "datePreached": "2016-02-07",
+  "durationSeconds": 3519,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sn3343.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 28155092,
+  "artworkUrl": "https://www.ccmodesto.com/wp-content/uploads/2018/12/Matthew-Screen-1080-1000x563.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (3000 series)",
+  "notes": [
+   "The church site lists this teaching as Matthew 9:18–38; the Sunday Evening feed and the audio file's own tag both give Matthew 9:18–10:6."
+  ],
+  "source": "ccmodesto"
+ },
+ {
   "guid": "https://www.bethanybiblechurch.org/file/42671210-fd9c-11ed-8d12-abaec974e9ac",
   "preacher": "Paul Twiss",
   "title": "Seeing the Merciful Son of David",
@@ -5175,6 +6704,30 @@
   "source": "bethany"
  },
  {
+  "guid": "https://ccmodesto.com?enmse_mid=1339",
+  "preacher": "Damian Kyle",
+  "title": "Laborers for the Harvest, Part 1",
+  "scripture": "Matthew 9:35–10:13",
+  "ref": {
+   "startCh": 9,
+   "startV": 35,
+   "endCh": 10,
+   "endV": 13
+  },
+  "datePreached": "2008-01-20",
+  "durationSeconds": 2903,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1011.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 11612766,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
   "guid": "matt-mlj-5340",
   "preacher": "Martyn Lloyd-Jones",
   "title": "Sheep Without a Shepherd",
@@ -5223,6 +6776,32 @@
   "source": "bethany"
  },
  {
+  "guid": "DE0DF8E6-E99B-49A3-86C9-A68AD69C0904",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 10:1–42",
+  "scripture": "Matthew 10:1–42",
+  "ref": {
+   "startCh": 10,
+   "startV": 1,
+   "endCh": 10,
+   "endV": 42
+  },
+  "datePreached": "2016-02-21",
+  "durationSeconds": 3849,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sn3344.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 30737870,
+  "artworkUrl": "https://www.ccmodesto.com/wp-content/uploads/2018/12/Matthew-Screen-1080-1000x563.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (3000 series)",
+  "notes": [
+   "The MP3 tag gives the text as Matthew 10:7–42."
+  ],
+  "source": "ccmodesto"
+ },
+ {
   "guid": "matt-apologia-48mI96wle94",
   "preacher": "Jeff Durbin",
   "title": "Eschatology Matters",
@@ -5247,6 +6826,34 @@
   "source": "apologia-podcast"
  },
  {
+  "guid": "yt:1Z8zUlW-SVQ",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 10",
+  "scripture": "Matthew 10",
+  "ref": {
+   "startCh": 10,
+   "startV": 1,
+   "endCh": 10,
+   "endV": 42
+  },
+  "datePreached": null,
+  "durationSeconds": 2411,
+  "enclosureUrl": "lofipod-yt://video/1Z8zUlW-SVQ",
+  "enclosureType": "audio/mp4",
+  "enclosureLength": null,
+  "artworkUrl": "https://i.ytimg.com/vi/1Z8zUlW-SVQ/hqdefault.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (2000 series)",
+  "notes": [
+   "Verse-by-verse Thru the Bible teaching; the passage is taken from the YouTube title.",
+   "Date not recorded. Probably taught in 2000, in the church's 2000-series pass through the Bible.",
+   "From a YouTube upload by Ken Zenk (2015), not the church's channel. The church's own recording of this pass is not online."
+  ],
+  "source": "youtube"
+ },
+ {
   "guid": "https://www.bethanybiblechurch.org/file/df6897a0-1917-11ee-9ff8-7d2c12ffa07d",
   "preacher": "Paul Twiss",
   "title": "A Roadmap For Ministry? Part 1",
@@ -5269,6 +6876,30 @@
   "series": "The Gospel of Matthew (Bethany Sunday-morning series, 2022–2026), sermon 59 of 178",
   "notes": [],
   "source": "bethany"
+ },
+ {
+  "guid": "https://ccmodesto.com?enmse_mid=1334",
+  "preacher": "Damian Kyle",
+  "title": "Laborers for the Harvest, Part 2",
+  "scripture": "Matthew 10:14–11:1",
+  "ref": {
+   "startCh": 10,
+   "startV": 14,
+   "endCh": 11,
+   "endV": 1
+  },
+  "datePreached": "2008-01-27",
+  "durationSeconds": 3566,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1012.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 14264090,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
  },
  {
   "guid": "https://www.bethanybiblechurch.org/file/f7c4b370-2424-11ee-a6e5-79f39670314d",
@@ -5533,6 +7164,30 @@
   "source": "bethany"
  },
  {
+  "guid": "378BE4CB-FADD-44DA-A045-32FA80EB425F",
+  "preacher": "Damian Kyle",
+  "title": "Jesus' Answer to a Crisis of Faith",
+  "scripture": "Matthew 11:1–6",
+  "ref": {
+   "startCh": 11,
+   "startV": 1,
+   "endCh": 11,
+   "endV": 6
+  },
+  "datePreached": "2015-07-26",
+  "durationSeconds": 3155,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1324.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 25242334,
+  "artworkUrl": "https://www.ccmodesto.com/wp-content/uploads/2018/12/choice-passages-screen-1080-web-1000x563.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Choice Passages (Matthew)",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
   "guid": "https://www.bethanybiblechurch.org/file/07397850-3a22-11ee-a8e4-45ec11ecba63",
   "preacher": "Paul Twiss",
   "title": "Disappointed with Jesus",
@@ -5579,6 +7234,58 @@
   "series": "The Kingdom of God: An Exposition of the Gospel According to Matthew",
   "notes": [],
   "source": "apologia-podcast"
+ },
+ {
+  "guid": "104DB345-5796-4BBE-9F29-623807E64492",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 11:1–30",
+  "scripture": "Matthew 11:1–30",
+  "ref": {
+   "startCh": 11,
+   "startV": 1,
+   "endCh": 11,
+   "endV": 30
+  },
+  "datePreached": "2016-02-28",
+  "durationSeconds": 3768,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sn3345.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 30338510,
+  "artworkUrl": "https://www.ccmodesto.com/wp-content/uploads/2018/12/Matthew-Screen-1080-1000x563.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (3000 series)",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
+  "guid": "yt:riNPe9VsQW8",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 11",
+  "scripture": "Matthew 11",
+  "ref": {
+   "startCh": 11,
+   "startV": 1,
+   "endCh": 11,
+   "endV": 30
+  },
+  "datePreached": null,
+  "durationSeconds": 3129,
+  "enclosureUrl": "lofipod-yt://video/riNPe9VsQW8",
+  "enclosureType": "audio/mp4",
+  "enclosureLength": null,
+  "artworkUrl": "https://i.ytimg.com/vi/riNPe9VsQW8/hqdefault.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (2000 series)",
+  "notes": [
+   "Verse-by-verse Thru the Bible teaching; the passage is taken from the YouTube title.",
+   "Date not recorded. Probably taught in 2000, in the church's 2000-series pass through the Bible.",
+   "From a YouTube upload by Ken Zenk (2015), not the church's channel. The church's own recording of this pass is not online."
+  ],
+  "source": "youtube"
  },
  {
   "guid": "matt-mlj-5341",
@@ -5675,6 +7382,30 @@
   "series": "The Gospel of Matthew (Bethany Sunday-morning series, 2022–2026), sermon 67 of 178",
   "notes": [],
   "source": "bethany"
+ },
+ {
+  "guid": "https://ccmodesto.com?enmse_mid=1344",
+  "preacher": "Damian Kyle",
+  "title": "Greater Privileges Mean Greater Responsibilities",
+  "scripture": "Matthew 11:20–27",
+  "ref": {
+   "startCh": 11,
+   "startV": 20,
+   "endCh": 11,
+   "endV": 27
+  },
+  "datePreached": "2007-10-21",
+  "durationSeconds": 2779,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm0999.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 11118738,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
  },
  {
   "guid": "matt-apologia-l_XFdlOhTJg",
@@ -5854,6 +7585,54 @@
   "source": "youtube"
  },
  {
+  "guid": "https://ccmodesto.com?enmse_mid=1346",
+  "preacher": "Damian Kyle",
+  "title": "Rest for Your Soul",
+  "scripture": "Matthew 11:28–30",
+  "ref": {
+   "startCh": 11,
+   "startV": 28,
+   "endCh": 11,
+   "endV": 30
+  },
+  "datePreached": "2007-10-28",
+  "durationSeconds": 2554,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1000.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 10217409,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
+  "guid": "69AD7754-D56E-41E5-A647-1FC7D707C35B",
+  "preacher": "Damian Kyle",
+  "title": "Rest for Our Souls",
+  "scripture": "Matthew 11:28–30",
+  "ref": {
+   "startCh": 11,
+   "startV": 28,
+   "endCh": 11,
+   "endV": 30
+  },
+  "datePreached": "2015-08-02",
+  "durationSeconds": 3004,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1325.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 23779686,
+  "artworkUrl": "https://www.ccmodesto.com/wp-content/uploads/2018/12/choice-passages-screen-1080-web-1000x563.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Choice Passages (Matthew)",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
   "guid": "https://www.bethanybiblechurch.org/file/67526810-55a6-11ee-9a8c-17b937b3d2e4",
   "preacher": "Paul Twiss",
   "title": "His Burden is Light, Part 2",
@@ -5956,6 +7735,30 @@
   "source": "gracechurch"
  },
  {
+  "guid": "https://ccmodesto.com?enmse_mid=1381",
+  "preacher": "Damian Kyle",
+  "title": "Conflict Over the Sabbath",
+  "scripture": "Matthew 12:1–8",
+  "ref": {
+   "startCh": 12,
+   "startV": 1,
+   "endCh": 12,
+   "endV": 8
+  },
+  "datePreached": "2007-01-21",
+  "durationSeconds": 2739,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm0967.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 10956361,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
   "guid": "https://www.bethanybiblechurch.org/file/f6638a60-5b1a-11ee-9a6b-791c7d32fb4f",
   "preacher": "Paul Twiss",
   "title": "The Burden of Legalism",
@@ -5978,6 +7781,58 @@
   "series": "The Gospel of Matthew (Bethany Sunday-morning series, 2022–2026), sermon 70 of 178",
   "notes": [],
   "source": "bethany"
+ },
+ {
+  "guid": "4505E9DC-D4A1-426F-B17B-0DE90237BA82",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 12:1–50",
+  "scripture": "Matthew 12:1–50",
+  "ref": {
+   "startCh": 12,
+   "startV": 1,
+   "endCh": 12,
+   "endV": 50
+  },
+  "datePreached": "2016-03-20",
+  "durationSeconds": 3978,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sn3346.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 31836058,
+  "artworkUrl": "https://www.ccmodesto.com/wp-content/uploads/2018/12/Matthew-Screen-1080-1000x563.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (3000 series)",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
+  "guid": "yt:0IhazBtT-ag",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 12",
+  "scripture": "Matthew 12",
+  "ref": {
+   "startCh": 12,
+   "startV": 1,
+   "endCh": 12,
+   "endV": 50
+  },
+  "datePreached": null,
+  "durationSeconds": 3374,
+  "enclosureUrl": "lofipod-yt://video/0IhazBtT-ag",
+  "enclosureType": "audio/mp4",
+  "enclosureLength": null,
+  "artworkUrl": "https://i.ytimg.com/vi/0IhazBtT-ag/hqdefault.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (2000 series)",
+  "notes": [
+   "Verse-by-verse Thru the Bible teaching; the passage is taken from the YouTube title.",
+   "Date not recorded. Probably taught in 2000, in the church's 2000-series pass through the Bible.",
+   "From a YouTube upload by Ken Zenk (2015), not the church's channel. The church's own recording of this pass is not online."
+  ],
+  "source": "youtube"
  },
  {
   "guid": "https://www.bethanybiblechurch.org/file/d8dd4040-609b-11ee-b8ae-116a526c744a",
@@ -6132,6 +7987,30 @@
   "source": "bethany"
  },
  {
+  "guid": "https://ccmodesto.com?enmse_mid=1347",
+  "preacher": "Damian Kyle",
+  "title": "The Blasphemy of the Holy Spirit",
+  "scripture": "Matthew 12:22–37",
+  "ref": {
+   "startCh": 12,
+   "startV": 22,
+   "endCh": 12,
+   "endV": 37
+  },
+  "datePreached": "2007-11-11",
+  "durationSeconds": 2573,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1002.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 10292433,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
   "guid": "yt:i03DAzHyUNg",
   "preacher": "Jeff Durbin",
   "title": "Anger and the Heart",
@@ -6205,6 +8084,30 @@
   "series": "The Gospel of Matthew (Bethany Sunday-morning series, 2022–2026), sermon 75 of 178",
   "notes": [],
   "source": "bethany"
+ },
+ {
+  "guid": "https://ccmodesto.com?enmse_mid=1335",
+  "preacher": "Damian Kyle",
+  "title": "Resurrection, Jesus' Chosen Sign for Faith",
+  "scripture": "Matthew 12:38–45",
+  "ref": {
+   "startCh": 12,
+   "startV": 38,
+   "endCh": 12,
+   "endV": 45
+  },
+  "datePreached": "2007-11-18",
+  "durationSeconds": 2524,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1003.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 10096828,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
  },
  {
   "guid": "matt-apologia-o4u64_6G0D0",
@@ -6303,6 +8206,30 @@
   "source": "bethany"
  },
  {
+  "guid": "https://ccmodesto.com?enmse_mid=1341",
+  "preacher": "Damian Kyle",
+  "title": "Soils and Hearts",
+  "scripture": "Matthew 13:1–23",
+  "ref": {
+   "startCh": 13,
+   "startV": 1,
+   "endCh": 13,
+   "endV": 23
+  },
+  "datePreached": "2007-12-02",
+  "durationSeconds": 3162,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1004.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 12650141,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
   "guid": "matt-apologia-RnQv6WKIFeY",
   "preacher": "Jeff Durbin",
   "title": "Parable of the Seeds and Soils",
@@ -6325,6 +8252,62 @@
   "series": "The Kingdom of God: An Exposition of the Gospel According to Matthew",
   "notes": [],
   "source": "apologia-podcast"
+ },
+ {
+  "guid": "489D529A-8609-4459-B4DD-219B7B491099",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 13:1–30, 36–43",
+  "scripture": "Matthew 13:1–30, 36–43",
+  "ref": {
+   "startCh": 13,
+   "startV": 1,
+   "endCh": 13,
+   "endV": 43
+  },
+  "datePreached": "2016-04-17",
+  "durationSeconds": 3330,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sn3347.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 26612613,
+  "artworkUrl": "https://www.ccmodesto.com/wp-content/uploads/2018/12/Matthew-Screen-1080-1000x563.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (3000 series)",
+  "notes": [
+   "The church site lists Matthew 13:1–30, 35–43; the Sunday Evening feed gives 13:1–30, 36–43, which pairs with the next teaching (13:31–35, 44–58).",
+   "Split passage (Matthew 13:1–30, 36–43); listed from its first to its last verse.",
+   "The audio file's own tag gives Matthew 13:1–30."
+  ],
+  "source": "ccmodesto"
+ },
+ {
+  "guid": "yt:SJzzrIWPwek",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 13",
+  "scripture": "Matthew 13",
+  "ref": {
+   "startCh": 13,
+   "startV": 1,
+   "endCh": 13,
+   "endV": 58
+  },
+  "datePreached": null,
+  "durationSeconds": 2643,
+  "enclosureUrl": "lofipod-yt://video/SJzzrIWPwek",
+  "enclosureType": "audio/mp4",
+  "enclosureLength": null,
+  "artworkUrl": "https://i.ytimg.com/vi/SJzzrIWPwek/hqdefault.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (2000 series)",
+  "notes": [
+   "Verse-by-verse Thru the Bible teaching; the passage is taken from the YouTube title.",
+   "Date not recorded. Probably taught in 2000, in the church's 2000-series pass through the Bible.",
+   "From a YouTube upload by Ken Zenk (2015), not the church's channel. The church's own recording of this pass is not online."
+  ],
+  "source": "youtube"
  },
  {
   "guid": "https://www.bethanybiblechurch.org/file/4b546d10-ada4-11ee-ae4b-1da29ddd8494",
@@ -6399,6 +8382,30 @@
   "source": "bethany"
  },
  {
+  "guid": "https://ccmodesto.com?enmse_mid=1342",
+  "preacher": "Damian Kyle",
+  "title": "Satan's Opposition to the Kingdom of Heaven",
+  "scripture": "Matthew 13:24–43",
+  "ref": {
+   "startCh": 13,
+   "startV": 24,
+   "endCh": 13,
+   "endV": 43
+  },
+  "datePreached": "2007-12-09",
+  "durationSeconds": 3257,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1005.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 13027349,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
   "guid": "matt-apologia-xu8d77MLvVA",
   "preacher": "Jeff Durbin",
   "title": "The Gospel Will Win in History",
@@ -6447,6 +8454,33 @@
   "series": "The Gospel of Matthew (Bethany Sunday-morning series, 2022–2026), sermon 82 of 178",
   "notes": [],
   "source": "bethany"
+ },
+ {
+  "guid": "7A1A7943-D9DD-4F9A-AD52-5C49E3B5EDC0",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 13:31–35, 44–58",
+  "scripture": "Matthew 13:31–35, 44–58",
+  "ref": {
+   "startCh": 13,
+   "startV": 31,
+   "endCh": 13,
+   "endV": 58
+  },
+  "datePreached": "2016-04-24",
+  "durationSeconds": 3520,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sn3348.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 28093861,
+  "artworkUrl": "https://www.ccmodesto.com/wp-content/uploads/2018/12/Matthew-Screen-1080-1000x563.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (3000 series)",
+  "notes": [
+   "The church site lists Matthew 13:31–58; the Sunday Evening feed gives 13:31–35, 44–58, since the previous teaching covered 13:36–43.",
+   "Split passage (Matthew 13:31–35, 44–58); listed from its first to its last verse."
+  ],
+  "source": "ccmodesto"
  },
  {
   "guid": "yt:jsrgd_Uq1ME",
@@ -6652,6 +8686,30 @@
   "source": "bethany"
  },
  {
+  "guid": "https://ccmodesto.com?enmse_mid=1343",
+  "preacher": "Damian Kyle",
+  "title": "Parables That Bring Needed Perspective",
+  "scripture": "Matthew 13:44–58",
+  "ref": {
+   "startCh": 13,
+   "startV": 44,
+   "endCh": 13,
+   "endV": 58
+  },
+  "datePreached": "2007-12-16",
+  "durationSeconds": 3024,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1006.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 12095509,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
   "guid": "https://www.bethanybiblechurch.org/file/676f13d0-d9a8-11ee-a0d5-396fdf8e7ddb",
   "preacher": "Paul Twiss",
   "title": "Living Like a Fish?",
@@ -6801,6 +8859,82 @@
   "source": "bethany"
  },
  {
+  "guid": "CE834D90-F801-434D-A40D-0C6BAB776DCC",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 14",
+  "scripture": "Matthew 14",
+  "ref": {
+   "startCh": 14,
+   "startV": 1,
+   "endCh": 14,
+   "endV": 36
+  },
+  "datePreached": "2016-05-01",
+  "durationSeconds": 3501,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sn3349.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 27956979,
+  "artworkUrl": "https://www.ccmodesto.com/wp-content/uploads/2018/12/Matthew-Screen-1080-1000x563.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (3000 series)",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
+  "guid": "yt:KeFgRWHmytg",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 14–15",
+  "scripture": "Matthew 14–15",
+  "ref": {
+   "startCh": 14,
+   "startV": 1,
+   "endCh": 15,
+   "endV": 39
+  },
+  "datePreached": null,
+  "durationSeconds": 3140,
+  "enclosureUrl": "lofipod-yt://video/KeFgRWHmytg",
+  "enclosureType": "audio/mp4",
+  "enclosureLength": null,
+  "artworkUrl": "https://i.ytimg.com/vi/KeFgRWHmytg/hqdefault.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (2000 series)",
+  "notes": [
+   "Verse-by-verse Thru the Bible teaching; the passage is taken from the YouTube title.",
+   "Date not recorded. Probably taught in 2000, in the church's 2000-series pass through the Bible.",
+   "From a YouTube upload by Ken Zenk (2015), not the church's channel. The church's own recording of this pass is not online."
+  ],
+  "source": "youtube"
+ },
+ {
+  "guid": "https://ccmodesto.com?enmse_mid=1330",
+  "preacher": "Damian Kyle",
+  "title": "How Little Becomes Much",
+  "scripture": "Matthew 14:13–21",
+  "ref": {
+   "startCh": 14,
+   "startV": 13,
+   "endCh": 14,
+   "endV": 21
+  },
+  "datePreached": "2008-02-17",
+  "durationSeconds": 2676,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1014.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 10703496,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
   "guid": "matt-apologia-WeE-h0H5Bbg",
   "preacher": "Jeff Durbin",
   "title": "A Fishy Sermon",
@@ -6903,6 +9037,30 @@
   "source": "mljtrust"
  },
  {
+  "guid": "https://ccmodesto.com?enmse_mid=1329",
+  "preacher": "Damian Kyle",
+  "title": "How to Handle the Storms in Life",
+  "scripture": "Matthew 14:22–34",
+  "ref": {
+   "startCh": 14,
+   "startV": 22,
+   "endCh": 14,
+   "endV": 34
+  },
+  "datePreached": "2008-02-24",
+  "durationSeconds": 3071,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1015.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 12286725,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
   "guid": "https://www.bethanybiblechurch.org/file/6a2d7990-26a1-11ef-8b7a-8f03d84cf350",
   "preacher": "Paul Twiss",
   "title": "The I AM Is for Me",
@@ -6999,6 +9157,30 @@
   "series": "The Kingdom of God: An Exposition of the Gospel According to Matthew",
   "notes": [],
   "source": "apologia-podcast"
+ },
+ {
+  "guid": "D242F615-9059-46CE-B1EA-9DD122903C0B",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 15",
+  "scripture": "Matthew 15",
+  "ref": {
+   "startCh": 15,
+   "startV": 1,
+   "endCh": 15,
+   "endV": 39
+  },
+  "datePreached": "2016-05-15",
+  "durationSeconds": 3268,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sn3350.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 26141155,
+  "artworkUrl": "https://www.ccmodesto.com/wp-content/uploads/2018/12/Matthew-Screen-1080-1000x563.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (3000 series)",
+  "notes": [],
+  "source": "ccmodesto"
  },
  {
   "guid": "matt-apologia-XO2SeJ8dyvg",
@@ -7102,6 +9284,30 @@
   "source": "bethany"
  },
  {
+  "guid": "https://ccmodesto.com?enmse_mid=1324",
+  "preacher": "Damian Kyle",
+  "title": "A Faith That Prevails",
+  "scripture": "Matthew 15:21–28",
+  "ref": {
+   "startCh": 15,
+   "startV": 21,
+   "endCh": 15,
+   "endV": 28
+  },
+  "datePreached": "2008-04-06",
+  "durationSeconds": 2863,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1021.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 22901972,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
   "guid": "https://www.bethanybiblechurch.org/file/1c077370-3726-11ef-80b4-bd406f2af860",
   "preacher": "Paul Twiss",
   "title": "The Simplicity of Saving Faith",
@@ -7124,6 +9330,30 @@
   "series": "The Gospel of Matthew (Bethany Sunday-morning series, 2022–2026), sermon 95 of 178",
   "notes": [],
   "source": "bethany"
+ },
+ {
+  "guid": "https://ccmodesto.com?enmse_mid=2874",
+  "preacher": "Damian Kyle",
+  "title": "Jesus' Encounter with a Woman of Canaan",
+  "scripture": "Matthew 15:21–28",
+  "ref": {
+   "startCh": 15,
+   "startV": 21,
+   "endCh": 15,
+   "endV": 28
+  },
+  "datePreached": "2026-11-22",
+  "durationSeconds": 3030,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1766.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 96964692,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/04/28100246/Web-Topical-Encounters-With-Jesus-1000x563.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Encounters With Jesus",
+  "notes": [],
+  "source": "ccmodesto"
  },
  {
   "guid": "https://www.bethanybiblechurch.org/file/405cb530-4227-11ef-8340-9b771afbed86",
@@ -7174,6 +9404,30 @@
   "source": "bethany"
  },
  {
+  "guid": "https://ccmodesto.com?enmse_mid=1321",
+  "preacher": "Damian Kyle",
+  "title": "A Hypocritical Unbelief",
+  "scripture": "Matthew 16:1–4",
+  "ref": {
+   "startCh": 16,
+   "startV": 1,
+   "endCh": 16,
+   "endV": 4
+  },
+  "datePreached": "2008-05-11",
+  "durationSeconds": 2232,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1023.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 8927796,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
   "guid": "https://www.bethanybiblechurch.org/file/40f90370-4d23-11ef-8c62-25090cddd64d",
   "preacher": "Paul Twiss",
   "title": "How to Quicken Your Heart Towards Jesus",
@@ -7196,6 +9450,82 @@
   "series": "The Gospel of Matthew (Bethany Sunday-morning series, 2022–2026), sermon 98 of 178",
   "notes": [],
   "source": "bethany"
+ },
+ {
+  "guid": "1D284C24-E375-413C-B165-DE9B5B1DEA93",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 16:1–23",
+  "scripture": "Matthew 16:1–23",
+  "ref": {
+   "startCh": 16,
+   "startV": 1,
+   "endCh": 16,
+   "endV": 23
+  },
+  "datePreached": "2016-05-22",
+  "durationSeconds": 3847,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sn3351.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 30775696,
+  "artworkUrl": "https://www.ccmodesto.com/wp-content/uploads/2018/12/Matthew-Screen-1080-1000x563.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (3000 series)",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
+  "guid": "yt:HpmnxRb6PaQ",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 16",
+  "scripture": "Matthew 16",
+  "ref": {
+   "startCh": 16,
+   "startV": 1,
+   "endCh": 16,
+   "endV": 28
+  },
+  "datePreached": null,
+  "durationSeconds": 3047,
+  "enclosureUrl": "lofipod-yt://video/HpmnxRb6PaQ",
+  "enclosureType": "audio/mp4",
+  "enclosureLength": null,
+  "artworkUrl": "https://i.ytimg.com/vi/HpmnxRb6PaQ/hqdefault.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (2000 series)",
+  "notes": [
+   "Verse-by-verse Thru the Bible teaching; the passage is taken from the YouTube title.",
+   "Date not recorded. Probably taught in 2000, in the church's 2000-series pass through the Bible.",
+   "From a YouTube upload by Ken Zenk (2015), not the church's channel. The church's own recording of this pass is not online."
+  ],
+  "source": "youtube"
+ },
+ {
+  "guid": "https://ccmodesto.com?enmse_mid=1322",
+  "preacher": "Damian Kyle",
+  "title": "Three Dangerous Doctrines",
+  "scripture": "Matthew 16:5–12",
+  "ref": {
+   "startCh": 16,
+   "startV": 5,
+   "endCh": 16,
+   "endV": 12
+  },
+  "datePreached": "2008-05-18",
+  "durationSeconds": 2996,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1024.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 11984123,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
  },
  {
   "guid": "https://www.bethanybiblechurch.org/file/2d5d8290-52a1-11ef-8361-ed048f6014f6",
@@ -7271,6 +9601,30 @@
    "DG serves this file as binary/octet-stream (as with the shipped Romans pack); the bytes are MP3 (ID3 tag and MPEG frames checked)."
   ],
   "source": "desiringgod"
+ },
+ {
+  "guid": "https://ccmodesto.com?enmse_mid=1323",
+  "preacher": "Damian Kyle",
+  "title": "The Big Question, the Blessed Answer",
+  "scripture": "Matthew 16:13–20",
+  "ref": {
+   "startCh": 16,
+   "startV": 13,
+   "endCh": 16,
+   "endV": 20
+  },
+  "datePreached": "2008-05-25",
+  "durationSeconds": 2778,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1025.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 11111424,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
  },
  {
   "guid": "matt-sa-8212033530",
@@ -7506,6 +9860,30 @@
   "source": "bethany"
  },
  {
+  "guid": "https://ccmodesto.com?enmse_mid=1314",
+  "preacher": "Damian Kyle",
+  "title": "The Cost and Blessings of Following Jesus",
+  "scripture": "Matthew 16:21–28",
+  "ref": {
+   "startCh": 16,
+   "startV": 21,
+   "endCh": 16,
+   "endV": 28
+  },
+  "datePreached": "2008-06-01",
+  "durationSeconds": 3296,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1026.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 13185755,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
   "guid": "matt-dg-dont-waste-your-life--2",
   "preacher": "John Piper",
   "title": "Don’t Waste Your Life",
@@ -7584,6 +9962,32 @@
   "source": "youtube"
  },
  {
+  "guid": "58211261-A36A-4247-A535-7AB1F39F6B02",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 16:24–17:23",
+  "scripture": "Matthew 16:24–17:23",
+  "ref": {
+   "startCh": 16,
+   "startV": 24,
+   "endCh": 17,
+   "endV": 23
+  },
+  "datePreached": "2016-06-05",
+  "durationSeconds": 3553,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sn3352.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 28434497,
+  "artworkUrl": "https://www.ccmodesto.com/wp-content/uploads/2018/12/Matthew-Screen-1080-1000x563.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (3000 series)",
+  "notes": [
+   "The church site dates this teaching June 12, 2016, but the Sunday Evening feed posted it on Monday, June 6, 2016, so the Sunday before (June 5) is used."
+  ],
+  "source": "ccmodesto"
+ },
+ {
   "guid": "matt-mlj-5344",
   "preacher": "Martyn Lloyd-Jones",
   "title": "The Great Question",
@@ -7637,6 +10041,30 @@
   "source": "apologia-podcast"
  },
  {
+  "guid": "https://ccmodesto.com?enmse_mid=1315",
+  "preacher": "Damian Kyle",
+  "title": "Jesus Was Transfigured",
+  "scripture": "Matthew 17:1–8",
+  "ref": {
+   "startCh": 17,
+   "startV": 1,
+   "endCh": 17,
+   "endV": 8
+  },
+  "datePreached": "2008-06-08",
+  "durationSeconds": 2473,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1027.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 9894327,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
   "guid": "https://www.bethanybiblechurch.org/file/eec06c70-6e28-11ef-9281-672a8ea507c6",
   "preacher": "Paul Twiss",
   "title": "Transfigured for (Our) Glory",
@@ -7683,6 +10111,34 @@
   "series": "The Kingdom of God: An Exposition of the Gospel According to Matthew",
   "notes": [],
   "source": "apologia-podcast"
+ },
+ {
+  "guid": "yt:64HBLCHDZc4",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 17",
+  "scripture": "Matthew 17",
+  "ref": {
+   "startCh": 17,
+   "startV": 1,
+   "endCh": 17,
+   "endV": 27
+  },
+  "datePreached": null,
+  "durationSeconds": 2370,
+  "enclosureUrl": "lofipod-yt://video/64HBLCHDZc4",
+  "enclosureType": "audio/mp4",
+  "enclosureLength": null,
+  "artworkUrl": "https://i.ytimg.com/vi/64HBLCHDZc4/hqdefault.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (2000 series)",
+  "notes": [
+   "Verse-by-verse Thru the Bible teaching; the passage is taken from the YouTube title.",
+   "Date not recorded. Probably taught in 2000, in the church's 2000-series pass through the Bible.",
+   "From a YouTube upload by Ken Zenk (2015), not the church's channel. The church's own recording of this pass is not online."
+  ],
+  "source": "youtube"
  },
  {
   "guid": "matt-dg-the-pleasure-of-god-in-his-son",
@@ -7758,6 +10214,30 @@
   "series": "The Gospel of Matthew (Bethany Sunday-morning series, 2022–2026), sermon 106 of 178",
   "notes": [],
   "source": "bethany"
+ },
+ {
+  "guid": "https://ccmodesto.com?enmse_mid=1316",
+  "preacher": "Damian Kyle",
+  "title": "A Faith That Moves Mountains",
+  "scripture": "Matthew 17:14–21",
+  "ref": {
+   "startCh": 17,
+   "startV": 14,
+   "endCh": 17,
+   "endV": 21
+  },
+  "datePreached": "2008-06-22",
+  "durationSeconds": 2959,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1028.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 11835956,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
  },
  {
   "guid": "matt-sa-73108123282",
@@ -7864,6 +10344,30 @@
   "source": "desiringgod"
  },
  {
+  "guid": "https://ccmodesto.com?enmse_mid=1318",
+  "preacher": "Damian Kyle",
+  "title": "To Offend or Not to Offend...",
+  "scripture": "Matthew 17:24–27",
+  "ref": {
+   "startCh": 17,
+   "startV": 24,
+   "endCh": 17,
+   "endV": 27
+  },
+  "datePreached": "2008-06-29",
+  "durationSeconds": 2987,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1029.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 11948178,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
   "guid": "matt-apologia-HCTnePCGE2Y",
   "preacher": "Jeff Durbin",
   "title": "Jesus and the Temple",
@@ -7910,6 +10414,30 @@
   "series": "The Gospel of Matthew (Bethany Sunday-morning series, 2022–2026), sermon 108 of 178",
   "notes": [],
   "source": "bethany"
+ },
+ {
+  "guid": "E6589C3F-285B-435D-8FB0-750E60C8958F",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 17:24–18:20",
+  "scripture": "Matthew 17:24–18:20",
+  "ref": {
+   "startCh": 17,
+   "startV": 24,
+   "endCh": 18,
+   "endV": 20
+  },
+  "datePreached": "2016-06-19",
+  "durationSeconds": 3476,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sn3353.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 27808812,
+  "artworkUrl": "https://www.ccmodesto.com/wp-content/uploads/2018/12/Matthew-Screen-1080-1000x563.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (3000 series)",
+  "notes": [],
+  "source": "ccmodesto"
  },
  {
   "guid": "matt-mlj-5345",
@@ -7984,6 +10512,58 @@
   "source": "apologia-podcast"
  },
  {
+  "guid": "https://ccmodesto.com?enmse_mid=1317",
+  "preacher": "Damian Kyle",
+  "title": "Achieving Greatness in God's Kingdom",
+  "scripture": "Matthew 18:1–14",
+  "ref": {
+   "startCh": 18,
+   "startV": 1,
+   "endCh": 18,
+   "endV": 14
+  },
+  "datePreached": "2008-07-06",
+  "durationSeconds": 2845,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1030.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 11381217,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
+  "guid": "yt:ekgG6U_4DMA",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 18",
+  "scripture": "Matthew 18",
+  "ref": {
+   "startCh": 18,
+   "startV": 1,
+   "endCh": 18,
+   "endV": 35
+  },
+  "datePreached": null,
+  "durationSeconds": 2998,
+  "enclosureUrl": "lofipod-yt://video/ekgG6U_4DMA",
+  "enclosureType": "audio/mp4",
+  "enclosureLength": null,
+  "artworkUrl": "https://i.ytimg.com/vi/ekgG6U_4DMA/hqdefault.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (2000 series)",
+  "notes": [
+   "Verse-by-verse Thru the Bible teaching; the passage is taken from the YouTube title.",
+   "Date not recorded. Probably taught in 2000, in the church's 2000-series pass through the Bible.",
+   "From a YouTube upload by Ken Zenk (2015), not the church's channel. The church's own recording of this pass is not online."
+  ],
+  "source": "youtube"
+ },
+ {
   "guid": "https://www.bethanybiblechurch.org/file/a0dace80-a08a-11ef-a6df-13aaa1198f14",
   "preacher": "Paul Twiss",
   "title": "Loving Others by Killing Your Sin",
@@ -8030,6 +10610,30 @@
   "series": "The Gospel of Matthew (Bethany Sunday-morning series, 2022–2026), sermon 111 of 178",
   "notes": [],
   "source": "bethany"
+ },
+ {
+  "guid": "https://ccmodesto.com?enmse_mid=1313",
+  "preacher": "Damian Kyle",
+  "title": "Resolving Conflict Between Christians",
+  "scripture": "Matthew 18:15–20",
+  "ref": {
+   "startCh": 18,
+   "startV": 15,
+   "endCh": 18,
+   "endV": 20
+  },
+  "datePreached": "2008-07-20",
+  "durationSeconds": 2943,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1032.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 11772844,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
  },
  {
   "guid": "matt-apologia-l1Nk7WKV-a8",
@@ -8107,6 +10711,30 @@
   "source": "bethany"
  },
  {
+  "guid": "https://ccmodesto.com?enmse_mid=1309",
+  "preacher": "Damian Kyle",
+  "title": "Living a Lifestyle of Forgiveness",
+  "scripture": "Matthew 18:21–35",
+  "ref": {
+   "startCh": 18,
+   "startV": 21,
+   "endCh": 18,
+   "endV": 35
+  },
+  "datePreached": "2008-07-27",
+  "durationSeconds": 3335,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1033.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 13339982,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
   "guid": "https://www.bethanybiblechurch.org/file/6ff0ac90-b02f-11ef-a3f1-cda11cf44a87",
   "preacher": "Paul Twiss",
   "title": "Learning Forgiveness",
@@ -8155,6 +10783,30 @@
    "Undated. It falls between 2018-07-22 and 2018-08-12 in the series, and the video was posted 2018-08-08."
   ],
   "source": "apologia-podcast"
+ },
+ {
+  "guid": "7B5672A1-D824-4255-AACE-09C9996D304A",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 18:21–19:12",
+  "scripture": "Matthew 18:21–19:12",
+  "ref": {
+   "startCh": 18,
+   "startV": 21,
+   "endCh": 19,
+   "endV": 12
+  },
+  "datePreached": "2016-06-26",
+  "durationSeconds": 4011,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sn3354.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 32009093,
+  "artworkUrl": "https://www.ccmodesto.com/wp-content/uploads/2018/12/Matthew-Screen-1080-1000x563.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (3000 series)",
+  "notes": [],
+  "source": "ccmodesto"
  },
  {
   "guid": "https://www.bethanybiblechurch.org/file/39f7c390-bffb-11ef-9d37-1561a2931051",
@@ -8311,6 +10963,34 @@
    "Low-bitrate (16 kbps) audio."
   ],
   "source": "sermonaudio"
+ },
+ {
+  "guid": "yt:mYPUn9yNmnE",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 19–20",
+  "scripture": "Matthew 19–20",
+  "ref": {
+   "startCh": 19,
+   "startV": 1,
+   "endCh": 20,
+   "endV": 34
+  },
+  "datePreached": null,
+  "durationSeconds": 3375,
+  "enclosureUrl": "lofipod-yt://video/mYPUn9yNmnE",
+  "enclosureType": "audio/mp4",
+  "enclosureLength": null,
+  "artworkUrl": "https://i.ytimg.com/vi/mYPUn9yNmnE/hqdefault.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (2000 series)",
+  "notes": [
+   "Verse-by-verse Thru the Bible teaching; the passage is taken from the YouTube title.",
+   "Date not recorded. Probably taught in 2000, in the church's 2000-series pass through the Bible.",
+   "From a YouTube upload by Ken Zenk (2015), not the church's channel. The church's own recording of this pass is not online."
+  ],
+  "source": "youtube"
  },
  {
   "guid": "matt-sa-21151354306",
@@ -8490,6 +11170,30 @@
   "source": "bethany"
  },
  {
+  "guid": "9AFED11D-47A5-4938-A13A-6699E8332E89",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 19:13–30",
+  "scripture": "Matthew 19:13–30",
+  "ref": {
+   "startCh": 19,
+   "startV": 13,
+   "endCh": 19,
+   "endV": 30
+  },
+  "datePreached": "2016-07-03",
+  "durationSeconds": 2955,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sn3355.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 23666210,
+  "artworkUrl": "https://www.ccmodesto.com/wp-content/uploads/2018/12/Matthew-Screen-1080-1000x563.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (3000 series)",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
   "guid": "https://www.bethanybiblechurch.org/file/7f921780-d134-11ef-81cf-ab9ad1f2ec9a",
   "preacher": "Paul Twiss",
   "title": "What Must I Do to Have Eternal Life?",
@@ -8642,6 +11346,30 @@
   "source": "mljtrust"
  },
  {
+  "guid": "7F7E0AD3-6617-4C15-8832-0EDA94804BB9",
+  "preacher": "Damian Kyle",
+  "title": "A Good and Gracious Master",
+  "scripture": "Matthew 20:1–16",
+  "ref": {
+   "startCh": 20,
+   "startV": 1,
+   "endCh": 20,
+   "endV": 16
+  },
+  "datePreached": "2009-05-10",
+  "durationSeconds": 3114,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1068.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 12461432,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
   "guid": "https://www.bethanybiblechurch.org/file/5d8db110-e1b2-11ef-9632-d16be71bc633",
   "preacher": "Paul Twiss",
   "title": "The Last Will Be First",
@@ -8692,6 +11420,30 @@
   "source": "mljtrust"
  },
  {
+  "guid": "CA86BB3A-BEBE-4C49-B5B6-87557B39544F",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 20:1–21:17",
+  "scripture": "Matthew 20:1–21:17",
+  "ref": {
+   "startCh": 20,
+   "startV": 1,
+   "endCh": 21,
+   "endV": 17
+  },
+  "datePreached": "2016-07-17",
+  "durationSeconds": 3887,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sn3356.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 31092927,
+  "artworkUrl": "https://www.ccmodesto.com/wp-content/uploads/2018/12/Matthew-Screen-1080-1000x563.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (3000 series)",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
   "guid": "https://www.bethanybiblechurch.org/file/90443800-e729-11ef-9fa6-13dc060f3488",
   "preacher": "Paul Twiss",
   "title": "Jesus, God's Grace for Sinners",
@@ -8714,6 +11466,30 @@
   "series": "The Gospel of Matthew (Bethany Sunday-morning series, 2022–2026), sermon 121 of 178",
   "notes": [],
   "source": "bethany"
+ },
+ {
+  "guid": "FE97C7B9-304C-497E-BB73-C247A32E612F",
+  "preacher": "Damian Kyle",
+  "title": "The Secret to True Greatness",
+  "scripture": "Matthew 20:17–28",
+  "ref": {
+   "startCh": 20,
+   "startV": 17,
+   "endCh": 20,
+   "endV": 28
+  },
+  "datePreached": "2009-05-24",
+  "durationSeconds": 3254,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1069.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 12977403,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
  },
  {
   "guid": "https://www.bethanybiblechurch.org/file/a8d9f820-eca9-11ef-8b34-6faab5798c87",
@@ -8892,6 +11668,34 @@
   "source": "apologia-podcast"
  },
  {
+  "guid": "yt:2-10uyPvgQM",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 21–22",
+  "scripture": "Matthew 21–22",
+  "ref": {
+   "startCh": 21,
+   "startV": 1,
+   "endCh": 22,
+   "endV": 46
+  },
+  "datePreached": null,
+  "durationSeconds": 3587,
+  "enclosureUrl": "lofipod-yt://video/2-10uyPvgQM",
+  "enclosureType": "audio/mp4",
+  "enclosureLength": null,
+  "artworkUrl": "https://i.ytimg.com/vi/2-10uyPvgQM/hqdefault.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (2000 series)",
+  "notes": [
+   "Verse-by-verse Thru the Bible teaching; the passage is taken from the YouTube title.",
+   "Date not recorded. Probably taught in 2000, in the church's 2000-series pass through the Bible.",
+   "From a YouTube upload by Ken Zenk (2015), not the church's channel. The church's own recording of this pass is not online."
+  ],
+  "source": "youtube"
+ },
+ {
   "guid": "https://www.bethanybiblechurch.org/file/483b6300-fd2a-11ef-a6f8-2d9bdda7192a",
   "preacher": "Paul Twiss",
   "title": "God's Dwelling Place?",
@@ -8914,6 +11718,30 @@
   "series": "The Gospel of Matthew (Bethany Sunday-morning series, 2022–2026), sermon 125 of 178",
   "notes": [],
   "source": "bethany"
+ },
+ {
+  "guid": "FB2C4FB6-C6D6-4766-BC07-86A672311E87",
+  "preacher": "Damian Kyle",
+  "title": "Jesus, the Chief Cornerstone",
+  "scripture": "Matthew 21:12–46",
+  "ref": {
+   "startCh": 21,
+   "startV": 12,
+   "endCh": 21,
+   "endV": 46
+  },
+  "datePreached": "2009-08-02",
+  "durationSeconds": 3210,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1077.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 12843865,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
  },
  {
   "guid": "matt-apologia-AJZT9uviMaQ",
@@ -8988,6 +11816,30 @@
   "series": "The Gospel of Matthew (Bethany Sunday-morning series, 2022–2026), sermon 126 of 178",
   "notes": [],
   "source": "bethany"
+ },
+ {
+  "guid": "62425F46-A413-4F2D-B815-DE550DF6B461",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 21:18–22:14",
+  "scripture": "Matthew 21:18–22:14",
+  "ref": {
+   "startCh": 21,
+   "startV": 18,
+   "endCh": 22,
+   "endV": 14
+  },
+  "datePreached": "2016-07-24",
+  "durationSeconds": 3894,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sn3357.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 31575670,
+  "artworkUrl": "https://www.ccmodesto.com/wp-content/uploads/2018/12/Matthew-Screen-1080-1000x563.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (3000 series)",
+  "notes": [],
+  "source": "ccmodesto"
  },
  {
   "guid": "https://www.bethanybiblechurch.org/file/813ff530-0da6-11f0-9b8e-15f26a2c828e",
@@ -9142,6 +11994,32 @@
   "source": "desiringgod"
  },
  {
+  "guid": "64DA8CEA-13BF-4545-AAB3-BE4FE9B4C20F",
+  "preacher": "Damian Kyle",
+  "title": "God's Gracious Invitation",
+  "scripture": "Matthew 22:1–14",
+  "ref": {
+   "startCh": 22,
+   "startV": 1,
+   "endCh": 22,
+   "endV": 14
+  },
+  "datePreached": "2009-08-09",
+  "durationSeconds": 2953,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1078.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 11815058,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [
+   "The feed lists Matthew 21:1–14; the church's teaching archive gives Matthew 22:1–14, which fits the series sequence (21:12–46 the week before, 22:15–22 the week after)."
+  ],
+  "source": "ccmodesto"
+ },
+ {
   "guid": "https://www.bethanybiblechurch.org/file/adc39060-23ab-11f0-b032-270466e733bf",
   "preacher": "Paul Twiss",
   "title": "Who Are the Chosen?",
@@ -9164,6 +12042,30 @@
   "series": "The Gospel of Matthew (Bethany Sunday-morning series, 2022–2026), sermon 130 of 178",
   "notes": [],
   "source": "bethany"
+ },
+ {
+  "guid": "F7535D8F-7BE5-4426-972B-1AEA96B99083",
+  "preacher": "Damian Kyle",
+  "title": "To God, the Things That Are God's",
+  "scripture": "Matthew 22:15–22",
+  "ref": {
+   "startCh": 22,
+   "startV": 15,
+   "endCh": 22,
+   "endV": 22
+  },
+  "datePreached": "2009-08-16",
+  "durationSeconds": 2742,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1079.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 10970154,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
  },
  {
   "guid": "https://www.bethanybiblechurch.org/file/9748a400-292e-11f0-a26c-315fd9333913",
@@ -9214,6 +12116,54 @@
    "Preached at the British Evangelical Council’s final rally held at Westminster Chapel, 1979, per the Trust (no exact date given)."
   ],
   "source": "mljtrust"
+ },
+ {
+  "guid": "01041916-CCF5-4296-ADD7-8540B5FC2C87",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 22:15–23:39",
+  "scripture": "Matthew 22:15–23:39",
+  "ref": {
+   "startCh": 22,
+   "startV": 15,
+   "endCh": 23,
+   "endV": 39
+  },
+  "datePreached": "2016-08-07",
+  "durationSeconds": 4258,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sn3358.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 34064616,
+  "artworkUrl": "https://www.ccmodesto.com/wp-content/uploads/2018/12/Matthew-Screen-1080-1000x563.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (3000 series)",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
+  "guid": "8123FDAB-2AB7-434B-9EF4-7AE7815A381F",
+  "preacher": "Damian Kyle",
+  "title": "The Error of the Sadducees",
+  "scripture": "Matthew 22:23–33",
+  "ref": {
+   "startCh": 22,
+   "startV": 23,
+   "endCh": 22,
+   "endV": 33
+  },
+  "datePreached": "2009-08-23",
+  "durationSeconds": 3217,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1080.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 12870614,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
  },
  {
   "guid": "matt-sa-1117192015183000",
@@ -9289,6 +12239,30 @@
   "series": null,
   "notes": [],
   "source": "sermonaudio"
+ },
+ {
+  "guid": "https://ccmodesto.com?enmse_mid=2859",
+  "preacher": "Damian Kyle",
+  "title": "Jesus and the Sadducees",
+  "scripture": "Matthew 22:23–33",
+  "ref": {
+   "startCh": 22,
+   "startV": 23,
+   "endCh": 22,
+   "endV": 33
+  },
+  "datePreached": "2026-10-11",
+  "durationSeconds": 2853,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1761.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 91310072,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/04/28100246/Web-Topical-Encounters-With-Jesus-1000x563.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Encounters With Jesus",
+  "notes": [],
+  "source": "ccmodesto"
  },
  {
   "guid": "matt-sa-2217182539",
@@ -9467,6 +12441,30 @@
   "source": "bethany"
  },
  {
+  "guid": "E91D92EE-C4F7-43F1-86FF-6587808D1481",
+  "preacher": "Damian Kyle",
+  "title": "The Greatest Commandments, the Greatest Life",
+  "scripture": "Matthew 22:34–46",
+  "ref": {
+   "startCh": 22,
+   "startV": 34,
+   "endCh": 22,
+   "endV": 46
+  },
+  "datePreached": "2009-09-06",
+  "durationSeconds": 2813,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1081.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 11256247,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
   "guid": "matt-apologia-XVU201sjHRw",
   "preacher": "Jeff Durbin",
   "title": "The True Identity of the Messiah",
@@ -9643,6 +12641,106 @@
   "series": "The Gospel of Matthew (Bethany Sunday-morning series, 2022–2026), sermon 135 of 178",
   "notes": [],
   "source": "bethany"
+ },
+ {
+  "guid": "https://ccmodesto.com?enmse_mid=2854",
+  "preacher": "Damian Kyle",
+  "title": "Jesus and the Pharisees, Part One",
+  "scripture": "Matthew 23:1–12",
+  "ref": {
+   "startCh": 23,
+   "startV": 1,
+   "endCh": 23,
+   "endV": 12
+  },
+  "datePreached": "2026-09-27",
+  "durationSeconds": 3145,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1759.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 100637022,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/04/28100246/Web-Topical-Encounters-With-Jesus-1000x563.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Encounters With Jesus",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
+  "guid": "94E33D9A-11ED-441F-8A69-72A9309E336E",
+  "preacher": "Damian Kyle",
+  "title": "Jesus' Woe Upon Hypocrisy",
+  "scripture": "Matthew 23:1–39",
+  "ref": {
+   "startCh": 23,
+   "startV": 1,
+   "endCh": 23,
+   "endV": 39
+  },
+  "datePreached": "2009-09-20",
+  "durationSeconds": 3553,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1082.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 14176110,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
+  "guid": "https://ccmodesto.com?enmse_mid=2856",
+  "preacher": "Damian Kyle",
+  "title": "Jesus and the Pharisees, Part Two",
+  "scripture": "Matthew 23",
+  "ref": {
+   "startCh": 23,
+   "startV": 1,
+   "endCh": 23,
+   "endV": 39
+  },
+  "datePreached": "2026-10-04",
+  "durationSeconds": 3141,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1760.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 100503422,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/04/28100246/Web-Topical-Encounters-With-Jesus-1000x563.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Encounters With Jesus",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
+  "guid": "yt:86eNyi-qCZw",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 23",
+  "scripture": "Matthew 23",
+  "ref": {
+   "startCh": 23,
+   "startV": 1,
+   "endCh": 23,
+   "endV": 39
+  },
+  "datePreached": null,
+  "durationSeconds": 3117,
+  "enclosureUrl": "lofipod-yt://video/86eNyi-qCZw",
+  "enclosureType": "audio/mp4",
+  "enclosureLength": null,
+  "artworkUrl": "https://i.ytimg.com/vi/86eNyi-qCZw/hqdefault.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (2000 series)",
+  "notes": [
+   "Verse-by-verse Thru the Bible teaching; the passage is taken from the YouTube title.",
+   "Date not recorded. Probably taught in 2000, in the church's 2000-series pass through the Bible.",
+   "From a YouTube upload by Ken Zenk (2015), not the church's channel. The church's own recording of this pass is not online."
+  ],
+  "source": "youtube"
  },
  {
   "guid": "matt-apologia-5tZaFxbsN24",
@@ -10072,6 +13170,30 @@
   "source": "apologia-podcast"
  },
  {
+  "guid": "B9FAEB72-AE0B-4CB9-9732-E9B0A74C1421",
+  "preacher": "Damian Kyle",
+  "title": "Birth Pangs",
+  "scripture": "Matthew 24:1–8",
+  "ref": {
+   "startCh": 24,
+   "startV": 1,
+   "endCh": 24,
+   "endV": 8
+  },
+  "datePreached": "2009-11-01",
+  "durationSeconds": 3220,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1088.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 12885243,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
   "guid": "matt-apologia-eqARZfFZMMo",
   "preacher": "Jeff Durbin",
   "title": "Did the Great Tribulation Happen?",
@@ -10096,6 +13218,57 @@
    "The church lists Matthew 24. Verses inferred from the video chapters."
   ],
   "source": "apologia-podcast"
+ },
+ {
+  "guid": "matt-ccm-sm0746",
+  "preacher": "Damian Kyle",
+  "title": "Birth Pangs",
+  "scripture": "Matthew 24:1–8",
+  "ref": {
+   "startCh": 24,
+   "startV": 1,
+   "endCh": 24,
+   "endV": 8
+  },
+  "datePreached": null,
+  "durationSeconds": 3985,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm0746.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 15941785,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "End Times",
+  "notes": [
+   "Sunday morning message from the 2001 End Times series.",
+   "Taught in 2001; the exact date was not recorded."
+  ],
+  "source": "ccmodesto"
+ },
+ {
+  "guid": "582B2ADA-F35C-4C88-8BA3-A524609DC237",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 24:1–31",
+  "scripture": "Matthew 24:1–31",
+  "ref": {
+   "startCh": 24,
+   "startV": 1,
+   "endCh": 24,
+   "endV": 31
+  },
+  "datePreached": "2016-08-21",
+  "durationSeconds": 3848,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sn3359.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 30782592,
+  "artworkUrl": "https://www.ccmodesto.com/wp-content/uploads/2018/12/Matthew-Screen-1080-1000x563.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (3000 series)",
+  "notes": [],
+  "source": "ccmodesto"
  },
  {
   "guid": "matt-sa-1211111247417",
@@ -10148,6 +13321,62 @@
    "A summary message on the Olivet Discourse."
   ],
   "source": "apologia-podcast"
+ },
+ {
+  "guid": "yt:vzatLIyDCbs",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 24",
+  "scripture": "Matthew 24",
+  "ref": {
+   "startCh": 24,
+   "startV": 1,
+   "endCh": 24,
+   "endV": 51
+  },
+  "datePreached": null,
+  "durationSeconds": 3756,
+  "enclosureUrl": "lofipod-yt://video/vzatLIyDCbs",
+  "enclosureType": "audio/mp4",
+  "enclosureLength": null,
+  "artworkUrl": "https://i.ytimg.com/vi/vzatLIyDCbs/hqdefault.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (2000 series)",
+  "notes": [
+   "Verse-by-verse Thru the Bible teaching; the passage is taken from the YouTube title.",
+   "Date not recorded. Probably taught in 2000, in the church's 2000-series pass through the Bible.",
+   "From a YouTube upload by Ken Zenk (2015), not the church's channel. The church's own recording of this pass is not online."
+  ],
+  "source": "youtube"
+ },
+ {
+  "guid": "matt-ccm-sm0747",
+  "preacher": "Damian Kyle",
+  "title": "Watching, Ready, & Serving",
+  "scripture": "Matthew 24–25",
+  "ref": {
+   "startCh": 24,
+   "startV": 1,
+   "endCh": 25,
+   "endV": 46
+  },
+  "datePreached": null,
+  "durationSeconds": 3082,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm0747.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 12328110,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "End Times",
+  "notes": [
+   "Sunday morning message from the 2001 End Times series.",
+   "The MP3 tag gives the text as Matthew 24 & 25, so both whole chapters are listed.",
+   "Taught in 2001; the exact date was not recorded."
+  ],
+  "source": "ccmodesto"
  },
  {
   "guid": "matt-mlj-5348",
@@ -10251,6 +13480,30 @@
    "Undated. The video premiered Wednesday 2019-09-11, so the sermon was probably 2019-09-08."
   ],
   "source": "apologia-podcast"
+ },
+ {
+  "guid": "338B34E8-5EE9-4CFF-B26C-3BBA190CDED3",
+  "preacher": "Damian Kyle",
+  "title": "The Antichrist",
+  "scripture": "Matthew 24:9–35",
+  "ref": {
+   "startCh": 24,
+   "startV": 9,
+   "endCh": 24,
+   "endV": 35
+  },
+  "datePreached": "2009-11-15",
+  "durationSeconds": 3351,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1089.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 13407065,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
  },
  {
   "guid": "matt-mlj-5350",
@@ -10710,6 +13963,30 @@
   "source": "apologia-podcast"
  },
  {
+  "guid": "B9F6BF03-397F-4ED8-BD44-97029A66CB5D",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 24:32–25:46",
+  "scripture": "Matthew 24:32–25:46",
+  "ref": {
+   "startCh": 24,
+   "startV": 32,
+   "endCh": 25,
+   "endV": 46
+  },
+  "datePreached": "2016-08-28",
+  "durationSeconds": 4480,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sn3360.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 35827150,
+  "artworkUrl": "https://www.ccmodesto.com/wp-content/uploads/2018/12/Matthew-Screen-1080-1000x563.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (3000 series)",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
   "guid": "https://www.bethanybiblechurch.org/file/cf3f28a0-9cb2-11f0-a7b9-b765bc48ec28",
   "preacher": "Paul Twiss",
   "title": "Preparing for Jesus' Return",
@@ -10732,6 +14009,32 @@
   "series": "The Gospel of Matthew (Bethany Sunday-morning series, 2022–2026), sermon 147 of 178",
   "notes": [],
   "source": "bethany"
+ },
+ {
+  "guid": "59CDE59F-8ECF-4BA3-974C-1F649C118239",
+  "preacher": "Damian Kyle",
+  "title": "Watching and Waiting",
+  "scripture": "Matthew 24:36–25:13",
+  "ref": {
+   "startCh": 24,
+   "startV": 36,
+   "endCh": 25,
+   "endV": 13
+  },
+  "datePreached": "2009-11-29",
+  "durationSeconds": 3192,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1091.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 12770095,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [
+   "The feed lists only Matthew 24:36; the church's teaching archive and the MP3 tag both give Matthew 24:36–25:13."
+  ],
+  "source": "ccmodesto"
  },
  {
   "guid": "matt-apologia-ZC6EGGb2BU0",
@@ -10834,6 +14137,58 @@
   "source": "sermonaudio"
  },
  {
+  "guid": "yt:8E-mKd_JPm8",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 25",
+  "scripture": "Matthew 25",
+  "ref": {
+   "startCh": 25,
+   "startV": 1,
+   "endCh": 25,
+   "endV": 46
+  },
+  "datePreached": null,
+  "durationSeconds": 3481,
+  "enclosureUrl": "lofipod-yt://video/8E-mKd_JPm8",
+  "enclosureType": "audio/mp4",
+  "enclosureLength": null,
+  "artworkUrl": "https://i.ytimg.com/vi/8E-mKd_JPm8/hqdefault.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (2000 series)",
+  "notes": [
+   "Verse-by-verse Thru the Bible teaching; the passage is taken from the YouTube title.",
+   "Date not recorded. Probably taught in 2000, in the church's 2000-series pass through the Bible.",
+   "From a YouTube upload by Ken Zenk (2015), not the church's channel. The church's own recording of this pass is not online."
+  ],
+  "source": "youtube"
+ },
+ {
+  "guid": "0D8E2228-0D3B-4BAC-95CC-ABFA62F893C5",
+  "preacher": "Damian Kyle",
+  "title": "Working While We Watch and Wait",
+  "scripture": "Matthew 25:14–30",
+  "ref": {
+   "startCh": 25,
+   "startV": 14,
+   "endCh": 25,
+   "endV": 30
+  },
+  "datePreached": "2009-12-06",
+  "durationSeconds": 3185,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1092.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 12744391,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
   "guid": "https://www.bethanybiblechurch.org/file/8a829310-d204-11ef-95f0-9bddd3ea790a",
   "preacher": "Paul Twiss",
   "title": "Biblical Stewardship",
@@ -10908,6 +14263,30 @@
    "If we are true Christians we will want to show mercy to suffering people."
   ],
   "source": "desiringgod"
+ },
+ {
+  "guid": "4DF9B935-36BD-448C-9827-F7C6C953874E",
+  "preacher": "Damian Kyle",
+  "title": "Jesus, Savior or Judge",
+  "scripture": "Matthew 25:31–46",
+  "ref": {
+   "startCh": 25,
+   "startV": 31,
+   "endCh": 25,
+   "endV": 46
+  },
+  "datePreached": "2009-12-13",
+  "durationSeconds": 3022,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1093.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 12091329,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
  },
  {
   "guid": "matt-sa-61012135564",
@@ -11062,6 +14441,30 @@
   "source": "apologia-podcast"
  },
  {
+  "guid": "13F81FEE-7B1C-4A8B-B9CE-CC64B3B58169",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 26:1–35",
+  "scripture": "Matthew 26:1–35",
+  "ref": {
+   "startCh": 26,
+   "startV": 1,
+   "endCh": 26,
+   "endV": 35
+  },
+  "datePreached": "2016-09-25",
+  "durationSeconds": 4165,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sn3361.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 33326292,
+  "artworkUrl": "https://www.ccmodesto.com/wp-content/uploads/2018/12/Matthew-Screen-1080-1000x563.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (3000 series)",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
   "guid": "matt-apologia-E_-yzSlFQtM",
   "preacher": "Jeff Durbin",
   "title": "Judas & His Kiss",
@@ -11112,6 +14515,34 @@
    "The chapter comes from SermonAudio's copy of the Apologia archive. No verses are stated."
   ],
   "source": "apologia-podcast"
+ },
+ {
+  "guid": "yt:KbbdgVUtMfs",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 26",
+  "scripture": "Matthew 26",
+  "ref": {
+   "startCh": 26,
+   "startV": 1,
+   "endCh": 26,
+   "endV": 75
+  },
+  "datePreached": null,
+  "durationSeconds": 3811,
+  "enclosureUrl": "lofipod-yt://video/KbbdgVUtMfs",
+  "enclosureType": "audio/mp4",
+  "enclosureLength": null,
+  "artworkUrl": "https://i.ytimg.com/vi/KbbdgVUtMfs/hqdefault.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (2000 series)",
+  "notes": [
+   "Verse-by-verse Thru the Bible teaching; the passage is taken from the YouTube title.",
+   "Date not recorded. Probably taught in 2000, in the church's 2000-series pass through the Bible.",
+   "From a YouTube upload by Ken Zenk (2015), not the church's channel. The church's own recording of this pass is not online."
+  ],
+  "source": "youtube"
  },
  {
   "guid": "https://www.bethanybiblechurch.org/file/81388fe0-ce3d-11f0-b172-ffb9a6a68086",
@@ -11362,6 +14793,30 @@
   "source": "bethany"
  },
  {
+  "guid": "445469B9-1E44-45E8-9035-063C0CDD6BD7",
+  "preacher": "Damian Kyle",
+  "title": "Gethsemane",
+  "scripture": "Matthew 26:36–46",
+  "ref": {
+   "startCh": 26,
+   "startV": 36,
+   "endCh": 26,
+   "endV": 46
+  },
+  "datePreached": "2010-09-12",
+  "durationSeconds": 1777,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1123.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 7110936,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
   "guid": "matt-dg-lord-teach-us-to-fight",
   "preacher": "John Piper",
   "title": "Lord, Teach Us to Fight: The Double Battle in Gethsemane",
@@ -11411,6 +14866,30 @@
   "series": "The Gospel of Matthew (Bethany Sunday-morning series, 2022–2026), sermon 157 of 178",
   "notes": [],
   "source": "bethany"
+ },
+ {
+  "guid": "B789879D-88F2-4660-885F-7FB7CD6B4084",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 26:36–27:26",
+  "scripture": "Matthew 26:36–27:26",
+  "ref": {
+   "startCh": 26,
+   "startV": 36,
+   "endCh": 27,
+   "endV": 26
+  },
+  "datePreached": "2016-10-02",
+  "durationSeconds": 4372,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sn3362.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 34820496,
+  "artworkUrl": "https://www.ccmodesto.com/wp-content/uploads/2018/12/Matthew-Screen-1080-1000x563.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (3000 series)",
+  "notes": [],
+  "source": "ccmodesto"
  },
  {
   "guid": "https://www.bethanybiblechurch.org/file/a4de0920-fa39-11f0-8b42-9f2be1de1a79",
@@ -11487,6 +14966,32 @@
    "Verses inferred from the video chapters (the betrayal in the garden)."
   ],
   "source": "apologia-podcast"
+ },
+ {
+  "guid": "F4DD1DCC-991A-42A2-9B19-F439A58E2C7B",
+  "preacher": "Damian Kyle",
+  "title": "Betrayal",
+  "scripture": "Matthew 26:47–56",
+  "ref": {
+   "startCh": 26,
+   "startV": 47,
+   "endCh": 26,
+   "endV": 56
+  },
+  "datePreached": "2010-09-19",
+  "durationSeconds": 2621,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1124.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 10488046,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [
+   "The church's teaching archive lists the text as Matthew 26:14–16, 20–25, 47–56."
+  ],
+  "source": "ccmodesto"
  },
  {
   "guid": "matt-apologia-ZzlIhjVCI4M",
@@ -11823,6 +15328,34 @@
   "source": "apologia-podcast"
  },
  {
+  "guid": "yt:UcCC9X89Q7w",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 27–28",
+  "scripture": "Matthew 27–28",
+  "ref": {
+   "startCh": 27,
+   "startV": 1,
+   "endCh": 28,
+   "endV": 20
+  },
+  "datePreached": null,
+  "durationSeconds": 3765,
+  "enclosureUrl": "lofipod-yt://video/UcCC9X89Q7w",
+  "enclosureType": "audio/mp4",
+  "enclosureLength": null,
+  "artworkUrl": "https://i.ytimg.com/vi/UcCC9X89Q7w/hqdefault.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (2000 series)",
+  "notes": [
+   "Verse-by-verse Thru the Bible teaching; the passage is taken from the YouTube title.",
+   "Date not recorded. Probably taught in 2000, in the church's 2000-series pass through the Bible.",
+   "From a YouTube upload by Ken Zenk (2015), not the church's channel. The church's own recording of this pass is not online."
+  ],
+  "source": "youtube"
+ },
+ {
   "guid": "https://www.bethanybiblechurch.org/file/ce3618d0-103c-11f1-b7bc-7315ce3e38ca",
   "preacher": "Paul Twiss",
   "title": "The Sinfulness of Sin: A Case Study",
@@ -11871,6 +15404,30 @@
   "source": "bethany"
  },
  {
+  "guid": "7D2D4306-ECCF-4580-AE71-69D0C3ACE085",
+  "preacher": "Damian Kyle",
+  "title": "A Disastrous Choice",
+  "scripture": "Matthew 27:15–26",
+  "ref": {
+   "startCh": 27,
+   "startV": 15,
+   "endCh": 27,
+   "endV": 26
+  },
+  "datePreached": "2010-11-14",
+  "durationSeconds": 3034,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1130.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 12139611,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
   "guid": "https://www.bethanybiblechurch.org/file/3b0ac600-2635-11f1-aaf0-53fd1c1f7b9d",
   "preacher": "Paul Twiss",
   "title": "Which Jesus Will You Choose?",
@@ -11893,6 +15450,30 @@
   "series": "The Gospel of Matthew (Bethany Sunday-morning series, 2022–2026), sermon 164 of 178",
   "notes": [],
   "source": "bethany"
+ },
+ {
+  "guid": "14B009A6-3056-4093-B9C6-75B2E8CDC584",
+  "preacher": "Damian Kyle",
+  "title": "Crucified",
+  "scripture": "Matthew 27:26–36",
+  "ref": {
+   "startCh": 27,
+   "startV": 26,
+   "endCh": 27,
+   "endV": 36
+  },
+  "datePreached": "2010-11-21",
+  "durationSeconds": 2646,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1131.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 10585430,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
  },
  {
   "guid": "matt-apologia-0JjdINV-BXw",
@@ -11971,6 +15552,30 @@
   "source": "bethany"
  },
  {
+  "guid": "https://ccmodesto.com?enmse_mid=76",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 27:27–66",
+  "scripture": "Matthew 27:27–66",
+  "ref": {
+   "startCh": 27,
+   "startV": 27,
+   "endCh": 27,
+   "endV": 66
+  },
+  "datePreached": "2016-10-16",
+  "durationSeconds": 3842,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sn3363.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 30738915,
+  "artworkUrl": "https://www.ccmodesto.com/wp-content/uploads/2018/12/Matthew-Screen-1080-1000x563.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (3000 series)",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
   "guid": "https://www.bethanybiblechurch.org/file/be59a7c0-3c46-11f1-a184-a1583fdbfd5b",
   "preacher": "Paul Twiss",
   "title": "This Is Jesus, the King of the Jews",
@@ -12047,6 +15652,30 @@
   "source": "sermonaudio"
  },
  {
+  "guid": "38D3ABAA-C664-4AB0-8260-7FC058A5CBCC",
+  "preacher": "Damian Kyle",
+  "title": "Himself He Cannot Save",
+  "scripture": "Matthew 27:38–44",
+  "ref": {
+   "startCh": 27,
+   "startV": 38,
+   "endCh": 27,
+   "endV": 44
+  },
+  "datePreached": "2010-11-28",
+  "durationSeconds": 3277,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1132.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 13111157,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
   "guid": "https://www.bethanybiblechurch.org/file/abfd6d00-48bc-11f1-b450-0d71c2576c24",
   "preacher": "Paul Twiss",
   "title": "All Who See Me Mock Me",
@@ -12069,6 +15698,32 @@
   "series": "The Gospel of Matthew (Bethany Sunday-morning series, 2022–2026), sermon 167 of 178",
   "notes": [],
   "source": "bethany"
+ },
+ {
+  "guid": "2682D735-4E89-4559-AC4B-CD5FDC6D3272",
+  "preacher": "Damian Kyle",
+  "title": "Jesus, Born to Save",
+  "scripture": "Matthew 27:45–46",
+  "ref": {
+   "startCh": 27,
+   "startV": 45,
+   "endCh": 27,
+   "endV": 46
+  },
+  "datePreached": "2010-12-19",
+  "durationSeconds": 3104,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1135.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 12418808,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [
+   "A Christmas-week message; the church's teaching archive lists the text as Matthew 1:18–25; 27:45–46."
+  ],
+  "source": "ccmodesto"
  },
  {
   "guid": "https://www.bethanybiblechurch.org/file/a8d8aaa0-5955-11f1-8697-4306d3fd805c",
@@ -12271,6 +15926,57 @@
   "source": "bethany"
  },
  {
+  "guid": "07CCBDCF-D337-4148-A200-D3F8DE2E2908",
+  "preacher": "Damian Kyle",
+  "title": "A Fool's Errand",
+  "scripture": "Matthew 27:58–28:15",
+  "ref": {
+   "startCh": 27,
+   "startV": 58,
+   "endCh": 28,
+   "endV": 15
+  },
+  "datePreached": "2009-04-12",
+  "durationSeconds": 2091,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1064.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 16731640,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Special Messages",
+  "notes": [
+   "Resurrection Sunday message.",
+   "The feed lists Matthew 27:57–28:15; the church's teaching archive and the MP3 tag both give 27:58–28:15."
+  ],
+  "source": "ccmodesto"
+ },
+ {
+  "guid": "0C2A13F1-589B-44ED-8B82-B197712A575C",
+  "preacher": "Damian Kyle",
+  "title": "Make It As Sure As You Know How",
+  "scripture": "Matthew 27:62–65",
+  "ref": {
+   "startCh": 27,
+   "startV": 62,
+   "endCh": 27,
+   "endV": 65
+  },
+  "datePreached": "2011-01-23",
+  "durationSeconds": 2448,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1140.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 9793398,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
   "guid": "https://www.bethanybiblechurch.org/file/f5615840-7e35-11f1-adfe-49f79c7932c9",
   "preacher": "Paul Twiss",
   "title": "The Threat of the Resurrection",
@@ -12293,6 +15999,32 @@
   "series": "The Gospel of Matthew (Bethany Sunday-morning series, 2022–2026), sermon 172 of 178",
   "notes": [],
   "source": "bethany"
+ },
+ {
+  "guid": "76FA1691-5D6B-4E83-BC0C-557B8EF5DA2F",
+  "preacher": "Damian Kyle",
+  "title": "Easter Message",
+  "scripture": "Matthew 27:62–28:10",
+  "ref": {
+   "startCh": 27,
+   "startV": 62,
+   "endCh": 28,
+   "endV": 10
+  },
+  "datePreached": "2016-03-27",
+  "durationSeconds": 3250,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1354.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 25974181,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Special Messages",
+  "notes": [
+   "Easter message."
+  ],
+  "source": "ccmodesto"
  },
  {
   "guid": "matt-apologia-GSf9ml9dFvQ",
@@ -12373,6 +16105,32 @@
   "source": "apologia-podcast"
  },
  {
+  "guid": "https://ccmodesto.com?enmse_mid=1458",
+  "preacher": "Damian Kyle",
+  "title": "Rejoice!",
+  "scripture": "Matthew 27:62–28:15",
+  "ref": {
+   "startCh": 27,
+   "startV": 62,
+   "endCh": 28,
+   "endV": 15
+  },
+  "datePreached": "2006-04-16",
+  "durationSeconds": 3459,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm0935.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 13837989,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Special Messages",
+  "notes": [
+   "Resurrection Sunday message."
+  ],
+  "source": "ccmodesto"
+ },
+ {
   "guid": "https://www.bethanybiblechurch.org/file/29a7def0-83b6-11f1-8080-c10e270e3555",
   "preacher": "Paul Twiss",
   "title": "The Morning at Last Has Come",
@@ -12395,6 +16153,82 @@
   "series": "The Gospel of Matthew (Bethany Sunday-morning series, 2022–2026), sermon 173 of 178",
   "notes": [],
   "source": "bethany"
+ },
+ {
+  "guid": "477B107F-36F3-482A-A975-7F7427F04FA9",
+  "preacher": "Damian Kyle",
+  "title": "The Resurrection, A Cause for Great Joy",
+  "scripture": "Matthew 28:1–10",
+  "ref": {
+   "startCh": 28,
+   "startV": 1,
+   "endCh": 28,
+   "endV": 10
+  },
+  "datePreached": "2011-02-06",
+  "durationSeconds": 3904,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1141.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 15617868,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
+ },
+ {
+  "guid": "https://ccmodesto.com?enmse_mid=2432",
+  "preacher": "Damian Kyle",
+  "title": "Rejoice!",
+  "scripture": "Matthew 28:1–10",
+  "ref": {
+   "startCh": 28,
+   "startV": 1,
+   "endCh": 28,
+   "endV": 10
+  },
+  "datePreached": "2023-04-09",
+  "durationSeconds": 2876,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1629.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 23011059,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Special Messages",
+  "notes": [
+   "Resurrection Sunday message."
+  ],
+  "source": "ccmodesto"
+ },
+ {
+  "guid": "C3AC1388-B29E-4009-AC52-E18523D7B1AD",
+  "preacher": "Damian Kyle",
+  "title": "The Resurrection, A Cause for Great Joy",
+  "scripture": "Matthew 28:1–15",
+  "ref": {
+   "startCh": 28,
+   "startV": 1,
+   "endCh": 28,
+   "endV": 15
+  },
+  "datePreached": "2018-04-01",
+  "durationSeconds": 3173,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1433.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 25383813,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Special Messages",
+  "notes": [
+   "Resurrection Sunday message."
+  ],
+  "source": "ccmodesto"
  },
  {
   "guid": "matt-dg-worship-the-risen-christ",
@@ -12450,6 +16284,30 @@
    "DG serves this file as binary/octet-stream (as with the shipped Romans pack); the bytes are MP3 (ID3 tag and MPEG frames checked)."
   ],
   "source": "desiringgod"
+ },
+ {
+  "guid": "https://ccmodesto.com?enmse_mid=71",
+  "preacher": "Damian Kyle",
+  "title": "Matthew 28",
+  "scripture": "Matthew 28",
+  "ref": {
+   "startCh": 28,
+   "startV": 1,
+   "endCh": 28,
+   "endV": 20
+  },
+  "datePreached": "2016-10-30",
+  "durationSeconds": 3874,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sn3364.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 30994288,
+  "artworkUrl": "https://www.ccmodesto.com/wp-content/uploads/2018/12/Matthew-Screen-1080-1000x563.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "Thru the Bible (3000 series)",
+  "notes": [],
+  "source": "ccmodesto"
  },
  {
   "guid": "matt-apologia-9kz4WgjmxSA",
@@ -12994,6 +16852,30 @@
    "The Trust dates this and “The Call of Christ” (5335) to the same Sunday, 1956-09-23 (presumably morning and evening)."
   ],
   "source": "mljtrust"
+ },
+ {
+  "guid": "F9FCAB8E-5B7C-4D18-B932-F093068DC554",
+  "preacher": "Damian Kyle",
+  "title": "A Great Commission",
+  "scripture": "Matthew 28:18–20",
+  "ref": {
+   "startCh": 28,
+   "startV": 18,
+   "endCh": 28,
+   "endV": 20
+  },
+  "datePreached": "2011-04-17",
+  "durationSeconds": 2833,
+  "enclosureUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/sm1150.mp3",
+  "enclosureType": "audio/mpeg",
+  "enclosureLength": 11336084,
+  "artworkUrl": "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+  "transcriptUrl": null,
+  "transcriptSelector": null,
+  "church": "Calvary Chapel Modesto, Modesto, California",
+  "series": "The Life and Ministry of Jesus in Chronological Order",
+  "notes": [],
+  "source": "ccmodesto"
  },
  {
   "guid": "matt-dg-all-authority-in-heaven-and-earth",

@@ -1826,7 +1826,9 @@ private fun DetailsTab(episodeGuid: String?, controller: PlayerController) {
         kabodMeta?.let { km ->
             val inPack = com.lofipod.app.data.PreacherFilter.isPackContext(contextFeedUrl, km.packId)
             val parts = listOfNotNull(
-                km.partNumber?.takeIf { inPack }?.let { "Part $it" },
+                km.partNumber
+                    ?.takeIf { inPack && com.lofipod.app.data.Sources.showsPartNumbers(km.packId) }
+                    ?.let { "Part $it" },
                 km.scripture,
             )
             if (parts.isNotEmpty()) {

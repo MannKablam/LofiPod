@@ -2,6 +2,73 @@
 
 Running notes on what's changed and why. Newest at top.
 
+## v0.11.11-dev — Sermons by book, Damian Kyle in Matthew and John, refined catalog tiles, master list (2026-12-13)
+
+**Sermons by book, a pack kind of its own**
+- Matthew and John are no longer called Kabod packs. A Kabod pack is one
+  preacher's numbered series ("Part N"); these gather many preachers, one
+  book, passage by passage, so they are now "Sermons by book"
+  (`Sources.SERMONS_BY_BOOK`, same `kabod://` asset format and loader).
+- No part numbers anywhere for them: the episode row line ("Damian Kyle ·
+  John 1:1–2"), the player's Details and the study-sheet title. The stored
+  partNumber still orders autoplay. Kabod packs keep "Part N".
+- Own list screen (route `sermonsByBook`): one dark row per book with its
+  dark cover, preacher and sermon counts and who is inside; tapping a book
+  opens its sermons. Listed on the Sources screen too.
+- Dark covers for the multi-preacher packs (`assets/kabod_art_dark/`, all 66
+  books, 1.3 MB): white abbreviation on charcoal over the debossed neighbour
+  books, chosen by the pack parser from the feed URL.
+
+**Catalog: one row, two tiles**
+- Kabod packs (left, gold) and Sermons by book (right, charcoal with white
+  type) share one row, equal size. The Kabod tile is refined: the Hebrew
+  stamped straight into the gold (no pasted-on plate), the canon engraved
+  small and fading out behind the text column, an inset hairline frame.
+  The Sermons by book tile shows no book names (user direction): a book
+  glyph, fine engraved page rules, and its counts.
+- Counts one per line ("4 packs" / "316 sermons", "9 preachers" / "1235
+  sermons"); the "N new" pill has its own slot beside the anchor. Long-press
+  menus: Import pack / Refresh packs, and Refresh. The minimize bubble works
+  on the new list too.
+- `tools/make-kabod-art.py` gains a dark material and renders both tiles
+  (700x540); the old wide card bitmap is gone. Gold covers byte-identical.
+
+**Damian Kyle (Calvary Chapel Modesto) in Matthew and John**
+- 155 Matthew + 142 John: the Sunday-morning Life and Ministry of Jesus
+  (2006-2011), both surviving Thru the Bible passes (2000 series: John from
+  the church's server, Matthew only as 28 third-party YouTube uploads;
+  3000 series: Matthew 2015-16, John 2022-23), Choice Passages, Seven I AM
+  Statements, Encounters With Jesus (2026), Christmas and Easter messages.
+  Spelled "Damian" as his church spells it.
+- Guids follow the built-in feeds so progress is shared: the Sunday Morning
+  / Evening feed UUID, else the Series Engine guid
+  (`https://ccmodesto.com?enmse_mid=<mid>`), else an own id. Audio is the
+  church's https DigitalOcean copy (the old feed URLs 404).
+  `build-gospel-pack.py` checks that rule (CROSS_LISTED).
+- Researched by three agents from different source families, merged, then
+  checked by two verifiers (every MP3 re-HEADed, ID3 speaker read, feed
+  guids matched fresh). Matthew pack v2: 675 sermons; John v2: 560.
+
+**Master list (user request)**
+- `tools/preachers.json`: one entry per preacher (12) with every source,
+  how to enumerate and parse it, the guid rule, quirks, gaps, a refresh
+  recipe and last-verified date, plus host recipes and conventions.
+- `tools/build-master-list.py` writes `tools/master-sermons.csv` (all 1551
+  shipped sermons) and `tools/master-list.xlsx` (Packs, Preachers, Sources,
+  Hosts, Sermons) and warns when a pack preacher has no registry entry.
+
+**Checked**
+- 220 unit tests (KabodArtTest: dark covers for every book, the two kinds
+  disjoint and both in canonical order, part numbers only for Kabod packs).
+- Review: 8 candidates; fixed the book names left in the dark tile's
+  texture, the pill overlapping the Hebrew, clipped counts at large font
+  sizes, oversized tile bitmaps, and two master-list fallbacks.
+- Emulator: both tiles with live counts, Sermons by book list, Matthew rows
+  without part numbers, John with the Damian Kyle chip long-pressed and his
+  sermon streaming, Romans still "Part 1". The emulator showed "isn't
+  responding" on two cold starts while the machine was heavily loaded;
+  four later launches were clean.
+
 ## v0.11.10-dev — Gospel of Matthew pack, engraved covers, minimize, chip long-press, beeps off (2026-12-13)
 
 **Gospel of Matthew pack (`kabod://gospel-of-matthew`, 520 sermons)**

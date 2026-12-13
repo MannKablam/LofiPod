@@ -107,26 +107,47 @@ object Sources {
             feedUrl = "kabod://monergism-still-hosea",
             displayName = null
         ),
-        // The two multi-preacher gospel packs, passage by passage (Twiss,
-        // Lloyd-Jones, Piper, Durbin, White, Morrison, Washer, Baucham),
-        // built by tools/build-gospel-pack.py from tools/<book>-catalog.json.
-        // Preacher chips hide whole voices. Some items are YouTube-only
-        // (lofipod-yt:// enclosures, resolved at play time); Agape and
-        // Bethany items reuse those feeds' guids so progress is shared, and
-        // no guid is in both packs (episode_kabod is keyed by guid alone).
-        SourceEntry(
-            feedUrl = "kabod://gospel-of-matthew",
-            displayName = null
-        ),
-        SourceEntry(
-            feedUrl = "kabod://gospel-of-john",
-            displayName = null
-        ),
         SourceEntry(
             feedUrl = "kabod://desiringgod-piper-romans",
             displayName = null  // pack file's own title wins
         ),
     )
+
+    /**
+     * "Sermons by book" (v0.11.11, user direction): multi-preacher packs, one
+     * per book of the Bible, passage by passage. Same `kabod://` asset format
+     * and loader as [KABOD_PACKS], but a different kind of resource: a Kabod
+     * pack is one preacher's numbered series ("Part N"), while these gather
+     * many contributors, so they never show part numbers (the stored
+     * partNumber still orders them for autoplay) and get their own dark tile,
+     * list screen and covers. Canonical order, like the Kabod packs
+     * (KabodArtTest checks it).
+     *
+     * Built by tools/build-gospel-pack.py from tools/<book>-catalog.json
+     * (Twiss, Kyle, Lloyd-Jones, Piper, Durbin, White, Morrison, Washer,
+     * Baucham; see tools/preachers.json for every preacher's sources).
+     * Preacher chips hide whole voices. Some items are YouTube-only
+     * (lofipod-yt:// enclosures, resolved at play time); Agape, Bethany and
+     * Calvary Chapel Modesto items reuse those feeds' guids so progress is
+     * shared, and no guid is in two packs (episode_kabod is keyed by guid
+     * alone).
+     */
+    val SERMONS_BY_BOOK: List<SourceEntry> = listOf(
+        SourceEntry(feedUrl = "kabod://gospel-of-matthew", displayName = null),
+        SourceEntry(feedUrl = "kabod://gospel-of-john", displayName = null),
+    )
+
+    /** True for a [SERMONS_BY_BOOK] pack's feed URL. */
+    fun isSermonsByBook(feedUrl: String?): Boolean =
+        feedUrl != null && SERMONS_BY_BOOK.any { it.feedUrl == feedUrl }
+
+    /** True for a [SERMONS_BY_BOOK] pack id (`kabod://<packId>`). */
+    fun isSermonsByBookPack(packId: String?): Boolean =
+        packId != null && isSermonsByBook("kabod://$packId")
+
+    /** Whether a pack's "Part N" numbering is shown: Kabod packs (one
+     *  preacher's series) yes, Sermons by book (many contributors) no. */
+    fun showsPartNumbers(packId: String?): Boolean = !isSermonsByBookPack(packId)
 
     /**
      * The canon, hierarchical. [SourceEntry]s render as a single card; a
@@ -284,8 +305,9 @@ object Sources {
         }
     }
 
-    /** All sources that should be fetched on launch — kabod packs + RSS feeds. */
-    val ALL: List<SourceEntry> = KABOD_PACKS + PODCAST_FEEDS
+    /** All sources that should be fetched on launch — kabod packs, sermons
+     *  by book and RSS feeds. */
+    val ALL: List<SourceEntry> = KABOD_PACKS + SERMONS_BY_BOOK + PODCAST_FEEDS
 
     /**
      * Look up a feed's display name. Children of a [SourceGroup] are returned
@@ -311,6 +333,6 @@ object Sources {
                 }
             }
         }
-        return KABOD_PACKS.firstOrNull { it.feedUrl == feedUrl }?.displayName
+        return (KABOD_PACKS + SERMONS_BY_BOOK).firstOrNull { it.feedUrl == feedUrl }?.displayName
     }
 }

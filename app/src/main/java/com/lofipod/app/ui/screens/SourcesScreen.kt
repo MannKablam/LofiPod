@@ -75,6 +75,17 @@ fun SourcesScreen(onBack: () -> Unit) {
                     }
 
                     Spacer(Modifier.height(16.dp))
+                    SourcesSectionLabel("Sermons by book (${Sources.SERMONS_BY_BOOK.size})")
+                    Sources.SERMONS_BY_BOOK.forEach { entry ->
+                        SourceLine(
+                            name = entry.displayName
+                                ?: app.repo.cached(entry.feedUrl)?.title
+                                ?: entry.feedUrl.removePrefix("kabod://"),
+                            url = entry.feedUrl,
+                        )
+                    }
+
+                    Spacer(Modifier.height(16.dp))
                     SourcesSectionLabel("Podcast feeds")
                     Sources.PODCASTS.forEach { item ->
                         when (item) {

@@ -28,6 +28,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -76,6 +77,7 @@ fun CatalogScreen(
     onOpenSearch: () -> Unit,
     onOpenCanonBrowse: () -> Unit,
     onOpenKabodPacks: () -> Unit,
+    onOpenSermonsByBook: () -> Unit,
     onOpenDeviceFiles: () -> Unit,
 ) {
     val vm: CatalogViewModel = viewModel()
@@ -523,24 +525,38 @@ fun CatalogScreen(
                                 onAddFiles = { deviceFilePicker.launch(arrayOf("audio/*")) },
                             )
                         }
-                        // Kabod Packs, collapsed under one gold card (v0.11).
-                        // These are weighty, archived bodies of work; the
-                        // bullion-bar card carries the format's gravitas and
-                        // keeps the catalog top compact as packs accumulate.
-                        // Tap opens the pack list screen.
+                        // Kabod packs and Sermons by book share one row
+                        // (v0.11.11, user direction): Kabod on the left in
+                        // gold (one preacher's numbered series), Sermons by
+                        // book on the right in charcoal with white type
+                        // (many preachers, one book). Each tile opens its
+                        // own list; touch-and-hold offers quick actions.
                         item(key = "kabod://packs") {
-                            val packPods = Sources.KABOD_PACKS.mapNotNull { podsByUrl[it.feedUrl] }
-                            GoldKabodCard(
-                                packCount = packPods.size,
-                                itemCount = packPods.sumOf { it.episodes.size },
-                                newCount = Sources.KABOD_PACKS.sumOf { entry ->
+                            val kabodPods = Sources.KABOD_PACKS.mapNotNull { podsByUrl[it.feedUrl] }
+                            val bookPods = Sources.SERMONS_BY_BOOK.mapNotNull { podsByUrl[it.feedUrl] }
+                            val newIn: (List<SourceEntry>) -> Int = { entries ->
+                                entries.sumOf { entry ->
                                     podsByUrl[entry.feedUrl]?.let { pod ->
                                         newEpisodesSince(pod, visitsByFeed[entry.feedUrl])
                                     } ?: 0
-                                },
-                                onClick = onOpenKabodPacks,
+                                }
+                            }
+                            val preacherCount = remember(bookPods) {
+                                com.lofipod.app.data.PreacherFilter
+                                    .preachersOf(bookPods.flatMap { p -> p.episodes.map { it.speaker } }).size
+                            }
+                            PackTilesRow(
+                                kabodPackCount = kabodPods.size,
+                                kabodSermonCount = kabodPods.sumOf { it.episodes.size },
+                                kabodNew = newIn(Sources.KABOD_PACKS),
+                                bookPreacherCount = preacherCount,
+                                bookSermonCount = bookPods.sumOf { it.episodes.size },
+                                booksNew = newIn(Sources.SERMONS_BY_BOOK),
+                                onOpenKabod = onOpenKabodPacks,
+                                onOpenBooks = onOpenSermonsByBook,
                                 onImportPack = { packPicker.launch(arrayOf("*/*")) },
-                                onRefreshPacks = { refreshMany(Sources.KABOD_PACKS) },
+                                onRefreshKabod = { refreshMany(Sources.KABOD_PACKS) },
+                                onRefreshBooks = { refreshMany(Sources.SERMONS_BY_BOOK) },
                             )
                         }
                         Sources.PODCASTS.forEach { catalogItem ->
@@ -1035,7 +1051,7 @@ private fun PodcastRow(
  *    feeds are archived and the speaker identity is a primary identifier.
  *
  * Internal (not private) since v0.11: the catalog collapses the packs
- * under [GoldKabodCard]; the individual rows now render on
+ * under the gold tile of [PackTilesRow]; the individual rows render on
  * [KabodPacksScreen].
  */
 @Composable
@@ -1275,130 +1291,302 @@ internal val stamHebrewFamily = FontFamily(
 
 // ---- v0.11 catalog top cards -------------------------------------------
 
-// Bullion palette for the collapsed Kabod card. Anchored on the app's
-// de-facto brand gold (MostExcellentGold 0xFFD4A017 in MyListsScreen).
+// Bullion palette for the Kabod tile. Anchored on the app's de-facto brand
+// gold (MostExcellentGold 0xFFD4A017 in MyListsScreen).
 private val GoldDeep = Color(0xFF8F6A10)
-private val GoldMid = Color(0xFFD4A017)
 private val GoldBright = Color(0xFFF3CE5E)
 private val GoldInk = Color(0xFF3A2B04)
+private val GoldLight = Color(0xFFFFF4CC)
+
+// Charcoal palette for Sermons by book: the dark material with white type,
+// shared by the catalog tile, the list rows and the dark covers.
+internal val CharcoalCard = Color(0xFF1C1E22)
+private val CharcoalEdge = Color(0xFF4A4E56)
+internal val CharcoalText = Color(0xFFF7F5EF)
+internal val CharcoalSubtle = Color(0xFFB9BCC3)
 
 /**
- * The collapsed Kabod card — one gold card standing in for every bundled
- * pack. Deliberately theme-independent: bullion gold in all five themes,
- * with the same Stam-script כבוד the individual pack chips carry, sized
- * up to be the card's identity rather than a corner badge.
- *
- * Background (v0.11.10, user direction): the books of the Bible engraved in
- * black on a gold gradient, cropped so names run off the edges —
- * `kabod_card_engraved.webp`, rendered by tools/make-kabod-art.py in the
- * same style as the pack covers. The Hebrew and the counts sit on a clean
- * gold plate with an engraved rule so they read over the lettering.
+ * The catalog's pack row (v0.11.11): two equal tiles side by side, Kabod
+ * packs on the left and Sermons by book on the right, the same height.
+ * Both are theme-independent materials: bullion gold, and charcoal with
+ * white type. Their backgrounds are rendered by tools/make-kabod-art.py:
+ * `kabod_tile_gold.webp` engraves the canon small, `sermons_tile_dark.webp`
+ * only fine page rules (no book names on that tile, user direction); both
+ * fade out toward the left where the type sits, so the type stands on clean
+ * material instead of a pasted-on plate (the v0.11.10 card's weak spot).
  */
 @Composable
-internal fun GoldKabodCard(
-    packCount: Int,
-    itemCount: Int,
-    newCount: Int,
-    onClick: () -> Unit,
-    /** Touch-and-hold quick actions (v0.11); both optional so the card
-     *  stays drop-in for hosts that don't offer them. */
+internal fun PackTilesRow(
+    kabodPackCount: Int,
+    kabodSermonCount: Int,
+    kabodNew: Int,
+    bookPreacherCount: Int,
+    bookSermonCount: Int,
+    booksNew: Int,
+    onOpenKabod: () -> Unit,
+    onOpenBooks: () -> Unit,
     onImportPack: (() -> Unit)? = null,
-    onRefreshPacks: (() -> Unit)? = null,
+    onRefreshKabod: (() -> Unit)? = null,
+    onRefreshBooks: (() -> Unit)? = null,
 ) {
-    var menuOpen by remember { mutableStateOf(false) }
-    val haptics = LocalHapticFeedback.current
-    val hasMenu = onImportPack != null || onRefreshPacks != null
-    Box(Modifier.fillMaxWidth()) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .combinedClickable(
-                onClick = onClick,
-                onLongClick = if (hasMenu) {
-                    {
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        menuOpen = true
-                    }
-                } else null,
-            ),
-        border = BorderStroke(1.5.dp, GoldDeep),
+    Row(
+        Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Box(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-            Image(
-                painter = painterResource(R.drawable.kabod_card_engraved),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.matchParentSize(),
+        val tileMod = Modifier.weight(1f).fillMaxHeight()
+        EngravedTile(
+            background = R.drawable.kabod_tile_gold,
+            edge = GoldDeep,
+            frameShade = GoldDeep.copy(alpha = 0.75f),
+            frameLip = GoldLight.copy(alpha = 0.85f),
+            clickLabel = "Open Kabod packs",
+            onClick = onOpenKabod,
+            newCount = kabodNew,
+            newColors = GoldInk to GoldBright,
+            menu = listOfNotNull(
+                onImportPack?.let { Triple("Import pack…", R.drawable.folder_open_24, it) },
+                onRefreshKabod?.let { Triple("Refresh packs", R.drawable.refresh_24, it) },
+            ),
+            modifier = tileMod,
+            top = {
+                Text(
+                    text = "כבוד",
+                    fontSize = 38.sp,
+                    fontFamily = stamHebrewFamily,
+                    color = GoldInk,
+                    style = LocalTextStyle.current.copy(shadow = engravedShadow(GoldLight)),
+                )
+            },
+        ) {
+            Text(
+                "Kabod packs",
+                fontFamily = FontFamily.Serif,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 16.sp,
+                color = GoldInk,
+                style = LocalTextStyle.current.copy(shadow = engravedShadow(GoldLight)),
             )
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(Modifier.weight(1f)) {
-                Column(
-                    Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(
-                            Brush.linearGradient(listOf(GoldBright, GoldMid, GoldBright))
-                        )
-                        .border(1.dp, GoldDeep.copy(alpha = 0.85f), RoundedCornerShape(8.dp))
-                        .padding(horizontal = 14.dp, vertical = 6.dp)
-                ) {
-                    Text(
-                        text = "כבוד",
-                        fontSize = 34.sp,
-                        fontFamily = stamHebrewFamily,
-                        color = GoldInk,
-                    )
-                    Text(
-                        // Counts come from the in-memory feed cache, which
-                        // hydrates after the cold-start refresh — until then
-                        // don't advertise "0 packs · 0 items" on the most
-                        // prominent card in the app.
-                        if (packCount > 0)
-                            "Kabod packs  ·  $packCount packs  ·  $itemCount items"
-                        else "Kabod packs",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = GoldInk,
-                    )
-                }
-                }
-                if (newCount > 0) {
-                    Spacer(Modifier.width(8.dp))
-                    Surface(
-                        color = GoldInk,
-                        contentColor = GoldBright,
-                        shape = MaterialTheme.shapes.small,
-                    ) {
-                        Text(
-                            "$newCount new",
-                            style = MaterialTheme.typography.labelSmall,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                        )
-                    }
-                }
+            // Counts come from the in-memory feed cache, which hydrates after
+            // the cold-start refresh: no "0 packs" before then. Free to wrap
+            // at large font scales (the row grows to fit).
+            if (kabodPackCount > 0) {
+                // One count per line (user direction): packs, then sermons.
+                TileCount("$kabodPackCount packs", GoldInk.copy(alpha = 0.8f))
+                TileCount("$kabodSermonCount sermons", GoldInk.copy(alpha = 0.8f))
+            }
+        }
+        EngravedTile(
+            background = R.drawable.sermons_tile_dark,
+            edge = CharcoalEdge,
+            frameShade = Color.Black.copy(alpha = 0.6f),
+            frameLip = Color.White.copy(alpha = 0.16f),
+            clickLabel = "Open Sermons by book",
+            onClick = onOpenBooks,
+            newCount = booksNew,
+            newColors = CharcoalText to CharcoalCard,
+            menu = listOfNotNull(
+                onRefreshBooks?.let { Triple("Refresh", R.drawable.refresh_24, it) },
+            ),
+            modifier = tileMod,
+            top = {
+                // A book glyph as the tile's anchor, as the Hebrew is the
+                // Kabod tile's. No book names anywhere on the tile (user
+                // direction, v0.11.11): the books are listed one tap in.
+                Icon(
+                    painterResource(R.drawable.menu_book_24),
+                    contentDescription = null,
+                    tint = CharcoalText,
+                    modifier = Modifier.size(38.dp),
+                )
+            },
+        ) {
+            Text(
+                "Sermons by book",
+                fontFamily = FontFamily.Serif,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 16.sp,
+                color = CharcoalText,
+                style = LocalTextStyle.current.copy(shadow = engravedShadow(Color.Black.copy(alpha = 0.8f))),
+            )
+            if (bookSermonCount > 0) {
+                TileCount("$bookPreacherCount preachers", CharcoalSubtle)
+                TileCount("$bookSermonCount sermons", CharcoalSubtle)
             }
         }
     }
-    DropdownMenu(
-        expanded = menuOpen,
-        onDismissRequest = { menuOpen = false },
-    ) {
-        if (onImportPack != null) {
-            DropdownMenuItem(
-                text = { Text("Import pack…") },
-                leadingIcon = { Icon(painterResource(R.drawable.folder_open_24), null) },
-                onClick = { menuOpen = false; onImportPack() },
-            )
+}
+
+/** One count line on a catalog tile ("4 packs", "316 sermons"). */
+@Composable
+private fun TileCount(text: String, color: Color) {
+    Text(text, fontSize = 12.sp, color = color, lineHeight = 16.sp)
+}
+
+/** A hard one-direction shadow 1.5 dp below the glyphs: on gold a light
+ *  lip (stamped into the metal), on charcoal a dark one (cut in). */
+@Composable
+private fun engravedShadow(color: Color): androidx.compose.ui.graphics.Shadow {
+    val dy = with(androidx.compose.ui.platform.LocalDensity.current) { 1.5.dp.toPx() }
+    return androidx.compose.ui.graphics.Shadow(
+        color = color,
+        offset = androidx.compose.ui.geometry.Offset(0f, dy),
+        blurRadius = 0f,
+    )
+}
+
+/**
+ * One catalog tile: an engraved background bitmap, an inset double hairline
+ * (a dark cut with a light lip, like the covers' frame), a "new" pill in the
+ * upper right when there is something new, and an optional touch-and-hold
+ * menu of (label, icon, action).
+ */
+@Composable
+private fun EngravedTile(
+    background: Int,
+    edge: Color,
+    frameShade: Color,
+    frameLip: Color,
+    clickLabel: String,
+    onClick: () -> Unit,
+    newCount: Int,
+    newColors: Pair<Color, Color>,
+    menu: List<Triple<String, Int, () -> Unit>>,
+    modifier: Modifier = Modifier,
+    /** The tile's anchor (upper left); the "N new" pill shares its row. */
+    top: @Composable () -> Unit,
+    /** Name and counts, pinned to the bottom. */
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    var menuOpen by remember { mutableStateOf(false) }
+    val haptics = LocalHapticFeedback.current
+    Box(modifier) {
+        Card(
+            modifier = Modifier
+                .fillMaxSize()
+                .heightIn(min = 128.dp)
+                .combinedClickable(
+                    onClickLabel = clickLabel,
+                    onClick = onClick,
+                    onLongClick = if (menu.isNotEmpty()) {
+                        {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            menuOpen = true
+                        }
+                    } else null,
+                ),
+            border = BorderStroke(1.dp, edge),
+        ) {
+            Box(Modifier.fillMaxSize()) {
+                Image(
+                    painter = painterResource(background),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.matchParentSize(),
+                )
+                Box(
+                    Modifier
+                        .matchParentSize()
+                        .padding(5.dp)
+                        .drawBehind {
+                            val w = 1.dp.toPx()
+                            val r = androidx.compose.ui.geometry.CornerRadius(7.dp.toPx())
+                            drawRoundRect(frameShade, cornerRadius = r,
+                                style = androidx.compose.ui.graphics.drawscope.Stroke(w))
+                            drawRoundRect(
+                                frameLip,
+                                topLeft = androidx.compose.ui.geometry.Offset(w, w),
+                                size = androidx.compose.ui.geometry.Size(size.width - w, size.height - w),
+                                cornerRadius = r,
+                                style = androidx.compose.ui.graphics.drawscope.Stroke(w),
+                            )
+                        }
+                )
+                Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 14.dp)) {
+                    // Anchor and pill side by side, so a wide anchor (or a
+                    // large font scale) pushes the pill instead of hiding
+                    // under it.
+                    Row(verticalAlignment = Alignment.Top) {
+                        Box(Modifier.weight(1f)) { top() }
+                        if (newCount > 0) {
+                            Spacer(Modifier.width(6.dp))
+                            Surface(
+                                color = newColors.first,
+                                contentColor = newColors.second,
+                                shape = MaterialTheme.shapes.small,
+                            ) {
+                                Text(
+                                    "$newCount new",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.weight(1f).heightIn(min = 6.dp))
+                    content()
+                }
+            }
         }
-        if (onRefreshPacks != null) {
-            DropdownMenuItem(
-                text = { Text("Refresh packs") },
-                leadingIcon = { Icon(painterResource(R.drawable.refresh_24), null) },
-                onClick = { menuOpen = false; onRefreshPacks() },
-            )
+        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            menu.forEach { (label, icon, action) ->
+                DropdownMenuItem(
+                    text = { Text(label) },
+                    leadingIcon = { Icon(painterResource(icon), null) },
+                    onClick = { menuOpen = false; action() },
+                )
+            }
         }
     }
+}
+
+/**
+ * A Sermons by book pack in its list (v0.11.11): the dark material with
+ * white type, the book's dark cover, and who is inside (preachers and
+ * sermon count, then the first names) instead of the Kabod chip — these
+ * packs gather many preachers, so there is no single author to credit and
+ * no "Part N" numbering.
+ */
+@Composable
+internal fun SermonBookRow(
+    pod: Podcast,
+    onClick: () -> Unit,
+) {
+    val preachers = remember(pod) {
+        com.lofipod.app.data.PreacherFilter.preachersOf(pod.episodes.map { it.speaker })
+    }
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        colors = CardDefaults.cardColors(containerColor = CharcoalCard, contentColor = CharcoalText),
+        border = BorderStroke(1.dp, CharcoalEdge),
+    ) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            ThemedArtwork(artworkUrl = pod.artworkUrl, size = 64.dp)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    pod.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontFamily = FontFamily.Serif,
+                    fontWeight = FontWeight.SemiBold,
+                    color = CharcoalText,
+                    maxLines = 2,
+                )
+                Text(
+                    "${preachers.size} preachers  ·  ${pod.episodes.size} sermons",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = CharcoalSubtle,
+                )
+                if (preachers.isNotEmpty()) {
+                    Text(
+                        preachers.joinToString(", ") { it.name },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = CharcoalSubtle.copy(alpha = 0.8f),
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
     }
 }
 

@@ -119,7 +119,10 @@ object KabodPackParser {
             description = channelDesc,
             // The book's engraved cover wins over the pack's own image
             // (v0.11.10: one look for every pack, abbreviation first).
-            artworkUrl = com.lofipod.app.data.KabodArt.coverUrl(bookOfBible)
+            artworkUrl = com.lofipod.app.data.KabodArt.coverUrl(
+                bookOfBible,
+                sermonsByBook = com.lofipod.app.data.Sources.isSermonsByBook(feedUrl),
+            )
                 ?: channelArt
                 ?: withSpeakers.firstOrNull { !it.episodeArtworkUrl.isNullOrBlank() }?.episodeArtworkUrl,
             episodes = withSpeakers

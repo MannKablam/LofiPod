@@ -131,7 +131,9 @@ object StudySheet {
             // reference beats a feed's description tag); "Part N" is the
             // pack's numbering and means nothing in a church feed.
             scripture = kabod?.scripture,
-            partNumber = kabod?.partNumber?.takeIf { inPack },
+            // ...and Sermons by book (many preachers) number nothing at all.
+            partNumber = kabod?.partNumber
+                ?.takeIf { inPack && com.lofipod.app.data.Sources.showsPartNumbers(kabod?.packId) },
             durationMs = durationMs,
             notes = notes,
             transcriptParagraphs = paragraphs,
