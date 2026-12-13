@@ -25,7 +25,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -158,6 +160,31 @@ class LofiPodDownloader(
 
     private class ActiveDownload(var mode: JobMode) {
         lateinit var job: Job
+        /** The QUEUED row this job persists before its first byte. */
+        lateinit var queuedRow: LofiDownloadEntity
+        /** Serializes the QUEUED-row write between the job and a tap that
+         *  upgrades it while it waits (see [persistQueuedRow]). */
+        val rowLock = Mutex()
+        var rowWritten = false
+        /** The job has read the prior row (completed-file guard); until then
+         *  a tap must not write, or the guard would read our QUEUED row in
+         *  place of a COMPLETED one. Guarded by [rowLock]. */
+        var guardPassed = false
+    }
+
+    /** Write [active]'s QUEUED row once: whoever comes first (the job, or a
+     *  tap upgrading a waiting automatic job) writes it, the other skips.
+     *  The job writes progress only after its own call here returns, so the
+     *  QUEUED row can never land on top of a DOWNLOADING one. */
+    private suspend fun persistQueuedRow(active: ActiveDownload, fromTap: Boolean = false) {
+        active.rowLock.withLock {
+            // Too early for a tap: the job writes it itself once past the guard.
+            if (fromTap && !active.guardPassed) return
+            if (!active.rowWritten) {
+                downloadDao.upsert(active.queuedRow)
+                active.rowWritten = true
+            }
+        }
     }
 
     /** Per-guid in-flight job, so [remove] can cancel the right coroutine
@@ -318,8 +345,15 @@ class LofiPodDownloader(
             val running = activeJobs[ep.guid]
             if (running != null && running.job.isActive) {
                 // The tap wins over a waiting automatic start: the job then
-                // skips its after-permit health check.
-                if (!auto && running.mode == JobMode.AUTO_YT) running.mode = JobMode.MANUAL
+                // skips its after-permit health check. Persist its QUEUED row
+                // now, as any manual start does, so the request survives app
+                // death before the job gets a slot. Launched as a child of the
+                // job, so remove() (cancel + join + delete) can't leave a
+                // ghost row behind.
+                if (!auto && running.mode == JobMode.AUTO_YT) {
+                    running.mode = JobMode.MANUAL
+                    downloadScope.launch(running.job) { persistQueuedRow(running, fromTap = true) }
+                }
                 return false
             }
             val filePath = fileFor(ep.guid).absolutePath
@@ -347,6 +381,18 @@ class LofiPodDownloader(
             _byId.update { current -> current + (ep.guid to queuedEntry) }
             val autoYouTube = ytVideoId != null && auto
             val active = ActiveDownload(if (autoYouTube) JobMode.AUTO_YT else JobMode.MANUAL)
+            active.queuedRow = LofiDownloadEntity(
+                guid = ep.guid,
+                audioUrl = ep.audioUrl,
+                mimeType = ep.audioMimeType,
+                filePath = filePath,
+                state = LofiDownload.State.QUEUED.ordinal,
+                contentLength = resumedTotal,
+                bytesDownloaded = resumedBytes,
+                errorMessage = null,
+                createdAt = now,
+                updatedAt = now,
+            )
             active.job = downloadScope.launch {
                 // Second half of the completed-file guard: the in-memory map may
                 // not have hydrated yet (cold start), so the authoritative
@@ -380,19 +426,11 @@ class LofiPodDownloader(
                 // app death between start() and the first byte landing. An
                 // automatic YouTube job writes it only once it commits (see
                 // the KDoc), so standing down leaves the row as it was.
-                val queuedRow = LofiDownloadEntity(
-                    guid = ep.guid,
-                    audioUrl = ep.audioUrl,
-                    mimeType = ep.audioMimeType,
-                    filePath = filePath,
-                    state = LofiDownload.State.QUEUED.ordinal,
-                    contentLength = resumedTotal,
-                    bytesDownloaded = resumedBytes,
-                    errorMessage = null,
-                    createdAt = now,
-                    updatedAt = now,
-                )
-                if (!autoYouTube) downloadDao.upsert(queuedRow)
+                active.rowLock.withLock { active.guardPassed = true }
+                // A tap that upgraded this job before the guard was passed
+                // left the write to us.
+                val upgraded = autoYouTube && synchronized(activeJobsLock) { active.mode != JobMode.AUTO_YT }
+                if (!autoYouTube || upgraded) persistQueuedRow(active)
                 // What a stand-down restores: the entry start() replaced, or
                 // (map not hydrated yet) what hydrate makes of the row.
                 val restoreTo = existing ?: priorRow?.let { entryFromRow(it) }
@@ -404,7 +442,7 @@ class LofiPodDownloader(
                                 ytHealth.noteAutoDownloadSkipped(ytVideoId, blocked)
                                 return@withPermit
                             }
-                            downloadDao.upsert(queuedRow)
+                            persistQueuedRow(active)
                         }
                         if (ytVideoId != null) {
                             runYouTubeDownload(ep, ytVideoId, filePath)

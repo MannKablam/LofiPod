@@ -599,6 +599,9 @@ fun EpisodesScreen(
                             selection = EpisodeListLabels.afterBulkAction(selection, targets)
                             scope.launch {
                                 val startedGuids = mutableListOf<String>()
+                                // Auto-download rows this action dropped to claim
+                                // a queued job, so Undo can put them back.
+                                val claimedAuto = mutableListOf<com.lofipod.app.data.db.AutoDownloadEntity>()
                                 val byId = app.downloadsApi.byId.value
                                 for (g in targets) {
                                     val ep = pod?.episodes?.find { it.guid == g } ?: continue
@@ -610,7 +613,10 @@ fun EpisodesScreen(
                                         // the user's (start() upgrades a waiting
                                         // job to manual and returns false), and
                                         // drop the auto flag so it keeps no expiry.
-                                        withContext(Dispatchers.IO) { app.db.autoDownloadDao().delete(g) }
+                                        withContext(Dispatchers.IO) {
+                                            app.db.autoDownloadDao().get(g)?.let { claimedAuto.add(it) }
+                                            app.db.autoDownloadDao().delete(g)
+                                        }
                                         app.downloadsApi.start(ep)
                                         continue
                                     }
@@ -643,6 +649,26 @@ fun EpisodesScreen(
                                     // downloads that were already in flight
                                     // before the tap are left alone.
                                     for (g in startedGuids) app.downloadsApi.remove(g)
+                                    // A claimed queued job keeps going (it was
+                                    // already in flight before the tap), but gets
+                                    // its auto-download flag back: not if its
+                                    // download was removed meanwhile (that would
+                                    // revive it), and with a fresh clock if it
+                                    // finished meanwhile (the completion renewal
+                                    // found no row to renew).
+                                    if (claimedAuto.isNotEmpty()) {
+                                        val now = app.downloadsApi.byId.value
+                                        withContext(Dispatchers.IO) {
+                                            for (row in claimedAuto) {
+                                                val state = now[row.guid]?.state ?: continue
+                                                app.db.autoDownloadDao().upsert(
+                                                    if (state == LofiDownload.State.COMPLETED)
+                                                        row.copy(createdAt = System.currentTimeMillis())
+                                                    else row
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }) {

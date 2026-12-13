@@ -1464,10 +1464,9 @@ class PlayerController(private val context: Context) {
      * download touches it only if that retry completes; one that fails
      * again, stands down, or is turned away by the YouTube health check
      * leaves the clock alone, so such rows age out through
-     * [sweepExpiredAutoDownloads]. (A fresh YouTube start whose job stands
-     * down later, once it holds a download slot, has touched it once; with
-     * the stream breaker then open — and persisted — the next launches turn
-     * it away at call time.)
+     * [sweepExpiredAutoDownloads]. A YouTube start, fresh or not, also
+     * touches it only on completion: its job can still stand down once it
+     * holds a download slot, and leaves no row to mark it as tried.
      */
     private suspend fun fireDeferredAutoDownload(guid: String) {
         withContext(Dispatchers.IO) { autoDownloadDao.get(guid) } ?: return
