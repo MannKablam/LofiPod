@@ -219,10 +219,11 @@
      "enumerate": "One GET (full archive, never changes). Filter titles with a Matthew or John reference (exclude 1-3 John), then check the speaker.",
      "parse": "Title 'Sermon Title -- Matthew 1:18-25' (split on ' -- '). itunes:author is unreliable for guests: confirm the speaker with the description and the MP3's ID3 TPE1 (ranged GET of the first 64 KB). pubDate is the Monday/Tuesday upload: datePreached = the preceding Sunday (agreed with the Series Engine date on every matched item). itunes:duration is sometimes off by 2-7 minutes: files are CBR, so bytes/bitrate is exact.",
      "guidRule": "The item's <guid> text exactly (an uppercase UUID). Pack items for these sermons reuse it so progress is shared with the built-in feed.",
-     "enclosure": "Feed enclosures are dead: http://www.ccmodesto.com/mp3/<file> (and /am/, the site root, media04.ccmodesto.com) 404 and are cleartext. The same files are at https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/<file>; 2009-10 files listed as sm0NNNN.mp3 live as smNNNN.mp3 (drop the leading zero). Enclosure lengths in the feed are placeholders (12900000): use HEAD.",
-     "artwork": "Feed image is a zero-byte file; Sources.kt overrides with the 2026 Topical cover.",
+     "enclosure": "Feed enclosures are dead: http://www.ccmodesto.com/mp3/<file> (and /am/, the site root, media04.ccmodesto.com) 404 and are cleartext. The same files are at https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/<file>; 5-digit names (sm0NNNN.mp3, 2009-10) live as smNNNN.mp3. The app rewrites them (AudioUrlFixups.fix, v0.11.11) at parse, disk-cache decode, playback and download. Enclosure lengths in the feed are placeholders (12900000): use HEAD.",
+     "artwork": "Feed image is a zero-byte file on a cleartext URL; Sources.kt overrides it with the 2026 Topical cover, for the catalog card (customArtworkUrl) and the podcast itself (channel), so the Player and notification show it.",
      "quirks": "Guest speakers sometimes carry Damian Kyle as itunes:author (e.g. 'The Rooster Still Crows' 2009 is Dale Dickenson). Stale ID3 tags exist (sm1686 tagged Karin Kyle/Psalm 16 but is 'Jesus, the Door of the Sheep'; sm1701 tagged Romans 12:14).",
-     "status": "Used (73 Matthew/John items via rule 1), verified 2026-12-13. The feed itself is effectively unplayable in the app until enclosures are rewritten to DigitalOcean (92.7% recoverable; 80 files gone, mostly guests)."
+     "status": "Used (73 Matthew/John items via rule 1), verified 2026-12-13. Plays in the app since v0.11.11 via the DigitalOcean rewrite. Of the two static feeds' 1,093 items, 1,013 resolve; 80 are gone from the bucket under any name (full bucket listing 2026-12-13): 79 guest sp files 2008-2015 and sm1445 (Damian Kyle, No Condemnation, Romans 8:33-34, 2018-08-05; its Series Engine page mid 1815 links a dated-path copy that 404s too).",
+     "copiesElsewhere": "Internet Archive item calvary-chapel-modesto-195462 (collection cloister, uploader cloister.org, created 2017-06-17, files to 2021) is a crawl of THIS feed: 1,004 MP3s named <pubDate>-<title>-<speaker>-<n>.mp3, byte-identical to the church's files where both exist (274 of 413 checked; 123 more differ by <=256 bytes of tags). Download as https://archive.org/download/calvary-chapel-modesto-195462/<file> (302 to an ia node, Range supported). It holds 41 of the 80 files gone from the church's bucket (40 guest sp files + sm1445), verified 2026-12-13; sp0421/0433/0436/0437 are saved 404 HTML pages there. sp0498's ID3 title is a leftover from another sermon (check by ear). IA staff darked and un-darked the item on 2024-07-17. Per-file mapping: tools/_kyle-research/ccm_sunday_gone_80.json (gitignored). None of the 80 is on YouTube: the church's channel (UCJaiSKpAMrrAXt38tgdYE-Q) starts 2020-08 and its guest references start at SP0728."
     },
     {
      "name": "Sunday Evening Service feed (built-in, static archive)",
@@ -232,10 +233,11 @@
      "enumerate": "One GET. Same filtering as the morning feed.",
      "parse": "Same shapes as the Sunday Morning feed. Thru the Bible titles are the passage only ('Matthew 26:36-27:26').",
      "guidRule": "The item's UUID guid exactly. No sermon is in both static feeds.",
-     "enclosure": "Same dead-URL rewrite to https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/<file>.",
+     "enclosure": "Same dead-URL rewrite to https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/<file>, done by the app (AudioUrlFixups.fix, v0.11.11).",
      "artwork": "Series images from the site (e.g. Matthew-Screen-1080-1000x563.jpg).",
      "quirks": "Feed jumps from sn3362 (2016-10-03) to sn3365; the two missing Matthew studies use Series Engine guids.",
-     "status": "Used (36 items via rule 1), verified 2026-12-13."
+     "status": "Used (36 items via rule 1), verified 2026-12-13. Plays in the app since v0.11.11; see the Sunday Morning entry for the 80 gone files (35 of them in this feed).",
+     "copiesElsewhere": "No mirror found (2026-12-13): not on archive.org, YouTube, SermonAudio, SermonIndex, Calvary Chapel network sites or podcast directories (Podchaser lists the feed but links the dead URLs; Apple delisted it, old id 81358576). Its 35 gone files have no known copy. Near-misses only: Matt Kehler re-preached sp0542, sp0484 and sp0487 at Calvary Church Monterey (YouTube bqzrLqg5RsM, GARAQaCKp3Q, 4JsSJNWCtTI, full services, later recordings)."
     },
     {
      "name": "Series Engine feeds: Topical Studies (pid 5) and Thru the Bible (pid 4) (built-in)",

@@ -27,6 +27,14 @@ Running notes on what's changed and why. Newest at top.
   Damian Kyle's "No Condemnation" (Romans 8:33-34, 2018, sm1445; the
   church's own archive page links a copy that 404s too). Those still fail
   with the player's 404 message, as before.
+- Where else they live (searched 2026-12-13): none is on YouTube (the
+  church's channel starts in August 2020). 41 survive on the Internet
+  Archive, in a 2017-2021 crawl of the Sunday Morning feed (item
+  `calvary-chapel-modesto-195462`; all 41 checked as real audio with the
+  church's ID3 tags). The 35 Sunday Evening files and 4 early morning ones
+  have no known copy anywhere. Not wired into the app; recorded in
+  `tools/preachers.json` (new `copiesElsewhere` field, also a column in the
+  master list's Sources sheet).
 
 **Sunday feed cover in the player**
 - Both feeds' own image is a zero-byte file on a cleartext URL, so the

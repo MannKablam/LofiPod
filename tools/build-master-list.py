@@ -278,10 +278,11 @@ def write_xlsx(packs, rows, registry, in_packs):
         for s in p.get("sources", []):
             srows.append({"Preacher": p["name"], **{k[0].upper() + k[1:]: v for k, v in s.items()}})
     scols = ["Preacher", "Name", "Url", "Kind", "Status", "Coverage", "Enumerate", "Parse",
-             "GuidRule", "Enclosure", "Artwork", "Quirks"]
+             "GuidRule", "Enclosure", "Artwork", "Quirks", "CopiesElsewhere"]
     sheet("Sources", scols, srows,
           {"Preacher": 20, "Name": 30, "Url": 44, "Kind": 12, "Status": 30, "Coverage": 50,
-           "Enumerate": 70, "Parse": 60, "GuidRule": 50, "Enclosure": 50, "Artwork": 30, "Quirks": 60},
+           "Enumerate": 70, "Parse": 60, "GuidRule": 50, "Enclosure": 50, "Artwork": 30, "Quirks": 60,
+           "CopiesElsewhere": 60},
           wrap=scols[1:])
 
     hcols = ["Host", "Kind", "HowTo", "Limits"]
