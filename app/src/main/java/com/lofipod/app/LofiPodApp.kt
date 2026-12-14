@@ -231,6 +231,21 @@ class LofiPodApp : Application() {
             } catch (e: Exception) {
                 System.err.println("Scripture kabod-backfill failed: ${e.message}")
             }
+            // Rows other tables still hold for hidden episodes, written
+            // before they were hidden: passage rows (Canon Browse would keep
+            // counting their chapters; feeds never re-tag them, the
+            // repository drops them before the hook), queue entries, and
+            // episode_state rows with no listening (a heart, a failed tap on
+            // the dead link) that My Lists, search and the last-played
+            // restore read. One idempotent statement per table per launch.
+            try {
+                val hidden = com.lofipod.app.data.HiddenEpisodes.ALL_GUIDS.toList()
+                db.episodeScriptureDao().deleteRssTaggedFor(hidden)
+                db.queueEntryDao().removeAll(hidden)
+                db.episodeStateDao().deleteUnlistenedFor(hidden)
+            } catch (e: Exception) {
+                System.err.println("Hidden-episode cleanup failed: ${e.message}")
+            }
             // Full re-tag of every cached podcast ONLY when the tagger's
             // rules changed since the last sweep (first launch of this
             // version included); otherwise just the feeds whose tagging a

@@ -16,7 +16,10 @@ import java.net.URLEncoder
  * signed over this device's IP). Every share call site goes through here.
  */
 fun Context.shareEnclosure(audioUrl: String, episodeTitle: String) {
-    val shared = YtUri.videoIdOf(audioUrl)?.let { YtUri.watchUrl(it) } ?: audioUrl
+    // Rows saved before a rewrite rule (episode_state, queue) keep the old
+    // link; share the one that works.
+    val shared = YtUri.videoIdOf(audioUrl)?.let { YtUri.watchUrl(it) }
+        ?: com.lofipod.app.data.AudioUrlFixups.fix(audioUrl)
     val send = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
         putExtra(Intent.EXTRA_SUBJECT, episodeTitle)

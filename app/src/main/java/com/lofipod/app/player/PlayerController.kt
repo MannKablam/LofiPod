@@ -523,6 +523,9 @@ class PlayerController(private val context: Context) {
         scope.launch {
             val state = withContext(Dispatchers.IO) { dao.mostRecentlyPlayed() }
                 ?: return@launch
+            // An episode the app now hides (its startup cleanup may not
+            // have run yet on the first launch after it was hidden).
+            if (com.lofipod.app.data.HiddenEpisodes.isHidden(state.feedUrl, state.guid)) return@launch
             if (controller == null) return@launch
             // A play that started while the row was being read owns the
             // player now; restoring over it would also park the wrong item.
@@ -3574,6 +3577,7 @@ class PlayerController(private val context: Context) {
                 val state = withContext(Dispatchers.IO) { dao.get(targetGuid) } ?: return@launch
                 val feed = targetPlayedFrom?.takeIf { it.isNotBlank() }
                     ?: playedFromFeedUrlFor(targetGuid, currentGuid, currentFeed, state.feedUrl)
+                val art = liveArtFor(feed, state.guid, state.artworkUrl)
                 val ep = Episode(
                     guid = state.guid,
                     feedUrl = feed,
@@ -3583,16 +3587,30 @@ class PlayerController(private val context: Context) {
                     audioUrl = state.audioUrl,
                     audioMimeType = null,
                     durationSeconds = null,
-                    episodeArtworkUrl = state.artworkUrl
+                    episodeArtworkUrl = art
                 )
                 playEpisode(
                     ep,
                     podcastTitle = podcastTitleFor(feed),
-                    podcastArt = state.artworkUrl,
+                    podcastArt = art,
                     forcedStartMs = targetPositionMs
                 )
             }
         }
+    }
+
+    /**
+     * Art for an episode rebuilt from its episode_state row: the live feed's
+     * per-episode art, else (while the feed still carries the episode) the
+     * live podcast art, else the row's snapshot. The snapshot is written
+     * once and can be stale: a feed whose own cover was dead (CCM's Sunday
+     * feeds, overridden since v0.11.11) kept that dead URL in every row.
+     * The cold-start restore applies the same order.
+     */
+    private fun liveArtFor(feedUrl: String, guid: String, stored: String?): String? {
+        val pod = (context.applicationContext as LofiPodApp).repo.cached(feedUrl) ?: return stored
+        val ep = pod.episodes.find { it.guid == guid } ?: return stored
+        return ep.episodeArtworkUrl ?: pod.artworkUrl ?: stored
     }
 
     /** Convenience for note-driven jumps. */
@@ -4075,7 +4093,7 @@ class PlayerController(private val context: Context) {
                 audioUrl = state.audioUrl,
                 audioMimeType = null,
                 durationSeconds = null,
-                episodeArtworkUrl = state.artworkUrl,
+                episodeArtworkUrl = liveArtFor(state.feedUrl, state.guid, state.artworkUrl),
             )
             return CanonNext(ep, podcastTitleFor(ep.feedUrl), ep.episodeArtworkUrl)
         }

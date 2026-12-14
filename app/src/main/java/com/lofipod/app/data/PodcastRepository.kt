@@ -849,10 +849,16 @@ class PodcastRepository(
 
     /**
      * Apply [SourceEntry.displayName] (title) and [SourceEntry.channel]
-     * (author/description/artwork) over a fetched podcast. Returns the
-     * same instance when nothing differs.
+     * (author/description/artwork) over a fetched podcast, and drop the
+     * episodes the app hides ([HiddenEpisodes]). Returns the same instance
+     * when nothing differs.
+     *
+     * Runs on every fetch, on the 304/same-hash paths and at disk hydrate,
+     * so a cached copy loses newly hidden episodes without a re-parse, and
+     * a merge never brings them back: its "previous" side is this output.
      */
-    private fun applySourceOverrides(src: SourceEntry, pod: Podcast): Podcast {
+    private fun applySourceOverrides(src: SourceEntry, pod0: Podcast): Podcast {
+        val pod = HiddenEpisodes.filter(pod0)
         val ch = src.channel
         val title = src.displayName ?: pod.title
         val author = ch?.author ?: pod.author

@@ -38,9 +38,43 @@ Running notes on what's changed and why. Newest at top.
 - Only Damian Kyle's Romans 8:33-34 is wired to its Internet Archive copy
   (`AudioUrlFixups.CCM_ARCHIVED`; redirects to a storage node, byte ranges
   work). The 40 surviving guest messages are skipped on purpose (user
-  direction: skip guest pastors) and still show the 404 message. Emulator:
-  it streamed from 10:00 and its background download ran through the
-  redirect. 226 unit tests.
+  direction: skip guest pastors). Emulator: it streamed from 10:00 and its
+  background download ran through the redirect.
+
+**The 79 gone guest sermons are hidden**
+- User direction: hide them. New `HiddenEpisodes` lists their guids per
+  feed (44 Sunday Morning, 35 Sunday Evening; the feeds are frozen, so the
+  guids never move) and filters them inside the repository's source
+  overrides, which run on every fetch, every 304/same-hash revalidation and
+  the disk hydrate: a copy cached before this change loses them without a
+  re-parse, and a merge never brings them back.
+- Rows other tables hold for the 79, written before they were hidden, are
+  cleared at startup, one idempotent statement each: their regex-tagged
+  Canon Browse passage rows (no chapter counts a sermon that is not listed;
+  feeds never re-tag them), queue entries, and episode_state rows with no
+  listening time (a heart or a failed tap on the dead link, read by My
+  Lists, search and the last-played restore). The restore also skips a
+  hidden episode outright, for the first launch before the cleanup runs.
+- Emulator: Calvary Chapel Modesto 1,193 -> 1,114 episodes (Sunday Morning
+  509 -> 465, Sunday Evening 584 -> 549); 0 passage rows left for the 79,
+  Romans 8:33-34 keeps its own. The queue and episode_state statements were
+  checked on a copy of the emulator's database (the emulator was reserved
+  for other work by then): they removed exactly the one test row.
+
+**Review fixes (3-lens agent review of the whole change, findings verified)**
+- No gap in the rewrite: every player item, download (incl. resume and the
+  launch orphan sweep) and reverse handoff goes through it, the regex maps
+  all 1,093 real enclosures, and the player's OkHttp data source and the
+  downloader both follow the archive.org 302 and keep byte ranges.
+- Stale covers: episodes rebuilt from an episode_state row (My Lists,
+  note jumps, History checkpoints, canon autoplay) used the row's
+  snapshot art ahead of the live podcast's, and these feeds stored their
+  dead cover there. The live feed's art now wins while the feed still
+  carries the episode (`PlayerController.liveArtFor`, `playEntity`), as the
+  cold-start restore already did.
+- Sharing from My Lists sent a row's stored link: `shareEnclosure` now
+  applies the rewrite.
+- 230 unit tests (4 new in `HiddenEpisodesTest`).
 
 **Sunday feed cover in the player**
 - Both feeds' own image is a zero-byte file on a cleartext URL, so the

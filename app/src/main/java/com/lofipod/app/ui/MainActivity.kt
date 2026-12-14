@@ -1111,7 +1111,11 @@ private fun playEntity(
     val liveEp = livePod?.episodes?.find { it.guid == e.guid }
     val liveEpArt = liveEp?.episodeArtworkUrl
     val livePodArt = livePod?.artworkUrl
-    val resolvedEpArt = liveEpArt ?: e.artworkUrl
+    // The row's snapshot only stands in for an episode the live feed no
+    // longer carries: for one it does carry without art of its own, the
+    // snapshot is the podcast art of its day (CCM's Sunday feeds stored a
+    // dead cover there) and the live podcast art below must win.
+    val resolvedEpArt = liveEpArt ?: e.artworkUrl.takeIf { liveEp == null }
     val resolvedPodArt = livePodArt ?: liveEpArt ?: e.artworkUrl
 
     val ep = com.lofipod.app.data.model.Episode(

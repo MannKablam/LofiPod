@@ -21,9 +21,9 @@ package com.lofipod.app.data
  * "sp" files from 2008-2015 and sm1445) are in the bucket under no name at
  * all, so they rewrite to a link that still 404s, no worse than before.
  * Damian Kyle's sm1445 survives in the Internet Archive's crawl of the
- * Sunday Morning feed and plays from there ([CCM_ARCHIVED]). The guest
- * files that survive there too are left alone on purpose (user direction,
- * 2026-12-13: skip guest pastors).
+ * Sunday Morning feed and plays from there ([CCM_ARCHIVED]). The 79 gone
+ * guest files are hidden instead ([HiddenEpisodes]; user direction,
+ * 2026-12-13: skip guest pastors), even the 40 that crawl also kept.
  *
  * The cached feed matters as much as the parse: these feeds never change,
  * so a refresh answers 304 / same-hash and the app keeps the copy it parsed

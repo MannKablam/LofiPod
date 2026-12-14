@@ -18,6 +18,13 @@ interface EpisodeStateDao {
     @Query("SELECT * FROM episode_state WHERE guid = :guid LIMIT 1")
     suspend fun get(guid: String): EpisodeStateEntity?
 
+    /** Drop the rows of [guids] that hold no listening (episodes the app
+     *  hides, see [com.lofipod.app.data.HiddenEpisodes]: a heart, a queue
+     *  snapshot's sibling or a failed tap on a dead link). A row with any
+     *  listening time is kept. Keep [guids] under 999. */
+    @Query("DELETE FROM episode_state WHERE guid IN (:guids) AND cumulativeListenMs = 0")
+    suspend fun deleteUnlistenedFor(guids: List<String>)
+
     @Query("SELECT * FROM episode_state WHERE guid = :guid LIMIT 1")
     fun observe(guid: String): Flow<EpisodeStateEntity?>
 
@@ -353,6 +360,10 @@ interface QueueEntryDao {
     @Query("DELETE FROM queue_entry WHERE guid = :guid")
     suspend fun remove(guid: String)
 
+    /** Remove every entry for [guids] (hidden episodes); keep it under 999. */
+    @Query("DELETE FROM queue_entry WHERE guid IN (:guids)")
+    suspend fun removeAll(guids: List<String>)
+
     @Query("DELETE FROM queue_entry")
     suspend fun clear()
 
@@ -446,6 +457,12 @@ interface EpisodeScriptureDao {
 
     @Query("DELETE FROM episode_scripture WHERE guid = :guid")
     suspend fun delete(guid: String)
+
+    /** Drop the regex-tagged rows of [guids] (episodes the app hides, see
+     *  [com.lofipod.app.data.HiddenEpisodes]); kabod rows stay. One
+     *  statement; keep [guids] under SQLite's 999 bound-variable limit. */
+    @Query("DELETE FROM episode_scripture WHERE source LIKE 'rss-%' AND guid IN (:guids)")
+    suspend fun deleteRssTaggedFor(guids: List<String>)
 
     /** Drop every RSS-tagged row so a re-tag run can re-populate them
      *  with updated rules. Kabod-sourced rows are preserved (they're
