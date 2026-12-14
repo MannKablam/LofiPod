@@ -20,6 +20,10 @@ package com.lofipod.app.data
  * bucket: 1,013 of the 1,093 links resolve this way. The other 80 (79 guest
  * "sp" files from 2008-2015 and sm1445) are in the bucket under no name at
  * all, so they rewrite to a link that still 404s, no worse than before.
+ * Damian Kyle's sm1445 survives in the Internet Archive's crawl of the
+ * Sunday Morning feed and plays from there ([CCM_ARCHIVED]). The guest
+ * files that survive there too are left alone on purpose (user direction,
+ * 2026-12-13: skip guest pastors).
  *
  * The cached feed matters as much as the parse: these feeds never change,
  * so a refresh answers 304 / same-hash and the app keeps the copy it parsed
@@ -39,11 +43,26 @@ object AudioUrlFixups {
         RegexOption.IGNORE_CASE,
     )
 
+    /**
+     * Files gone from the church's bucket whose copy lives elsewhere, keyed
+     * by bucket name. Internet Archive item calvary-chapel-modesto-195462 is
+     * a 2017-2021 crawl of the Sunday Morning feed (the church's own files:
+     * byte-identical wherever both exist); its download URL redirects to a
+     * storage node that serves audio/mpeg with byte ranges. Checked
+     * 2026-12-13: 21,106,210 bytes, ID3 "No Condemnation -- Romans 8:33,34",
+     * Damian Kyle.
+     */
+    private val CCM_ARCHIVED = mapOf(
+        "sm1445" to "https://archive.org/download/calvary-chapel-modesto-195462/" +
+            "2018-08-06-No-Condemnation-Romans-833-34-Damian-Kyle-50160425.mp3",
+    )
+
     fun fix(url: String): String {
         // Cheap gate first: this runs over every episode of every feed.
         if (!url.contains("ccmodesto.com", ignoreCase = true)) return url
         val m = CCM_OLD.matchEntire(url.trim()) ?: return url
         val (prefix, digits) = m.destructured
-        return CCM_AUDIO_BASE + prefix.lowercase() + digits + ".mp3"
+        val name = prefix.lowercase() + digits
+        return CCM_ARCHIVED[name] ?: (CCM_AUDIO_BASE + name + ".mp3")
     }
 }

@@ -37,6 +37,26 @@ class AudioUrlFixupsTest {
     }
 
     @Test
+    fun damianKylesGoneSermonPlaysFromItsArchiveCopy() {
+        // sm1445, "No Condemnation -- Romans 8:33-34" (2018), is in the
+        // church's bucket under no name; the Internet Archive's crawl of
+        // the Sunday Morning feed kept it.
+        assertEquals(
+            "https://archive.org/download/calvary-chapel-modesto-195462/" +
+                "2018-08-06-No-Condemnation-Romans-833-34-Damian-Kyle-50160425.mp3",
+            AudioUrlFixups.fix("http://www.ccmodesto.com/mp3/sm1445.mp3"),
+        )
+    }
+
+    @Test
+    fun goneGuestSermonsAreNotRoutedToTheArchive() {
+        // Guest files that also survive in that crawl stay on the church's
+        // own (dead) path: user direction, skip guest pastors.
+        assertEquals(base + "sp0565.mp3", AudioUrlFixups.fix("http://www.ccmodesto.com/mp3/sp0565.mp3"))
+        assertEquals(base + "sp0562.mp3", AudioUrlFixups.fix("http://www.ccmodesto.com/mp3/sp0562.mp3"))
+    }
+
+    @Test
     fun linksThatAlreadyWorkOrAreNotOldAudioAreUntouched() {
         val urls = listOf(
             base + "sm1766.mp3",

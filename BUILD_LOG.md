@@ -32,9 +32,15 @@ Running notes on what's changed and why. Newest at top.
   Archive, in a 2017-2021 crawl of the Sunday Morning feed (item
   `calvary-chapel-modesto-195462`; all 41 checked as real audio with the
   church's ID3 tags). The 35 Sunday Evening files and 4 early morning ones
-  have no known copy anywhere. Not wired into the app; recorded in
-  `tools/preachers.json` (new `copiesElsewhere` field, also a column in the
-  master list's Sources sheet).
+  have no known copy anywhere. Recorded in `tools/preachers.json` (new
+  `copiesElsewhere` field, also a column in the master list's Sources
+  sheet).
+- Only Damian Kyle's Romans 8:33-34 is wired to its Internet Archive copy
+  (`AudioUrlFixups.CCM_ARCHIVED`; redirects to a storage node, byte ranges
+  work). The 40 surviving guest messages are skipped on purpose (user
+  direction: skip guest pastors) and still show the 404 message. Emulator:
+  it streamed from 10:00 and its background download ran through the
+  redirect. 226 unit tests.
 
 **Sunday feed cover in the player**
 - Both feeds' own image is a zero-byte file on a cleartext URL, so the
