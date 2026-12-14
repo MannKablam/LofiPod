@@ -192,14 +192,19 @@ object Sources {
                     // ccmodesto.com/podcast/podcast-cc.jpg, which is currently
                     // uploaded as a zero-byte file. Override with the working
                     // Topical cover so the expanded child still has CCM-branded
-                    // art instead of a placeholder.
+                    // art instead of a placeholder. customArtworkUrl is the
+                    // catalog card's; channel puts the same cover on the
+                    // podcast itself, so the Player and the media
+                    // notification show it too instead of a black square.
                     customArtworkUrl = "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+                    channel = ChannelMeta(artworkUrl = "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg"),
                 ),
                 SourceEntry(
                     feedUrl = "https://www.ccmodesto.com/podcast/podcast.xml",
                     displayName = "Sunday Evening Service",
-                    // Same broken `podcast-cc.jpg` upstream; same override.
+                    // Same broken `podcast-cc.jpg` upstream; same overrides.
                     customArtworkUrl = "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg",
+                    channel = ChannelMeta(artworkUrl = "https://ccmodesto.sfo2.digitaloceanspaces.com/2026/05/04101315/2026-Topical-podcast-itunes-1400.jpg"),
                 ),
             )
         ),

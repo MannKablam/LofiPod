@@ -547,7 +547,8 @@ class LofiPodDownloader(
 
         flipToDownloading(ep.guid, resumeFrom, priorRow?.contentLength ?: -1L)
 
-        val reqBuilder = Request.Builder().url(ep.audioUrl)
+        // Rows and queue snapshots can hold a URL from before a rewrite rule.
+        val reqBuilder = Request.Builder().url(AudioUrlFixups.fix(ep.audioUrl))
         if (resumeFrom > 0L) reqBuilder.header("Range", "bytes=$resumeFrom-")
         // Some podcast hosts reject the OkHttp default UA; mirror the player.
         reqBuilder.header("User-Agent", AppVersion.userAgent(context))

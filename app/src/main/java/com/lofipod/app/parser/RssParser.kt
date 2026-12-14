@@ -1,6 +1,7 @@
 package com.lofipod.app.parser
 
 import android.util.Xml
+import com.lofipod.app.data.AudioUrlFixups
 import com.lofipod.app.data.model.Episode
 import com.lofipod.app.data.model.Podcast
 import org.xmlpull.v1.XmlPullParser
@@ -238,7 +239,10 @@ object RssParser {
             title = title.ifBlank { "(untitled)" },
             description = desc,
             pubDateMillis = parsePubDate(pubDate),
-            audioUrl = audioUrl!!,
+            // Dead-host rewrites (Calvary Chapel Modesto's old web server).
+            // The guid fallback above keeps the URL as published, so an
+            // item's identity never depends on the rewrite.
+            audioUrl = AudioUrlFixups.fix(audioUrl!!),
             audioMimeType = audioType,
             durationSeconds = parseDuration(duration),
             episodeArtworkUrl = epArt,

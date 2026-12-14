@@ -2,6 +2,47 @@
 
 Running notes on what's changed and why. Newest at top.
 
+## v0.11.11-dev — Calvary Chapel Modesto's Sunday feeds play again (2026-12-13)
+
+**Dead audio links rewritten**
+- The built-in Sunday Morning and Sunday Evening feeds (static archive,
+  2006-2019, 1,093 sermons) link every file on the church's old web server
+  (`http://www.ccmodesto.com/mp3/`, `/am/`, the site root,
+  `media04.ccmodesto.com`). Those 404, and they are cleartext, which Android
+  refuses anyway: nothing in either feed could play or download.
+- The church moved its audio to its DigitalOcean bucket
+  (`https://ccmodesto.sfo2.digitaloceanspaces.com/mp3/<name>`); the 5-digit
+  names lost their leading zero (`sm01098` -> `sm1098`). New
+  `AudioUrlFixups.fix` maps the old links there. Checked against a full
+  listing of the bucket: 1,013 of the 1,093 now resolve.
+- Applied at the parse, on the disk-cache decode (these feeds never change,
+  so a refresh revalidates as unchanged and the copy parsed long ago is what
+  the app keeps), and again where a URL becomes a player item, a reverse
+  handoff or a download request (queue entries, playback states and download
+  rows hold their own snapshot). A guid that falls back to the enclosure URL
+  keeps the URL as published, so no identity changes.
+- 80 files are gone from the church's storage under any name: 79 guest
+  "sp" messages from 2008-2015 (Matt Phillips, David Burdick, Jonathan and
+  Matt Kehler, Eric Britt, Franz Bischof, K.P. Yohannan, Tom Hindman) and
+  Damian Kyle's "No Condemnation" (Romans 8:33-34, 2018, sm1445; the
+  church's own archive page links a copy that 404s too). Those still fail
+  with the player's 404 message, as before.
+
+**Sunday feed cover in the player**
+- Both feeds' own image is a zero-byte file on a cleartext URL, so the
+  Player showed a black square and the media notification had no art. The
+  working Topical cover the catalog card already used now also goes on the
+  podcast itself (`channel` override), and the canon's channel overrides
+  now apply to the disk copy at hydrate, so a cold start shows it from the
+  first frame.
+
+**Checks**
+- 224 unit tests (4 new in `AudioUrlFixupsTest`, every case a real feed link
+  with the bucket key the listing showed). On the emulator, from the cached
+  copy with the old links: Romans 16:1-16 (`mp3/sm1476`) streamed and its
+  background download completed; Philippians 1:6 (`am/sm01098` -> `sm1098`)
+  streamed steadily; Revelation 5 (`sp0565`, gone) shows the 404 message.
+
 ## v0.11.11-dev — Sermons by book, Damian Kyle in Matthew and John, refined catalog tiles, master list (2026-12-13)
 
 **Sermons by book, a pack kind of its own**

@@ -233,7 +233,9 @@ class FeedDiskCache(context: Context) {
             title = o.getString("title"),
             description = o.optStringOrNull("description"),
             pubDateMillis = if (o.has("pubDateMillis")) o.getLong("pubDateMillis") else null,
-            audioUrl = o.getString("audioUrl"),
+            // A copy parsed before a rewrite rule existed: these feeds
+            // revalidate as unchanged, so the cache is never re-parsed.
+            audioUrl = AudioUrlFixups.fix(o.getString("audioUrl")),
             audioMimeType = o.optStringOrNull("audioMimeType"),
             durationSeconds = if (o.has("durationSeconds")) o.getLong("durationSeconds") else null,
             episodeArtworkUrl = o.optStringOrNull("episodeArtworkUrl"),

@@ -200,10 +200,15 @@ class PodcastRepository(
                         val e = sem.withPermit { dc.readFile(f) } ?: return@launch
                         val url = e.podcast.feedUrl
                         validators.putIfAbsent(url, e.validators)
+                        // The canon's channel overrides (e.g. the working
+                        // cover for CCM's Sunday feeds, whose own image is
+                        // an empty file) apply to the disk copy too, so the
+                        // first frame of a cold start already has them.
+                        val pod = applySourceOverrides(canonical(SourceEntry(url, null)), e.podcast)
                         // Anything already in memory came from a fetch or a
                         // pack load and is at least as fresh as disk — it wins.
                         _podcasts.update { current ->
-                            if (current.containsKey(url)) current else current + (url to e.podcast)
+                            if (current.containsKey(url)) current else current + (url to pod)
                         }
                     }
                 }

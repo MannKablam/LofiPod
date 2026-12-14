@@ -601,7 +601,7 @@ class PlayerController(private val context: Context) {
             }
             if (controller == null || c.currentMediaItem != null) return@launch
             val restoreUri = restoreFile?.let { android.net.Uri.fromFile(it) }
-                ?: android.net.Uri.parse(ep.audioUrl)
+                ?: android.net.Uri.parse(com.lofipod.app.data.AudioUrlFixups.fix(ep.audioUrl))
             val item = MediaItem.Builder()
                 .setMediaId(ep.guid)
                 .setUri(restoreUri)
@@ -1202,7 +1202,8 @@ class PlayerController(private val context: Context) {
             val playUri = if (localFile != null) {
                 android.net.Uri.fromFile(localFile)
             } else {
-                android.net.Uri.parse(ep.audioUrl)
+                // Saved states and queue snapshots can predate a rewrite rule.
+                android.net.Uri.parse(com.lofipod.app.data.AudioUrlFixups.fix(ep.audioUrl))
             }
             val item = MediaItem.Builder()
                 .setMediaId(ep.guid)
@@ -3161,7 +3162,7 @@ class PlayerController(private val context: Context) {
             val metadata = c.mediaMetadata
             val newItem = MediaItem.Builder()
                 .setMediaId(guid)
-                .setUri(httpUrl)
+                .setUri(com.lofipod.app.data.AudioUrlFixups.fix(httpUrl))
                 .setMediaMetadata(metadata)
                 .build()
             _transientMessages.tryEmit("Download unavailable — resuming from stream.")
