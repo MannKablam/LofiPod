@@ -68,6 +68,11 @@ class FeedDiskCache(context: Context) {
         /** Opaque per-fetcher resume state (e.g. the Squarespace walk's
          *  backfill progress), owned and encoded by the fetcher. */
         val fetcherState: String? = null,
+        /** [com.lofipod.app.parser.RssParser.REVISION] of the reader that
+         *  parsed the cached copy (v0.11.11). An RSS feed whose copy an
+         *  older reader made is fetched and parsed in full once. Null in
+         *  files written before then and for the other fetchers. */
+        val parserRev: Int? = null,
     )
 
     /** One decoded cache file. */
@@ -176,6 +181,7 @@ class FeedDiskCache(context: Context) {
                 if (v.lastModified != null) put("lastModified", v.lastModified)
                 if (v.bodySha256 != null) put("bodySha256", v.bodySha256)
                 if (v.fetcherState != null) put("fetcherState", v.fetcherState)
+                if (v.parserRev != null) put("parserRev", v.parserRev)
                 put("episodes", JSONArray().apply {
                     for (e in p.episodes) put(encodeEpisode(e))
                 })
@@ -207,6 +213,7 @@ class FeedDiskCache(context: Context) {
                 lastModified = obj.optStringOrNull("lastModified"),
                 bodySha256 = obj.optStringOrNull("bodySha256"),
                 fetcherState = obj.optStringOrNull("fetcherState"),
+                parserRev = if (obj.has("parserRev")) obj.optInt("parserRev") else null,
             )
             return Entry(podcast, validators)
         }

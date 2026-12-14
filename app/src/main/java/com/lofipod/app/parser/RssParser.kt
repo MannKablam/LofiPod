@@ -5,6 +5,7 @@ import com.lofipod.app.data.AudioUrlFixups
 import com.lofipod.app.data.model.Episode
 import com.lofipod.app.data.model.Podcast
 import org.xmlpull.v1.XmlPullParser
+import org.xmlpull.v1.XmlPullParserException
 import java.io.ByteArrayInputStream
 import java.io.InputStream
 import java.io.StringReader
@@ -26,6 +27,17 @@ object RssParser {
 
     private const val NS_ITUNES = "http://www.itunes.com/dtds/podcast-1.0.dtd"
 
+    /**
+     * Revision of what this reader takes from a feed. A feed whose cached
+     * copy an older revision produced is fetched and parsed in full once
+     * (no conditional headers, no same-hash shortcut), so a reader fix
+     * reaches feeds that never change — a 304 or an identical body would
+     * otherwise keep the old copy forever. Bump it with any such fix.
+     *  - 1 (stored as no revision): through v0.11.10.
+     *  - 2: v0.11.11, the channel's `<itunes:image>` is read.
+     */
+    const val REVISION = 2
+
     fun parse(feedUrl: String, input: InputStream): Podcast =
         parse(feedUrl, input.use { it.readBytes() })
 
@@ -41,9 +53,13 @@ object RssParser {
      * feeds in flight, in the same heap as the audio pipeline. The String
      * copy is now built only on the rescue path below.
      */
-    fun parse(feedUrl: String, bytes: ByteArray): Podcast {
+    fun parse(feedUrl: String, bytes: ByteArray): Podcast = parse(feedUrl, bytes, Xml::newPullParser)
+
+    /** [parse] with the pull parser supplied: JVM tests, which have no
+     *  android.util.Xml, pass kxml2's KXmlParser — the parser the platform's is. */
+    internal fun parse(feedUrl: String, bytes: ByteArray, newParser: () -> XmlPullParser): Podcast {
         return try {
-            parseStream(feedUrl) { it.setInput(ByteArrayInputStream(bytes), null) }
+            parseStream(feedUrl, newParser) { it.setInput(ByteArrayInputStream(bytes), null) }
         } catch (e: org.xmlpull.v1.XmlPullParserException) {
             // Retry once with a tolerant pass that escapes bare ampersands
             // (the most common cause: feeds that emit `Q&A` or `Tom & Jerry`
@@ -57,7 +73,7 @@ object RssParser {
             // XML declaration is irrelevant to a Reader input.
             try {
                 val sanitized = rescueText(bytes)
-                parseStream(feedUrl) { it.setInput(StringReader(sanitized)) }.also {
+                parseStream(feedUrl, newParser) { it.setInput(StringReader(sanitized)) }.also {
                     com.lofipod.app.diagnostics.AppDiagnostics.recordFeedRescue(
                         feedUrl, "bare ampersand"
                     )
@@ -87,15 +103,22 @@ object RssParser {
     internal fun rescueText(bytes: ByteArray): String =
         AMPERSAND_FIXUP.replace(String(bytes, Charsets.UTF_8).removePrefix("﻿"), "&amp;")
 
-    private fun parseStream(feedUrl: String, setInput: (XmlPullParser) -> Unit): Podcast {
-        val parser: XmlPullParser = Xml.newPullParser()
+    private fun parseStream(
+        feedUrl: String,
+        newParser: () -> XmlPullParser,
+        setInput: (XmlPullParser) -> Unit,
+    ): Podcast {
+        val parser: XmlPullParser = newParser()
         parser.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, true)
         setInput(parser)
 
         var channelTitle = ""
         var channelDesc: String? = null
         var channelAuthor: String? = null
-        var channelArt: String? = null
+        // The channel's two cover tags, kept apart so the choice below doesn't
+        // depend on their order in the feed.
+        var rssArt: String? = null
+        var itunesArt: String? = null
         val episodes = mutableListOf<Episode>()
 
         // Walk to <channel>
@@ -104,34 +127,33 @@ object RssParser {
             if (event == XmlPullParser.START_TAG && parser.name == "channel") {
                 parser.next()
                 while (!(parser.eventType == XmlPullParser.END_TAG && parser.name == "channel")) {
+                    parser.requireNotEnded("channel")
                     if (parser.eventType != XmlPullParser.START_TAG) {
                         parser.next(); continue
                     }
                     val ns = parser.namespace
                     when (parser.name) {
                         "title" -> if (ns.isEmpty()) channelTitle = readText(parser) else skip(parser)
-                        "description" -> if (ns.isEmpty()) channelDesc = readText(parser) else skip(parser)
-                        "author" -> channelAuthor = readText(parser)
-                        "image" -> if (ns.isEmpty()) channelArt = readChannelImage(parser)
+                        "description" -> if (ns.isEmpty()) readTextOrNull(parser)?.let { channelDesc = it }
                             else skip(parser)
+                        "author" -> readTextOrNull(parser)?.let { channelAuthor = it }
+                        // Both cover tags are named "image", so both land here.
+                        // Until v0.11.11 the iTunes one fell to skip() and its
+                        // branch below never ran: feeds whose only cover is
+                        // <itunes:image> (CCM's Topical Studies and Thru the
+                        // Bible among them) had none.
+                        "image" -> when (ns) {
+                            "" -> readChannelImage(parser)?.let { rssArt = it }
+                            NS_ITUNES -> readItunesImage(parser)?.let { itunesArt = it }
+                            else -> skip(parser)
+                        }
                         "item" -> readItem(parser, feedUrl)?.let(episodes::add)
                         else -> {
                             // iTunes namespace
                             if (ns == NS_ITUNES) {
                                 when (parser.name) {
-                                    "image" -> {
-                                        val href = parser.getAttributeValue(null, "href")
-                                        if (!href.isNullOrBlank()) {
-                                            channelArt = href
-                                            skip(parser)
-                                        } else {
-                                            // Some feeds put the URL as text content instead of href.
-                                            val text = readText(parser)
-                                            if (text.isNotBlank()) channelArt = text
-                                        }
-                                    }
-                                    "author" -> channelAuthor = readText(parser)
-                                    "summary" -> if (channelDesc == null) channelDesc = readText(parser) else skip(parser)
+                                    "author" -> readTextOrNull(parser)?.let { channelAuthor = it }
+                                    "summary" -> if (channelDesc == null) channelDesc = readTextOrNull(parser) else skip(parser)
                                     else -> skip(parser)
                                 }
                             } else skip(parser)
@@ -147,10 +169,13 @@ object RssParser {
             title = channelTitle.ifBlank { feedUrl },
             author = channelAuthor,
             description = channelDesc,
-            // Defensive fallback: if channel-level art is missing/unparseable for any
-            // reason, use the first episode's per-episode artwork. Covers feeds with
-            // unusual XML quirks where our channel parser misses the URL.
-            artworkUrl = channelArt
+            // The RSS <image> first: it is the only one read before v0.11.11,
+            // so no cover that already showed changes. (Every built-in feed
+            // with both tags points them at the same file.) Then the iTunes
+            // cover. Last, as a defensive fallback, the first episode's own
+            // artwork, for feeds with neither.
+            artworkUrl = rssArt
+                ?: itunesArt
                 ?: episodes.firstOrNull { !it.episodeArtworkUrl.isNullOrBlank() }
                     ?.episodeArtworkUrl,
             episodes = episodes
@@ -171,6 +196,7 @@ object RssParser {
         parser.require(XmlPullParser.START_TAG, null, "item")
         parser.next()
         while (!(parser.eventType == XmlPullParser.END_TAG && parser.name == "item")) {
+            parser.requireNotEnded("item")
             if (parser.eventType != XmlPullParser.START_TAG) {
                 parser.next(); continue
             }
@@ -179,7 +205,7 @@ object RssParser {
                 "title" -> if (ns.isEmpty()) title = readText(parser) else skip(parser)
                 "guid" -> guid = readText(parser)
                 "pubDate" -> pubDate = readText(parser)
-                "description" -> if (ns.isEmpty() && desc == null) desc = readText(parser) else skip(parser)
+                "description" -> if (ns.isEmpty() && desc == null) desc = readTextOrNull(parser) else skip(parser)
                 "enclosure" -> {
                     audioUrl = parser.getAttributeValue(null, "url")
                     audioType = parser.getAttributeValue(null, "type")
@@ -203,17 +229,8 @@ object RssParser {
                     if (ns == NS_ITUNES) {
                         when (parser.name) {
                             "duration" -> duration = readText(parser)
-                            "image" -> {
-                                val href = parser.getAttributeValue(null, "href")
-                                if (!href.isNullOrBlank()) {
-                                    epArt = href
-                                    skip(parser)
-                                } else {
-                                    val text = readText(parser)
-                                    if (text.isNotBlank()) epArt = text
-                                }
-                            }
-                            "summary" -> if (desc == null) desc = readText(parser) else skip(parser)
+                            "image" -> readItunesImage(parser)?.let { epArt = it }
+                            "summary" -> if (desc == null) desc = readTextOrNull(parser) else skip(parser)
                             else -> skip(parser)
                         }
                     } else skip(parser)
@@ -243,7 +260,8 @@ object RssParser {
             // The guid fallback above keeps the URL as published, so an
             // item's identity never depends on the rewrite.
             audioUrl = AudioUrlFixups.fix(audioUrl!!),
-            audioMimeType = audioType,
+            // Empty is stored as null, as the disk cache reads it back.
+            audioMimeType = audioType?.takeIf { it.isNotEmpty() },
             durationSeconds = parseDuration(duration),
             episodeArtworkUrl = epArt,
             audioByteSize = audioBytes,
@@ -255,6 +273,7 @@ object RssParser {
         parser.require(XmlPullParser.START_TAG, null, "image")
         parser.next()
         while (!(parser.eventType == XmlPullParser.END_TAG && parser.name == "image")) {
+            parser.requireNotEnded("image")
             if (parser.eventType == XmlPullParser.START_TAG && parser.name == "url") {
                 url = readText(parser)
             } else if (parser.eventType == XmlPullParser.START_TAG) {
@@ -263,8 +282,42 @@ object RssParser {
                 parser.next()
             }
         }
-        return url
+        return url?.ifBlank { null }
     }
+
+    /**
+     * `<itunes:image href="…"/>`, channel or item. Some feeds put the URL
+     * in the text instead of `href`. Null when there is neither.
+     *
+     * Always consumes the whole element, children included (it ends on the
+     * element's END_TAG, like [skip]): a malformed one that nests the RSS
+     * layout (`<url>`, `<title>`) must not hand those children to the
+     * caller's loop, where a `<title>` would rename the show.
+     */
+    private fun readItunesImage(parser: XmlPullParser): String? {
+        val href = parser.getAttributeValue(null, "href")?.trim()
+        if (!href.isNullOrEmpty()) {
+            skip(parser)
+            return href
+        }
+        val depth = parser.depth
+        val text = StringBuilder()
+        while (true) {
+            when (parser.next()) {
+                XmlPullParser.END_TAG -> if (parser.depth == depth) break
+                XmlPullParser.TEXT -> if (parser.depth == depth) text.append(parser.text)
+                XmlPullParser.END_DOCUMENT -> parser.requireNotEnded("itunes:image")
+            }
+        }
+        return text.toString().trim().ifEmpty { null }
+    }
+
+    /** [readText], with an empty element read as null — the way the disk
+     *  cache reads an empty string back, so a re-parse of an unchanged feed
+     *  matches its cached copy (and an empty `<description/>` no longer
+     *  shadows the `<itunes:summary>` after it). */
+    private fun readTextOrNull(parser: XmlPullParser): String? =
+        readText(parser).takeIf { it.isNotEmpty() }
 
     private fun readText(parser: XmlPullParser): String {
         var result = ""
@@ -284,7 +337,24 @@ object RssParser {
             when (parser.next()) {
                 XmlPullParser.END_TAG -> depth--
                 XmlPullParser.START_TAG -> depth++
+                XmlPullParser.END_DOCUMENT -> parser.requireNotEnded("skipped element")
             }
+        }
+    }
+
+    /**
+     * Fail the parse when the document ends with [inside] still open. A body
+     * cut off mid-document (a feed script that hit its time limit still
+     * answers 200) comes back from strict KXmlParser as END_DOCUMENT, not an
+     * exception, and every loop in this reader would spin on it forever:
+     * parse never suspends, so the refresh timeout can't stop it, and the
+     * feed's lock is held. Thrown as XmlPullParserException, so it takes the
+     * usual path: one rescue attempt, then a failed refresh that keeps the
+     * cached copy.
+     */
+    private fun XmlPullParser.requireNotEnded(inside: String) {
+        if (eventType == XmlPullParser.END_DOCUMENT) {
+            throw XmlPullParserException("Feed ends inside <$inside>")
         }
     }
 

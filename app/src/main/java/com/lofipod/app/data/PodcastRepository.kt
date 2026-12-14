@@ -483,8 +483,13 @@ class PodcastRepository(
     private suspend fun fetchRss(src: SourceEntry, label: String, recordTimings: Boolean): Podcast {
         val url = src.feedUrl
         val previous = _podcasts.value[url]
-        // Validators only mean something alongside the content they validate.
-        val v = if (previous != null) validators[url] else null
+        // Validators only mean something alongside the content they validate,
+        // and only for a copy this version's reader made: one an older
+        // RssParser.REVISION parsed is fetched and parsed in full, once, so
+        // a reader fix reaches a feed that answers 304 or never changes.
+        val v = if (previous != null) {
+            validators[url]?.takeIf { it.parserRev == RssParser.REVISION }
+        } else null
         val tNet = System.nanoTime()
         val net = runInterruptible(Dispatchers.IO) {
             val rb = Request.Builder().url(url)    // UA is set globally by the http interceptor
@@ -511,6 +516,7 @@ class PodcastRepository(
                     etag = net.etag,
                     lastModified = net.lastModified,
                     bodySha256 = hash,
+                    parserRev = RssParser.REVISION,
                 )
                 if (previous != null && v?.bodySha256 == hash) {
                     validators[url] = newV

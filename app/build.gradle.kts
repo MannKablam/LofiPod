@@ -226,4 +226,8 @@ dependencies {
     // Innertube player-response fixtures need the real parser. Test-only —
     // the app keeps using the platform's org.json.
     testImplementation("org.json:json:20240303")
+    // kxml2 for JVM tests of RssParser (v0.11.11): android.util.Xml is a
+    // throwing stub on the local JVM, and the platform's pull parser is
+    // KXmlParser. Test-only, like org.json above.
+    testImplementation("net.sf.kxml:kxml2:2.3.0")
 }

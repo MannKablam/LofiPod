@@ -2,6 +2,78 @@
 
 Running notes on what's changed and why. Newest at top.
 
+## v0.11.11 — Covers from a feed's iTunes cover tag (2026-12-13)
+
+Shipped as tag v0.11.11, with the two v0.11.11-dev entries below
+(Sermons by book, Damian Kyle in Matthew and John, the master list; the
+Calvary Chapel Modesto Sunday feeds playing again, the 79 gone guest
+sermons hidden).
+
+**The feed reader read only one of a channel's two cover tags**
+- A feed names its cover in `<image><url>` (RSS), `<itunes:image href>`, or
+  both. Both elements are called "image", and RssParser's channel loop sent
+  every "image" to one branch that read the RSS one and skipped the rest, so
+  its iTunes branch never ran. A feed whose only cover is the iTunes tag
+  got none.
+- Five built-in shows are like that: Calvary Chapel Modesto's Topical
+  Studies and Thru the Bible (placeholder cards and a black player cover),
+  Bethany Bible Church and Now That We're A Family (no cover in the player
+  or notification; Bethany's card already used a pinned copy), and Just
+  Thinking (showed its newest episode's picture instead of the show's).
+- Now the "image" branch splits by namespace: RSS `<image><url>` first,
+  then the iTunes cover, then, as before, the first episode's own picture.
+  RSS first because it is the only one read until now, so no cover that
+  already showed changes; every built-in feed with both tags points them at
+  the same file. An RSS `<image>` with an empty `<url>` now falls through to
+  the iTunes cover instead of setting a blank one. Item-level covers share
+  the same helper (unchanged behaviour, the URL is now trimmed).
+
+**Saved copies pick it up**
+- A refresh keeps the copy it parsed earlier when the server answers 304 or
+  sends the same bytes, so the fix alone would never reach a feed that
+  doesn't change. New `RssParser.REVISION` (2) is stored with each feed's
+  revalidation state (`parserRev`, optional key, no cache version bump): a
+  copy an older reader made is fetched without conditional headers and
+  parsed in full once, then revalidates cheaply again. The merged history,
+  first-seen stamps and hidden episodes carry through the merge as on any
+  changed body.
+- Survey of all 17 built-in RSS feeds (2026-12-13): the five above carry
+  only `<itunes:image>`, in the standard iTunes namespace; the new covers
+  answer 200.
+
+**Review fixes (2-lens agent review plus a check of the fixes, findings verified)**
+- An `<itunes:image>` with no `href` and child elements (a malformed feed
+  copying the RSS `<url>`/`<title>` layout) left the reader inside it, so
+  its `<title>` would have renamed the show. The reader now consumes the
+  whole element and keeps only its own text.
+- Empty `<description/>`, `<itunes:summary/>`, author tags and an empty
+  enclosure `type` were kept as "" while the disk cache reads "" back as
+  none, so re-parsing an unchanged feed (which the one-time re-read does)
+  counted those episodes as changed and re-tagged their passages. They are
+  read as none now; an empty `<description/>` also stops hiding the
+  `<itunes:summary>` after it. In the built-in feeds that is one Bethany
+  item, and no item with both.
+- A feed body cut off mid-document (a feed script hitting its time limit
+  still answers 200) made the reader spin forever: strict KXmlParser
+  reports the cut as END_DOCUMENT, not an error, and none of the reader's
+  loops checked for it. The parse never suspends, so the refresh timeout
+  couldn't stop it, and the feed's lock stayed held. Mostly older; the
+  new iTunes-cover reader had added one more such path (a cut inside a
+  text-form `<itunes:image>`, which used to throw). Every loop now fails
+  the parse there ("Feed ends inside <item>"), so the refresh fails and the
+  cached copy stays. Reproduced first: all five cut-off cases hung to the
+  test's 10 s limit, then failed in milliseconds after the fix.
+
+**Checks**
+- 14 new tests parse real XML with kxml2's KXmlParser (the parser
+  android.util.Xml returns; new test-only dependency, already in the Gradle
+  cache): iTunes-only channel, RSS wins in either order, blank RSS url,
+  iTunes cover as text, other namespaces ignored, episode covers, a
+  malformed iTunes cover, empty fields matching their cached copy, five
+  cut-off feeds, the revision round-trips the disk cache. 244 tests pass;
+  debug build OK.
+- Not checked on the emulator (reserved for another session tonight).
+
 ## v0.11.11-dev — Calvary Chapel Modesto's Sunday feeds play again (2026-12-13)
 
 **Dead audio links rewritten**
