@@ -327,7 +327,8 @@ class Settings(private val context: Context) {
      * the "Open full audio diagnostics" entry point); when on, the Player
      * screen auto-grows a 4th tab + the tab supports an in-player
      * full-screen mode that keeps the mini-player at the bottom for
-     * transport while you read the live readouts.
+     * transport while you read the live readouts (as its floating button
+     * if the user has minimized it).
      */
     val showDiagnosticsTabInPlayer: Flow<Boolean> =
         context.dataStore.data.map { it[KEY_SHOW_DIAGNOSTICS_TAB_IN_PLAYER] ?: false }

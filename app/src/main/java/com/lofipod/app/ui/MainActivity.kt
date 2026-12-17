@@ -461,6 +461,8 @@ private fun AppNav(
     // Without this override the user would lose transport controls in
     // full-screen — keep the mini-player visible at the bottom so they
     // can pause / skip / scrub while the tab content fills the screen.
+    // It follows the app-wide minimize choice below like every other mini
+    // player: if minimized, the floating button stands in, one tap away.
     // Reset by PlayerScreen on disposal so navigating away cleans up.
     var forceMiniPlayerOnPlayer by remember { mutableStateOf(false) }
     val miniPlayerVisible =
@@ -469,20 +471,20 @@ private fun AppNav(
                 (onPlayerRoute && forceMiniPlayerOnPlayer)
             )
 
-    // Minimize (v0.11.10, user direction): on the catalog screens the mini
-    // player's "-" collapses it to a floating audio button where the "-"
-    // sat; tapping the button brings the player back. Other screens have no
-    // "-" and always show the full mini player; the choice is remembered, so
-    // coming back to the catalog finds it collapsed again.
-    val onCatalogRoute = currentRoute == "catalog" || currentRoute == "kabodPacks" ||
-        currentRoute == "sermonsByBook"
+    // Minimize: the mini player's "-" collapses it to a floating audio
+    // button where the "-" sat; tapping the button brings the player back.
+    // v0.11.10 put the "-" on the catalog screens only; since v0.11.12 (user
+    // direction) every mini player has it, including the one kept at the
+    // bottom of the full-screen player tabs. One choice for the whole app:
+    // collapsed on one screen means collapsed on the next, until the button
+    // is tapped.
     var miniMinimized by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     // Where the "-" sat, as its distance from the window's bottom-right
     // corner (physical, not RTL-relative), so the bubble keeps its place
     // across rotation, resizing and right-to-left layouts.
     var minimizeAnchor by remember { mutableStateOf<androidx.compose.ui.geometry.Offset?>(null) }
     var rootBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
-    val miniCollapsed = miniPlayerVisible && onCatalogRoute && miniMinimized
+    val miniCollapsed = miniPlayerVisible && miniMinimized
 
     Scaffold(
         modifier = Modifier.onGloballyPositioned { rootBounds = it.boundsInWindow() },
@@ -492,7 +494,7 @@ private fun AppNav(
                     controller = controller,
                     state = playerState,
                     onClick = { navigateToPlayerCleanly(nav) },
-                    onMinimize = if (onCatalogRoute) ({ miniMinimized = true }) else null,
+                    onMinimize = { miniMinimized = true },
                     onMinimizeAnchor = { center ->
                         rootBounds?.let { r ->
                             minimizeAnchor = androidx.compose.ui.geometry.Offset(
@@ -927,8 +929,8 @@ private fun MiniPlayer(
     controller: PlayerController,
     state: PlayerState,
     onClick: () -> Unit,
-    /** Non-null on the catalog screens: shows the "-" that collapses the
-     *  mini player into [MiniPlayerBubble]. */
+    /** Shows the "-" that collapses the mini player into [MiniPlayerBubble].
+     *  Every caller passes it (v0.11.12); null would hide the "-". */
     onMinimize: (() -> Unit)? = null,
     /** Window-space centre of the "-", so the bubble can appear there. */
     onMinimizeAnchor: (androidx.compose.ui.geometry.Offset) -> Unit = {},

@@ -242,8 +242,8 @@ fun SettingsScreen(
             // actively listening — fastest path from "wait, that's not
             // right" to live readouts is one tap on the tab strip, no nav
             // hop required. Includes its own full-screen mode that keeps
-            // the mini-player visible at the bottom for transport while
-            // you read.
+            // the mini-player at the bottom for transport while you read
+            // (as its floating button if the user has minimized it).
             DiagnosticsTabToggleRow()
             // Manual flush-valve button in Player. Off by default; on for
             // users who want a one-tap audio reset (clears the AudioTrack
@@ -433,7 +433,7 @@ private fun DiagnosticsTabToggleRow() {
                 style = MaterialTheme.typography.bodyLarge,
             )
             Text(
-                "Adds a 4th tab next to Notes / Details / Transcript with live audio-chain health, watchpoints, and a one-tap snapshot-to-note. Includes a full-screen mode that keeps the mini-player visible for transport.",
+                "Adds a 4th tab next to Notes / Details / Transcript with live audio-chain health, watchpoints, and a one-tap snapshot-to-note. Includes a full-screen mode that keeps the mini player (or its minimized button) at the bottom for transport.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

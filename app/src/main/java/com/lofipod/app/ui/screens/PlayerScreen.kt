@@ -6,6 +6,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -147,8 +149,9 @@ fun PlayerScreen(
      * — without it, full-screen mode hides every transport control along
      * with the player chrome, which is fine for reading-mode Notes but
      * leaves the user stranded if they want to pause / skip while watching
-     * Diagnostics scroll by. Default no-op so existing call sites don't
-     * have to change.
+     * Diagnostics scroll by. That mini player follows the app-wide minimize
+     * choice, so it may show as its floating button. Default no-op so
+     * existing call sites don't have to change.
      */
     onPlayerTabsFullscreenChange: (Boolean) -> Unit = {},
 ) {
@@ -366,7 +369,8 @@ fun PlayerScreen(
     // Mirror the fullscreen flag up to the host (MainActivity / AppNav) so
     // it can flip the mini-player from hidden (default on player route) to
     // visible during full-screen — necessary so the user keeps transport
-    // controls when the full-screen tab hides the player chrome above. Also
+    // controls when the full-screen tab hides the player chrome above
+    // (shown as its floating button if the user has minimized it). Also
     // resets to false on dispose so a back-navigation while still in
     // fullscreen mode doesn't leave the host with a stale flag.
     LaunchedEffect(tabsFullscreen) {
@@ -687,10 +691,17 @@ fun PlayerScreen(
                     .padding(horizontal = 24.dp, vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                // "Return to" chips. Decided here at the top of the block, as
+                // they always were, so their effects (the "Listened to"
+                // auto-dismiss, the furthest chip's arming) run exactly as
+                // before; drawn further down, over the artwork or in the
+                // waveform panel's header (v0.11.12, see there). At most one
+                // shows: the furthest chip yields to the jump-return one.
+                //
                 // Pending-return chip is a live-mode affordance only — it
                 // exists to bring the user back to where they were *before
                 // jumping* during playback. Hidden in preview.
-                if (!isPreview) {
+                val jumpReturnChip: ReturnChipSpec? = if (isPreview) null else
                     pendingReturn?.takeIf { it.guid == state.currentEpisodeGuid }?.let { pr ->
                         // Once the user has organically listened past the return
                         // point, the "go back" affordance no longer makes sense.
@@ -703,22 +714,22 @@ fun PlayerScreen(
                                 controller.dismissPendingReturn()
                             }
                         }
-                        ReturnChip(
-                            label = if (reached) "Listened to ${formatTime(pr.positionMs)}"
-                                    else "Return to ${formatTime(pr.positionMs)}",
+                        val time = formatTime(pr.positionMs)
+                        ReturnChipSpec(
+                            label = if (reached) "Listened to $time" else "Return to $time",
+                            time = time,
                             reached = reached,
                             onJump = { if (!reached) controller.consumePendingReturn() },
-                            onDismiss = { controller.dismissPendingReturn() }
+                            onDismiss = { controller.dismissPendingReturn() },
                         )
-                        Spacer(Modifier.height(8.dp))
                     }
-                }
                 // "Return to <furthest>" — the listener is well behind the
                 // furthest point they've genuinely reached (rewound to
                 // re-hear a passage, or resumed from an older playhead).
                 // One tap goes back to the frontier. Not for finished
                 // episodes (their furthest is just the end), and yields to
                 // the jump-return chip above when that one is showing.
+                var furthestReturnChip: ReturnChipSpec? = null
                 if (!isPreview) {
                     val marks = progressMarks
                     val furthest = marks?.takeIf { it.completedAt == 0L }?.furthestMs ?: 0L
@@ -730,15 +741,29 @@ fun PlayerScreen(
                     }
                     val jumpChipShowing = pendingReturn?.guid == state.currentEpisodeGuid
                     if (furthestChipArmed && !furthestChipDismissed && !jumpChipShowing && furthest > 0) {
-                        ReturnChip(
-                            label = "Return to ${formatTime(furthest)}",
+                        val time = formatTime(furthest)
+                        furthestReturnChip = ReturnChipSpec(
+                            label = "Return to $time",
+                            time = time,
                             reached = false,
                             onJump = { controller.seekTo(furthest) },
                             onDismiss = { furthestChipDismissed = true },
                         )
-                        Spacer(Modifier.height(8.dp))
                     }
                 }
+                val returnChip = jumpReturnChip ?: furthestReturnChip
+                // Over the artwork the chip shares the immersive flight with
+                // it: gone on the first frame immersive play is up, faded
+                // back in once the artwork has landed rather than popping in
+                // on the landing frame. (The overlay eats every touch while
+                // it is up, so the invisible chip can't be tapped.)
+                val returnChipAlpha by androidx.compose.animation.core.animateFloatAsState(
+                    targetValue = if (immersive.isShowing) 0f else 1f,
+                    animationSpec = if (immersive.isShowing) androidx.compose.animation.core.snap()
+                        else androidx.compose.animation.core.tween(durationMillis = 200),
+                    label = "returnChipAlpha",
+                )
+
                 // Display data flips based on mode. In preview mode the source
                 // is the resolved PreviewData; in live mode it's the player's
                 // state flow. Same UI surface, different feed.
@@ -762,7 +787,18 @@ fun PlayerScreen(
                 // panel needs to stay honest (scrubber for the whole-episode
                 // view, transport, the autoplay-countdown morph on the play
                 // button) stays visible around it.
+                //
+                // The "Return to" chip floats over the top of this square
+                // (v0.11.12, user direction). It used to take its own line
+                // above it, which pushed the title, transport and tabs down by
+                // a chip's height whenever one showed, squeezing the Notes tab
+                // until it was unreadable. Same reasoning as the waveform: the
+                // artwork is the one element up here that may be covered.
+                // While the waveform panel is open the chip sits in the
+                // panel's header row instead, off the wave (see WaveformPanel).
                 if (waveformExpanded && !isPreview) {
+                    val chipHeader: (@Composable () -> Unit)? =
+                        returnChip?.let { chip -> @Composable { ReturnChip(chip, compact = true) } }
                     WaveformPanel(
                         analysis = episodeAnalysis,
                         positionSource = { controller.currentPositionMs() },
@@ -771,29 +807,41 @@ fun PlayerScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(260.dp),
+                        header = chipHeader,
                     )
                 } else {
-                    // Bigger artwork with a thin-but-bold ink stroke between the
-                    // image and the screen edge (the chunky border is part of the
-                    // theme language — same as cassette/reel/ticker placeholder
-                    // surfaces). Uses outline at 0.7-alpha so it reads on every theme.
-                    ThemedArtwork(
-                        artworkUrl = displayedArtwork,
-                        size = 260.dp,
-                        // Tap = immersive play (v0.11.6). Live only: a
-                        // preview has no playback for the stage to show.
-                        // Ahead of the border so the stand-in hide during
-                        // the flight covers the border too.
-                        modifier = Modifier
-                            .immersiveArtworkSource(
-                                immersive,
-                                enabled = !isPreview && state.currentEpisodeGuid != null,
+                    Box(contentAlignment = Alignment.TopCenter) {
+                        // Bigger artwork with a thin-but-bold ink stroke between the
+                        // image and the screen edge (the chunky border is part of the
+                        // theme language — same as cassette/reel/ticker placeholder
+                        // surfaces). Uses outline at 0.7-alpha so it reads on every theme.
+                        ThemedArtwork(
+                            artworkUrl = displayedArtwork,
+                            size = 260.dp,
+                            // Tap = immersive play (v0.11.6). Live only: a
+                            // preview has no playback for the stage to show.
+                            // Ahead of the border so the stand-in hide during
+                            // the flight covers the border too.
+                            modifier = Modifier
+                                .immersiveArtworkSource(
+                                    immersive,
+                                    enabled = !isPreview && state.currentEpisodeGuid != null,
+                                )
+                                .border(
+                                    width = 3.dp,
+                                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)
+                                )
+                        )
+                        // Just inside the artwork's top edge.
+                        returnChip?.let { chip ->
+                            ReturnChip(
+                                chip,
+                                modifier = Modifier
+                                    .padding(top = 8.dp, start = 8.dp, end = 8.dp)
+                                    .graphicsLayer { alpha = returnChipAlpha },
                             )
-                            .border(
-                                width = 3.dp,
-                                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)
-                            )
-                    )
+                        }
+                    }
                 }
                 Spacer(Modifier.height(12.dp))
                 Text(
@@ -1410,16 +1458,60 @@ private fun SpeedChip(
     }
 }
 
+/** What a "Return to" / "Listened to" chip says and does. */
+private class ReturnChipSpec(
+    /** "Return to 12:34" / "Listened to 12:34". */
+    val label: String,
+    /** Just the time, "12:34", for the compact chip. */
+    val time: String,
+    /** The return point has been listened past: a check, and no jump. */
+    val reached: Boolean,
+    val onJump: () -> Unit,
+    val onDismiss: () -> Unit,
+)
+
+/**
+ * A "Return to" / "Listened to" chip. It floats over the player's artwork, so
+ * it has an opaque fill and a small shadow: the stock chip's clear fill would
+ * set its text straight on the cover image. Over the artwork the label may
+ * wrap to a second line at large text sizes: that moves nothing, and the time
+ * is the part that must not be cut.
+ *
+ * [compact] is the waveform panel's header version: the undo or check icon
+ * and the time on one line (screen readers still get the full label), and no
+ * dismiss X. A full label would wrap there at large text sizes, growing the
+ * header and shrinking the wave beneath it, and its X would sit beside the
+ * panel's own close X with the same glyph. It can still be dismissed once
+ * the panel is closed, and "Listened to" clears itself after 5 seconds.
+ */
 @Composable
 private fun ReturnChip(
-    label: String,
-    reached: Boolean,
-    onJump: () -> Unit,
-    onDismiss: () -> Unit
+    chip: ReturnChipSpec,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
 ) {
+    val reached = chip.reached
+    val onDismiss = chip.onDismiss
     AssistChip(
-        onClick = onJump,
-        label = { Text(label) },
+        onClick = chip.onJump,
+        modifier = modifier,
+        colors = AssistChipDefaults.assistChipColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ),
+        elevation = AssistChipDefaults.assistChipElevation(elevation = 3.dp),
+        label = {
+            if (compact) {
+                Text(
+                    chip.time,
+                    maxLines = 1,
+                    modifier = Modifier.clearAndSetSemantics {
+                        contentDescription = chip.label
+                    },
+                )
+            } else {
+                Text(chip.label)
+            }
+        },
         leadingIcon = {
             Icon(
                 if (reached) painterResource(R.drawable.check_24) else painterResource(R.drawable.undo_24),
@@ -1427,13 +1519,15 @@ private fun ReturnChip(
                 modifier = Modifier.size(18.dp)
             )
         },
-        trailingIcon = {
-            IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
-                Icon(
-                    painterResource(R.drawable.close_24),
-                    contentDescription = "Dismiss",
-                    modifier = Modifier.size(16.dp)
-                )
+        trailingIcon = if (compact) null else {
+            {
+                IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
+                    Icon(
+                        painterResource(R.drawable.close_24),
+                        contentDescription = "Dismiss",
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
             }
         }
     )

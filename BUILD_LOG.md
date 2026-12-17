@@ -2,6 +2,49 @@
 
 Running notes on what's changed and why. Newest at top.
 
+## v0.11.12-dev — Minimize on every mini player, "Return to" chip floats over the artwork (2026-12-16)
+
+**Every mini player can be minimized**
+- The "-" that collapses the mini player into the floating audio button was
+  on the catalog screens only (v0.11.10). Now every mini player has it:
+  episodes, search, settings, notes, history, My lists, the EQ and the rest,
+  and the one kept at the bottom of the player's full-screen tabs.
+- One choice for the whole app: minimized on one screen means minimized on
+  the next, until the button is tapped. The full-screen tabs follow it too,
+  so the Diagnostics setting's description now says the full-screen mode
+  keeps "the mini player (or its minimized button)" at the bottom.
+
+**The "Return to" chip no longer pushes the player down**
+- The "Return to 12:34" / "Listened to 12:34" chip (after a jump, or when
+  well behind the furthest point reached) took its own line above the
+  artwork, so whenever it showed, the title, controls and tabs moved down by
+  a chip's height and the Notes tab was squeezed until it was unreadable.
+- It now floats over the top of the artwork, with a solid fill and a small
+  shadow so it reads over any cover. Nothing below moves when it comes or
+  goes. While the waveform panel is open it sits in the panel's header row,
+  in place of the "Waveform" label, as a compact chip: the undo or check
+  icon and the time, no dismiss X (screen readers still hear the full
+  "Return to 12:34").
+- The rules for when each chip shows and hides are unchanged.
+
+**Review fixes** (two-lens agent review, findings verified)
+- Over the waveform the chip sat on the playhead, which follows the centre,
+  so a playhead drag that started on it jumped to the return point instead:
+  hence the header row. Compact there because a full label wraps at large
+  text sizes, growing the header and shrinking the wave, and its X sat
+  beside the panel's own close X with the same glyph (a check of the fixes
+  found both).
+- The label could lose its time at large text sizes; it may now wrap to a
+  second line, which moves nothing as an overlay.
+- After immersive play the chip popped in on top of the returning artwork in
+  a single frame; it now hides while immersive play is up and fades back in.
+- Comments and the settings text that said the full-screen tabs always show
+  the full mini player.
+
+**Checks**
+- Debug build OK, 244 unit tests pass. Not checked on a device or the
+  emulator.
+
 ## v0.11.11 — Covers from a feed's iTunes cover tag (2026-12-13)
 
 Shipped as tag v0.11.11, with the two v0.11.11-dev entries below

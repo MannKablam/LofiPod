@@ -84,11 +84,11 @@ import kotlin.math.max
  * auto-snapshot per minute total so a sustained demotion doesn't spam
  * Notes with dozens of duplicates.
  *
- * Full-screen mode: a separate sibling composable [FullScreenDiagnostics]
- * renders the same content sans the player chrome above the tab strip.
- * MainActivity reads the full-screen flag (lifted into a CompositionLocal
- * — see [LocalDiagnosticsFullScreen]) to keep the mini-player visible
- * at the bottom during full-screen mode for transport.
+ * Full-screen mode is in-band (see the note after this composable):
+ * PlayerScreen's tabsFullscreen flag hides the player chrome above the tab
+ * strip, and reaches AppNav through onPlayerTabsFullscreenChange, which
+ * keeps the mini-player at the bottom for transport (as its floating
+ * button if the user has minimized it).
  */
 @Composable
 fun PlayerDiagnosticsTab(
@@ -319,7 +319,8 @@ fun PlayerDiagnosticsTab(
 // while [isFullScreen] is true. The surrounding PlayerScreen hides the
 // player chrome above the tab strip (artwork / transport / scrubber)
 // when its tabsFullscreen flag is on, and MainActivity keeps the
-// mini-player anchored to the bottom so transport stays reachable.
+// mini-player anchored to the bottom so transport stays reachable (or its
+// floating button, if the user has minimized it).
 // One composable, two layouts — no separate full-screen surface.
 
 // ---------------------------------------------------------------------------

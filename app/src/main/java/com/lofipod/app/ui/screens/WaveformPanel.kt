@@ -109,6 +109,11 @@ fun interface PlayheadPositionSource {
  * serves both as null) keeps the panel open with a plain "Analyzing
  * audio..." line, so the long-press always visibly lands even when the
  * envelope isn't ready yet.
+ *
+ * [header], when given, takes the header row's title spot in place of the
+ * "Waveform" label (the player puts its "Return to" chip there, v0.11.12):
+ * anything floated over the wave itself would sit on the playhead, which
+ * auto-follow pins to the centre, and catch drags meant for it.
  */
 @Composable
 fun WaveformPanel(
@@ -117,6 +122,7 @@ fun WaveformPanel(
     onSeek: (Long) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    header: (@Composable () -> Unit)? = null,
 ) {
     // Live playhead, sampled on the frame clock. MutableLongState writes
     // compare by value, so a paused player (position frozen) produces no
@@ -158,12 +164,22 @@ fun WaveformPanel(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                "Waveform",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            // Weighted, so a wide header gives way to the recenter and
+            // close buttons instead of pushing them off the row.
+            Box(
                 modifier = Modifier.weight(1f),
-            )
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                if (header != null) {
+                    header()
+                } else {
+                    Text(
+                        "Waveform",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
             if (!followPlayhead) {
                 IconButton(onClick = {
                     // A decaying fling writing the pan while auto-follow
