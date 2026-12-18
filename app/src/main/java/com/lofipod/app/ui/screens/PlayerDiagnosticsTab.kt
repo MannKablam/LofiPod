@@ -353,6 +353,7 @@ private fun WatchpointsRow(
         add(wakeLockWatchpoint(playerState, snap))
         add(loadFactorWatchpoint(snap))
         add(stallWatchpoint(recentStallCount))
+        add(dropoutWatchpoint(snap.dropouts))
         add(playerStateWatchpoint(playerState))
     }
     Column {
@@ -360,8 +361,8 @@ private fun WatchpointsRow(
         Spacer(Modifier.height(6.dp))
         // Two columns so the chips stay readable on narrow devices. Order
         // is severity-first within each column would be nice but a stable
-        // categorical order (thread, perf hint, wake, load, stall, player)
-        // matches how a user reads them top-to-bottom for triage.
+        // categorical order (thread, perf hint, wake, load, stall, dropouts,
+        // player) matches how a user reads them top-to-bottom for triage.
         FlowOrColumn(watchpoints)
     }
 }
@@ -418,6 +419,13 @@ private fun audioThreadWatchpoint(snap: LiveDiagnosticSnap): Watchpoint {
     val pri = snap.audioThreadPriority
     val demotions = snap.priorityDemotions
     return when {
+        // The thread is only read inside the timed DSP path. With every
+        // enhancement off nothing times it, and any value shown would be
+        // left over from earlier DSP use (v0.11.12).
+        snap.passthrough -> Watchpoint(
+            "Thread: not timed", WatchpointStatus.NEUTRAL,
+            "Enhancements are off, so the audio chain isn't timed. Dropouts still watches the feed.",
+        )
         pri == Int.MIN_VALUE -> Watchpoint(
             "Thread: (unknown)", WatchpointStatus.NEUTRAL,
             "No buffer processed yet. Start playback to populate.",
@@ -439,6 +447,11 @@ private fun audioThreadWatchpoint(snap: LiveDiagnosticSnap): Watchpoint {
 
 private fun perfHintWatchpoint(snap: LiveDiagnosticSnap): Watchpoint {
     return when {
+        snap.passthrough -> Watchpoint(
+            "PerfHint: unused", WatchpointStatus.NEUTRAL,
+            "Not used while enhancements are off." +
+                if (snap.perfHintSessionActive) " A session from earlier stays open, idle." else "",
+        )
         !snap.perfHintApiSupported -> Watchpoint(
             "PerfHint: n/a", WatchpointStatus.NEUTRAL,
             "Android 12+ feature. Device runs without OS scheduling hints.",
@@ -482,6 +495,10 @@ private fun loadFactorWatchpoint(snap: LiveDiagnosticSnap): Watchpoint {
     val avg = snap.avgLoadFactor
     val max = snap.maxLoadFactor
     return when {
+        snap.passthrough -> Watchpoint(
+            "Load: bypassed", WatchpointStatus.NEUTRAL,
+            "Enhancements are off: audio passes through untouched, so there is no DSP load.",
+        )
         snap.bufferSamples == 0 -> Watchpoint(
             "Load: (no data)", WatchpointStatus.NEUTRAL,
             "No buffers timed yet.",
@@ -514,6 +531,39 @@ private fun stallWatchpoint(recentStalls: Int): Watchpoint {
         else -> Watchpoint(
             "Stalls (60s): $recentStalls", WatchpointStatus.BAD,
             "Multiple stalls. Something upstream is stuck.",
+        )
+    }
+}
+
+/**
+ * Dropouts the app can see, last minute (v0.11.12): AudioTrack underruns,
+ * rebuffers, and feed stalls where the output stopped taking audio (see
+ * AudioDropoutMonitor). Works with every enhancement off. Zero is shown
+ * neutral, not green: a Bluetooth link that drops packets in the radio
+ * happens below the app and never shows here. Full record, with the
+ * output route: Settings > App diagnostics.
+ */
+private fun dropoutWatchpoint(d: com.lofipod.app.audio.AudioDropoutMonitor.Recent): Watchpoint {
+    val detail = "${d.underruns} underrun(s), ${d.rebuffers} rebuffer(s)" +
+        (if (d.rebuffers > 0) " (worst ${d.worstRebufferMs} ms)" else "") +
+        ", ${d.outputStalls} output stall(s)" +
+        (if (d.outputStalls > 0) " (worst ${d.worstOutputStallMs} ms)" else "") +
+        " in the last minute." +
+        (if (d.cushionedStalls > 0) " Also ${d.cushionedStalls} brief feed stall(s) the buffer covered." else "")
+    return when {
+        d.total == 0 -> Watchpoint(
+            "App dropouts (60s): 0", WatchpointStatus.NEUTRAL,
+            "None seen by the app in the last minute." +
+                (if (d.cushionedStalls > 0) " ${d.cushionedStalls} brief feed stall(s) were covered by the buffer." else "") +
+                " Bluetooth link drops happen below the app and can't show here.",
+        )
+        d.total < 3 -> Watchpoint(
+            "App dropouts (60s): ${d.total}", WatchpointStatus.WARN,
+            detail,
+        )
+        else -> Watchpoint(
+            "App dropouts (60s): ${d.total}", WatchpointStatus.BAD,
+            "$detail Recurring: details in Settings > App diagnostics.",
         )
     }
 }
@@ -687,6 +737,7 @@ private data class LiveDiagnosticSnap(
     val passthrough: Boolean,
     val phaseMode: com.lofipod.app.audio.PhaseMode,
     val masterEnabled: Boolean,
+    val dropouts: com.lofipod.app.audio.AudioDropoutMonitor.Recent,
 ) {
     companion object {
         fun capture(): LiveDiagnosticSnap {
@@ -711,6 +762,7 @@ private data class LiveDiagnosticSnap(
                 // Min-Phase FIR / Linear-Phase FIR.
                 phaseMode = PlaybackService.sharedEq.currentPhaseMode(),
                 masterEnabled = AudioChainTelemetry.enabled,
+                dropouts = com.lofipod.app.audio.AudioDropoutMonitor.recent(),
             )
         }
     }
@@ -744,6 +796,10 @@ private fun formatLiveBlock(
     append("  perf_hint         = supported=${snap.perfHintApiSupported} active=${snap.perfHintSessionActive} targetUs=${snap.perfHintTargetNs / 1000}\n")
     append("  wake_lock         = ${if (snap.wakeLockHeld) "held" else "released"}\n")
     append("  load_factor       = avg=${"%.2f".format(snap.avgLoadFactor)} max=${"%.2f".format(snap.maxLoadFactor)} samples=${snap.bufferSamples}\n")
+    append("  dropouts_60s      = underruns=${snap.dropouts.underruns} rebuffers=${snap.dropouts.rebuffers} " +
+        "worst_rebuffer_ms=${snap.dropouts.worstRebufferMs} output_stalls=${snap.dropouts.outputStalls} " +
+        "worst_output_stall_ms=${snap.dropouts.worstOutputStallMs} " +
+        "covered_stalls=${snap.dropouts.cushionedStalls}\n")
     append("  player            = ${describePlayerState(playerState)}\n")
     append("  last_error        = ${errorVerbose ?: "(none)"}")
 }

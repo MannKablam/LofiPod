@@ -447,7 +447,8 @@ private val HELP_TEXT: String = """
       back_nav_fallback        Back-from-Player feedUrl unknown — used plain smartBack.
       autoplay_confirm_remote  Remote-controller (BT, vehicle, notification) play/pause intercepted as autoplay confirm. v0.10.13+: our own process's pauses no longer trigger this.
       controller_release_failed  Media3's MediaController.release threw on activity destroy (usually IllegalArgumentException "Service not registered" — framework race, swallowed since we're tearing down anyway).
-      audio_underrun_window    AudioTrack underran N times in 30s — worst gap M ms vs buffer K ms. Kernel-layer signal: the audio HAL ran dry, not just BUFFERING<->READY oscillation. If this fires repeatedly the DSP chain isn't keeping up.
+      audio_dropout_window     v0.11.12+ (was audio_underrun_window): one entry per 30 s burst. Underruns = the AudioTrack ran dry (app side; worst feed gap vs buffer size). Rebuffers = READY to BUFFERING outside a seek. Feed stalls = the audio stopped flowing for 300+ ms: 'no refill' means the output stopped taking audio (heard as a gap), 'refilled' means the app paused and the buffer covered it. out= is the device media was playing to.
+                               Output devices, focus losses, other apps' sounds and remote commands are under App diagnostics > Audio output and interruptions.
       audio_sink_error         ExoPlayer's DefaultAudioSink threw — Media3 chain-level failure.
       audio_codec_error        MediaCodec (decoder) threw — codec-level failure. If accompanied by mp3-decoder events look at Fix #4 (software decoder preference).
       audio_decoder_init       Which decoder Media3 picked for the current track. v0.10.13+ prefers non-c2.android.* MP3 decoders.

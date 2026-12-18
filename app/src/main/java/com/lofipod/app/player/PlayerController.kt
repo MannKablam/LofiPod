@@ -2634,6 +2634,14 @@ class PlayerController(private val context: Context) {
         // fact: the frame flow that let the trip through, the buffered
         // runway, the last discontinuity (a seek or transition seconds
         // earlier points at a timeline artifact), and the health snapshot.
+        // The Player Diagnostics tab's "Stalls (60s)" chip and its
+        // auto-snapshot read the audio-chain event ring, not AppDiagnostics.
+        // Until v0.11.12 nothing wrote stalls there, so the chip sat at 0
+        // through every real recovery.
+        com.lofipod.app.audio.AudioChainTelemetry.logEvent(
+            "renderer_stall",
+            "$kind at ${recoveryPosMs / 1000}s speed=${"%.2fx".format(speed)}",
+        )
         com.lofipod.app.diagnostics.AppDiagnostics.recordOther(
             identifier = "renderer_stall",
             detail = "Force-flushed at ${recoveryPosMs / 1000}s ($kind, speed=${"%.2fx".format(speed)}). " +

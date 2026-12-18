@@ -106,6 +106,13 @@ class PlaybackService : MediaSessionService() {
      * the first underrun, when the cause (a GC, a thermal clamp, the
      * analyzer) was most likely still in effect. Main-thread confined like
      * every other analytics callback.
+     *
+     * Since v0.11.12 this is the one DROPOUT window: rebuffers and feed
+     * stalls (see [com.lofipod.app.audio.AudioDropoutMonitor]) open and
+     * fill the same window and land in the same `audio_dropout_window`
+     * entry, so a stutter burst costs PLAYBACK's 50-entry cap one entry per
+     * 30 s, as underruns alone did, and the end_wedge / handoff /
+     * audio_sink_error evidence survives as long as it did before.
      */
     private var underrunWindowStartMs: Long = 0L
     private var underrunWindowCount: Int = 0
@@ -135,6 +142,36 @@ class PlaybackService : MediaSessionService() {
      */
     private var lastTrackSig: String? = null
     private var trackReinitsSinceLogged = 0
+
+    /** The dropout window's rebuffer and feed-stall share (v0.11.12); see
+     *  the underrun window above. [windowStallNotes] keeps the first few
+     *  stalls as "gap/refilled ms" with their verdict. */
+    private var windowRebuffers = 0
+    private var windowWorstRebufferMs = 0L
+    private var windowOutputStalls = 0
+    private var windowCushionedStalls = 0
+    private val windowStallNotes = ArrayList<String>()
+    private var windowRoute = ""
+
+    /** elapsedRealtime of the last seek or item change: BUFFERING right
+     *  after one is the expected refill, not a dropout. */
+    private var lastDiscontinuityAtMs = 0L
+    /** elapsedRealtime when a READY to BUFFERING drop began (0 = none). */
+    private var rebufferStartedAtMs = 0L
+    /** A counted rebuffer brings one AudioTrack underrun of its own (the
+     *  write that resumes after the sink ran dry). It can land before or
+     *  just after READY, so the rebuffer claims it: true from the drop to
+     *  BUFFERING until that underrun arrives, up to [REBUFFER_UNDERRUN_GRACE_MS]
+     *  after READY; cleared when the rebuffer is abandoned. */
+    private var rebufferOwesUnderrun = false
+    private var rebufferEndedAtMs = 0L
+    /** elapsedRealtime of the last underrun: a feed stall that ran into one
+     *  was the app, not the output. */
+    private var lastUnderrunAtMs = 0L
+    private var lastPlaybackState = Player.STATE_IDLE
+
+    /** Output devices, route and other apps' sounds; see [AudioOutputWatch]. */
+    private var outputWatch: AudioOutputWatch? = null
 
     companion object {
         // Shared EQ instance — UI can grab it via app-level holder
@@ -206,6 +243,17 @@ class PlaybackService : MediaSessionService() {
          *  window — same time base across all three signals so a
          *  reader can correlate by looking at "ago" timestamps. */
         private const val AUDIO_UNDERRUN_WINDOW_MS = 30_000L
+
+        /** BUFFERING within this long of a seek or item change is the
+         *  expected refill, not a rebuffer. */
+        private const val REBUFFER_SETTLE_MS = 2_000L
+
+        /** How long after READY a rebuffer can still claim its underrun. */
+        private const val REBUFFER_UNDERRUN_GRACE_MS = 1_000L
+
+        /** Feed stalls described one by one in a dropout window entry;
+         *  the rest are only counted. */
+        private const val MAX_STALL_NOTES = 6
     }
 
     override fun onCreate() {
@@ -332,9 +380,13 @@ class PlaybackService : MediaSessionService() {
 
         player.addListener(object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
+                // Before anything else: the feed-gap watch must see the
+                // edge so the gap across a pause or rebuffer is not counted.
+                com.lofipod.app.audio.AudioDropoutMonitor.onPlayingChanged(isPlaying)
                 if (isPlaying) {
                     acquirePlaybackWakeLock()
                     startSaveTicker(player)
+                    outputWatch?.logRouteIfChanged()
                 } else {
                     stopSaveTicker()
                     // At a natural end (READY -> ENDED) isPlaying flips false in
@@ -364,6 +416,9 @@ class PlaybackService : MediaSessionService() {
                 mediaItem: androidx.media3.common.MediaItem?,
                 reason: Int,
             ) {
+                lastDiscontinuityAtMs = android.os.SystemClock.elapsedRealtime()
+                rebufferStartedAtMs = 0L
+                rebufferOwesUnderrun = false
                 // New item ⇒ old pauses are meaningless.
                 sharedPauseTap.clearPauses()
                 sharedPauseTap.postAnchor(player.currentPosition)
@@ -432,6 +487,9 @@ class PlaybackService : MediaSessionService() {
                 reason: Int,
             ) {
                 sharedPauseTap.postAnchor(newPosition.positionMs)
+                lastDiscontinuityAtMs = android.os.SystemClock.elapsedRealtime()
+                rebufferStartedAtMs = 0L
+                rebufferOwesUnderrun = false
                 // Replay heatmap: a discontinuity ends any continuous-listen
                 // interval; the next one starts at the landing position.
                 // Without the rebase, the first post-seek tick would read
@@ -468,6 +526,7 @@ class PlaybackService : MediaSessionService() {
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
+                trackRebuffer(player, playbackState)
                 // Covers flushes with no discontinuity (route changes etc.):
                 // after the pipeline refills, position hasn't advanced, so
                 // it's a valid anchor for the restarted stream.
@@ -547,6 +606,18 @@ class PlaybackService : MediaSessionService() {
                 elapsedSinceLastFeedMs: Long,
             ) {
                 recordAudioUnderrun(bufferSize, bufferSizeMs, elapsedSinceLastFeedMs, player)
+                // A counted rebuffer brings exactly one underrun of its own
+                // (the resume write), before or just after READY; count the
+                // gap once. See [rebufferOwesUnderrun].
+                val now = android.os.SystemClock.elapsedRealtime()
+                lastUnderrunAtMs = now
+                val owned = rebufferOwesUnderrun &&
+                    (rebufferStartedAtMs != 0L || now - rebufferEndedAtMs < REBUFFER_UNDERRUN_GRACE_MS)
+                if (owned) {
+                    rebufferOwesUnderrun = false
+                } else {
+                    com.lofipod.app.audio.AudioDropoutMonitor.noteUnderrun(elapsedSinceLastFeedMs)
+                }
             }
 
             override fun onAudioSinkError(
@@ -578,7 +649,9 @@ class PlaybackService : MediaSessionService() {
                 // end_wedge / handoff / remote_play_at_end entries from the
                 // category's 50-entry cap within minutes. Rebuffer storms
                 // stay aggregated by the 30 s window timer, as designed.
-                if (!isPlaying && isRealStop(player)) flushUnderrunWindow()
+                if (!isPlaying && isRealStop(player)) {
+                    flushDropoutWindow()
+                }
             }
 
             override fun onPlayWhenReadyChanged(
@@ -588,7 +661,38 @@ class PlaybackService : MediaSessionService() {
             ) {
                 // A pause made while already BUFFERING fires no isPlaying
                 // edge (it was false already); the intent drop is the stop.
-                if (!playWhenReady) flushUnderrunWindow()
+                if (!playWhenReady) {
+                    flushDropoutWindow()
+                    // A pause abandons an open rebuffer; resuming must not
+                    // count the paused time as a dropout.
+                    rebufferStartedAtMs = 0L
+                    rebufferOwesUnderrun = false
+                }
+                // A change the user did not make from a controller: focus
+                // loss (another app took the audio), the headset unplugged
+                // or disconnected, a remote device, suppressed too long.
+                if (reason != Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST) {
+                    com.lofipod.app.diagnostics.AppDiagnostics.recordOutput(
+                        "play_when_ready",
+                        "${if (playWhenReady) "play" else "pause"} by ${playWhenReadyReasonName(reason)} | " +
+                            "${itemTag(player)} out=${outputWatch?.routeLabel() ?: "?"}",
+                    )
+                }
+            }
+
+            override fun onPlaybackSuppressionReasonChanged(
+                eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime,
+                playbackSuppressionReason: Int,
+            ) {
+                // Suppressed = playWhenReady stays true but no sound comes
+                // out, e.g. another app holds transient audio focus. The
+                // listener hears a gap that resumes on its own.
+                com.lofipod.app.diagnostics.AppDiagnostics.recordOutput(
+                    if (playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE) {
+                        "playback_unsuppressed"
+                    } else "playback_suppressed",
+                    "${suppressionReasonName(playbackSuppressionReason)} | ${itemTag(player)}",
+                )
             }
 
             override fun onPlaybackStateChanged(
@@ -597,7 +701,9 @@ class PlaybackService : MediaSessionService() {
             ) {
                 // Same for an end or an error reached straight from
                 // BUFFERING (no isPlaying edge either).
-                if (state == Player.STATE_ENDED || state == Player.STATE_IDLE) flushUnderrunWindow()
+                if (state == Player.STATE_ENDED || state == Player.STATE_IDLE) {
+                    flushDropoutWindow()
+                }
             }
 
             override fun onMediaItemTransition(
@@ -771,6 +877,17 @@ class PlaybackService : MediaSessionService() {
             .setCallback(AutoplayConfirmCallback)
             .build()
 
+        // Dropout and output watch (v0.11.12): feed gaps from the playback
+        // thread, output devices and route, other apps' sounds.
+        com.lofipod.app.audio.AudioDropoutMonitor.stallListener = { gapMs, refilledMs, windowMs ->
+            onFeedStall(gapMs, refilledMs, windowMs, player)
+        }
+        outputWatch = AudioOutputWatch(
+            context = this,
+            playbackTag = { "${itemTag(player)} playing=${player.isPlaying}" },
+            wantsToPlay = { player.playWhenReady },
+        ).also { it.start() }
+
         com.lofipod.app.diagnostics.StartupTimings.record(
             "playback_service_oncreate",
             tOnCreate,
@@ -814,6 +931,27 @@ class PlaybackService : MediaSessionService() {
      * default handling. Only true remote controllers hit the intercept.
      */
     private object AutoplayConfirmCallback : MediaSession.Callback {
+
+        private val LOGGED_REMOTE_COMMANDS = setOf(
+            Player.COMMAND_PLAY_PAUSE,
+            Player.COMMAND_STOP,
+            Player.COMMAND_SEEK_BACK,
+            Player.COMMAND_SEEK_FORWARD,
+            Player.COMMAND_SEEK_TO_PREVIOUS,
+            Player.COMMAND_SEEK_TO_NEXT,
+            Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM,
+        )
+
+        private fun remoteCommandName(command: Int): String = when (command) {
+            Player.COMMAND_PLAY_PAUSE -> "play/pause"
+            Player.COMMAND_STOP -> "stop"
+            Player.COMMAND_SEEK_BACK -> "seek back"
+            Player.COMMAND_SEEK_FORWARD -> "seek forward"
+            Player.COMMAND_SEEK_TO_PREVIOUS -> "previous"
+            Player.COMMAND_SEEK_TO_NEXT -> "next"
+            Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM -> "seek"
+            else -> "command $command"
+        }
         /**
          * Media-button keys (Bluetooth / car / headset). The one place the
          * REAL remote caller of a key is known — if the key passes, Media3
@@ -827,7 +965,35 @@ class PlaybackService : MediaSessionService() {
             session: MediaSession,
             controllerInfo: MediaSession.ControllerInfo,
             intent: Intent,
-        ): Boolean = FinishedEndGuardPlayer.interceptMediaButton(session, controllerInfo, intent)
+        ): Boolean {
+            logMediaButton(session, controllerInfo, intent)
+            return FinishedEndGuardPlayer.interceptMediaButton(session, controllerInfo, intent)
+        }
+
+        /** Headset, car and watch buttons (v0.11.12): which key, from which
+         *  package, and what the player was doing. A flaky in-ear sensor
+         *  or a car that sends play/pause shows up here. Key-down only. */
+        private fun logMediaButton(
+            session: MediaSession,
+            controllerInfo: MediaSession.ControllerInfo,
+            intent: Intent,
+        ) {
+            runCatching {
+                @Suppress("DEPRECATION")
+                val key = intent.getParcelableExtra<android.view.KeyEvent>(Intent.EXTRA_KEY_EVENT)
+                    ?: return
+                if (key.action != android.view.KeyEvent.ACTION_DOWN || key.repeatCount > 0) return
+                com.lofipod.app.diagnostics.AppDiagnostics.recordOutput(
+                    "media_button",
+                    "${android.view.KeyEvent.keyCodeToString(key.keyCode)} from ${controllerInfo.packageName} | " +
+                        remotePlayerTag(session.player),
+                )
+            }
+        }
+
+        private fun remotePlayerTag(p: Player): String =
+            "guid=${p.currentMediaItem?.mediaId ?: "(none)"} at ${p.currentPosition / 1000}s " +
+                "playWhenReady=${p.playWhenReady}"
 
         // Media3 1.5 deprecated this MediaSession.Callback.onPlayerCommandRequest
         // override in favor of a slightly different signature. The functional
@@ -843,6 +1009,15 @@ class PlaybackService : MediaSessionService() {
             controller: MediaSession.ControllerInfo,
             playerCommand: Int,
         ): Int {
+            // Commands from outside the app (v0.11.12): earbuds, a car, a
+            // watch, the system. Our own controllers share our uid.
+            if (controller.uid != android.os.Process.myUid() && playerCommand in LOGGED_REMOTE_COMMANDS) {
+                com.lofipod.app.diagnostics.AppDiagnostics.recordOutput(
+                    "remote_command",
+                    "${remoteCommandName(playerCommand)} from ${controller.packageName} | " +
+                        remotePlayerTag(session.player),
+                )
+            }
             if (playerCommand != Player.COMMAND_PLAY_PAUSE) {
                 return SessionResult.RESULT_SUCCESS
             }
@@ -1035,6 +1210,10 @@ class PlaybackService : MediaSessionService() {
         if (furthestTrackerLazy.isInitialized()) furthestTracker.close()
         stopSaveTicker()
         releasePlaybackWakeLock()
+        com.lofipod.app.audio.AudioDropoutMonitor.stallListener = null
+        flushDropoutWindow()
+        outputWatch?.stop()
+        outputWatch = null
         mediaSession?.run {
             player.release()
             release()
@@ -1079,17 +1258,7 @@ class PlaybackService : MediaSessionService() {
         elapsedSinceLastFeedMs: Long,
         player: Player,
     ) {
-        val now = System.currentTimeMillis()
-        if (underrunWindowCount == 0) {
-            underrunWindowStartMs = now
-            underrunWindowItem = itemTag(player)
-            underrunWindowHealth = com.lofipod.app.diagnostics.AudioHealth.snapshot()
-            underrunFlushJob?.cancel()
-            underrunFlushJob = scope.launch {
-                delay(AUDIO_UNDERRUN_WINDOW_MS)
-                flushUnderrunWindow()
-            }
-        }
+        openDropoutWindow(player)
         underrunWindowCount++
         underrunWindowBufferMs = bufferSizeMs
         if (elapsedSinceLastFeedMs > underrunWindowWorstElapsedMs) {
@@ -1107,18 +1276,55 @@ class PlaybackService : MediaSessionService() {
             player.playbackState == Player.STATE_ENDED ||
             player.playbackState == Player.STATE_IDLE
 
-    /** Write the open underrun window (if any) and reset. Called by the
+    /** Open the dropout window if none is open: the first underrun,
+     *  rebuffer or feed stall of a burst stamps the item, the health
+     *  snapshot and the output route, and arms the 30 s timer. */
+    private fun openDropoutWindow(player: Player) {
+        if (underrunWindowCount != 0 || windowRebuffers != 0 ||
+            windowOutputStalls != 0 || windowCushionedStalls != 0
+        ) return
+        underrunWindowStartMs = System.currentTimeMillis()
+        underrunWindowItem = itemTag(player)
+        underrunWindowHealth = com.lofipod.app.diagnostics.AudioHealth.snapshot()
+        windowRoute = outputWatch?.routeLabel() ?: "?"
+        underrunFlushJob?.cancel()
+        underrunFlushJob = scope.launch {
+            delay(AUDIO_UNDERRUN_WINDOW_MS)
+            flushDropoutWindow()
+        }
+    }
+
+    /** Write the open dropout window (if any) and reset. Called by the
      *  window timer and whenever playback really stops (pause, end,
-     *  error) — never on a rebuffer edge; see [isRealStop]. */
-    private fun flushUnderrunWindow() {
+     *  error) — never on a rebuffer edge; see [isRealStop]. One
+     *  `audio_dropout_window` entry (v0.11.12; `audio_underrun_window`
+     *  before) carries underruns, rebuffers and feed stalls. */
+    private fun flushDropoutWindow() {
         underrunFlushJob?.cancel()
         underrunFlushJob = null
-        if (underrunWindowCount == 0) return
+        if (underrunWindowCount == 0 && windowRebuffers == 0 &&
+            windowOutputStalls == 0 && windowCushionedStalls == 0
+        ) return
         val spanS = ((System.currentTimeMillis() - underrunWindowStartMs) / 1000L).coerceAtLeast(1L)
+        val parts = buildList {
+            if (underrunWindowCount > 0) add(
+                "$underrunWindowCount underrun(s), worst feed gap ${underrunWindowWorstElapsedMs}ms " +
+                    "(buffer sized ${underrunWindowBufferMs}ms)"
+            )
+            if (windowRebuffers > 0) add(
+                "$windowRebuffers rebuffer(s), worst ${windowWorstRebufferMs}ms"
+            )
+            val stalls = windowOutputStalls + windowCushionedStalls
+            if (stalls > 0) add(
+                "$stalls feed stall(s): $windowOutputStalls with no refill (output stopped taking audio), " +
+                    "$windowCushionedStalls refilled (covered by the buffer) [" +
+                    windowStallNotes.joinToString(", ") +
+                    (if (stalls > windowStallNotes.size) ", ..." else "") + "]"
+            )
+        }
         com.lofipod.app.diagnostics.AppDiagnostics.recordPlayback(
-            "audio_underrun_window",
-            "$underrunWindowCount underrun(s) over ${spanS}s — worst gap " +
-                "${underrunWindowWorstElapsedMs}ms (buffer sized ${underrunWindowBufferMs}ms) " +
+            "audio_dropout_window",
+            parts.joinToString("; ") + " over ${spanS}s out=$windowRoute " +
                 "$underrunWindowItem | $underrunWindowHealth",
         )
         underrunWindowStartMs = 0L
@@ -1127,6 +1333,100 @@ class PlaybackService : MediaSessionService() {
         underrunWindowBufferMs = 0L
         underrunWindowItem = ""
         underrunWindowHealth = ""
+        windowRebuffers = 0
+        windowWorstRebufferMs = 0L
+        windowOutputStalls = 0
+        windowCushionedStalls = 0
+        windowStallNotes.clear()
+        windowRoute = ""
+    }
+
+    /**
+     * Rebuffer measurement from the state edges. A drop from READY to
+     * BUFFERING while the user wants playback, more than
+     * [REBUFFER_SETTLE_MS] after a seek or item change, opens one; READY
+     * with playWhenReady still true closes and records it. Anything else
+     * (a pause, a seek, an end, an error) abandons it.
+     */
+    private fun trackRebuffer(player: Player, state: Int) {
+        val now = android.os.SystemClock.elapsedRealtime()
+        val previous = lastPlaybackState
+        lastPlaybackState = state
+        when (state) {
+            Player.STATE_BUFFERING -> {
+                if (previous == Player.STATE_READY && player.playWhenReady &&
+                    now - lastDiscontinuityAtMs > REBUFFER_SETTLE_MS
+                ) {
+                    rebufferStartedAtMs = now
+                    rebufferOwesUnderrun = true
+                }
+            }
+            Player.STATE_READY -> {
+                val started = rebufferStartedAtMs
+                rebufferStartedAtMs = 0L
+                if (started == 0L || !player.playWhenReady) rebufferOwesUnderrun = false
+                if (started != 0L && player.playWhenReady) {
+                    rebufferEndedAtMs = now
+                    val lengthMs = now - started
+                    com.lofipod.app.audio.AudioDropoutMonitor.noteRebuffer(lengthMs)
+                    openDropoutWindow(player)
+                    windowRebuffers++
+                    if (lengthMs > windowWorstRebufferMs) windowWorstRebufferMs = lengthMs
+                }
+            }
+            else -> {
+                rebufferStartedAtMs = 0L
+                rebufferOwesUnderrun = false
+            }
+        }
+    }
+
+    /**
+     * Main thread: a feed stall reported by the playback thread, with the
+     * audio pushed in the [com.lofipod.app.audio.AudioDropoutMonitor.REFILL_WINDOW_MS]
+     * after it. At the normal pace the thread pushes windowMs x speed of
+     * media; after the app itself stalled it also refills what the
+     * AudioTrack drained meanwhile, about gap x speed more. Half of that
+     * extra or more = refilled (the buffer covered it); less = the output
+     * stopped taking audio, which is what the listener hears as a gap.
+     * Unmeasured (cut short by a flush or a pause) counts as refilled.
+     * A stall that ran into an underrun counts as the app's, never the
+     * output's: the underrun already counts it.
+     */
+    private fun onFeedStall(gapMs: Long, refilledMs: Long, windowMs: Long, player: Player) {
+        val speed = player.playbackParameters.speed.toDouble().coerceAtLeast(0.1)
+        // A stall that ran the AudioTrack dry was the app (the underrun is
+        // already counted); after one that long the refill is capped by the
+        // buffer's size, so the burst test below would misread it.
+        val hitUnderrun = lastUnderrunAtMs != 0L &&
+            android.os.SystemClock.elapsedRealtime() - lastUnderrunAtMs < gapMs + windowMs + 1_000L
+        val outputSide = !hitUnderrun && refilledMs >= 0L &&
+            refilledMs - windowMs * speed < 0.5 * gapMs * speed
+        com.lofipod.app.audio.AudioDropoutMonitor.noteFeedStall(gapMs, outputSide)
+        openDropoutWindow(player)
+        if (outputSide) windowOutputStalls++ else windowCushionedStalls++
+        if (windowStallNotes.size < MAX_STALL_NOTES) {
+            val refill = if (refilledMs >= 0L) "${refilledMs}ms in ${windowMs}ms" else "?"
+            windowStallNotes.add("${gapMs}ms gap/$refill ${if (outputSide) "no refill" else "refilled"}")
+        }
+    }
+
+    private fun playWhenReadyReasonName(reason: Int): String = when (reason) {
+        Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST -> "user request"
+        Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS -> "audio focus loss (another app took the audio)"
+        Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY -> "output disconnected (becoming noisy)"
+        Player.PLAY_WHEN_READY_CHANGE_REASON_REMOTE -> "remote player"
+        Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM -> "end of item"
+        Player.PLAY_WHEN_READY_CHANGE_REASON_SUPPRESSED_TOO_LONG -> "suppressed too long"
+        else -> "reason $reason"
+    }
+
+    private fun suppressionReasonName(reason: Int): String = when (reason) {
+        Player.PLAYBACK_SUPPRESSION_REASON_NONE -> "none"
+        Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS -> "transient audio focus loss (another app)"
+        2 -> "unsuitable audio route"
+        3 -> "unsuitable audio output"
+        else -> "reason $reason"
     }
 
     /** "guid=… at 123s src=file" for the player's current item. */

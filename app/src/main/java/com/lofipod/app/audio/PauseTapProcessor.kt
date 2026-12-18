@@ -156,9 +156,22 @@ class PauseTapProcessor : BaseAudioProcessor() {
         // we stay unanchored until the next post — typically the READY
         // transition a moment later. Degrade, never mis-anchor.
         flushGen = postedAnchorGen
+        // A flush restarts the feed; the gap across it is not a dropout.
+        AudioDropoutMonitor.onFlush()
     }
 
     override fun queueInput(inputBuffer: ByteBuffer) {
+        // Dropout watch (v0.11.12): only buffers that carry audio count.
+        // The pipeline also calls this with an empty buffer whenever its
+        // output is polled, so counting those would hide a decoder that
+        // has stopped delivering while the sink keeps polling.
+        if (inputBuffer.hasRemaining()) {
+            val bpf = bytesPerFrame
+            AudioDropoutMonitor.onFeed(
+                frames = if (bpf > 0) inputBuffer.remaining() / bpf else 0,
+                sampleRate = sampleRate,
+            )
+        }
         // Adopt a freshly posted anchor for this post-flush stream. The
         // anchor is the media position of frame 0 since the flush.
         if (!anchored) {

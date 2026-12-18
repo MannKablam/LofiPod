@@ -97,6 +97,18 @@ object AppDiagnostics {
          * device IP.
          */
         YOUTUBE("YouTube"),
+        /**
+         * Where the audio goes and who interrupts it (v0.11.12): output
+         * devices connected and removed (Bluetooth, wired, speaker), the
+         * route media is playing to, playback suppressed by another app's
+         * audio focus, pauses forced by focus loss or a disconnected
+         * headset, other apps' sounds that start while LofiPod plays
+         * (notifications, navigation voice, the assistant), and play/pause
+         * or seek commands from outside the app (earbuds, a car, a watch).
+         * Its own cap so a chatty headset can't push the dropout evidence
+         * in PLAYBACK out, and the other way round.
+         */
+        OUTPUT("Audio output and interruptions"),
         OTHER("Other"),
     }
 
@@ -202,6 +214,11 @@ object AppDiagnostics {
     /** Audio-pipeline lifecycle breadcrumb — see [Category.AUDIO]. */
     fun recordAudio(identifier: String, detail: String) {
         record(Category.AUDIO, identifier, detail)
+    }
+
+    /** Audio output / interruption event — see [Category.OUTPUT]. */
+    fun recordOutput(identifier: String, detail: String) {
+        record(Category.OUTPUT, identifier, detail)
     }
 
     /** YouTube resolve / breaker event — see [Category.YOUTUBE]. Called

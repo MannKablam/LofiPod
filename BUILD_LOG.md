@@ -2,6 +2,107 @@
 
 Running notes on what's changed and why. Newest at top.
 
+## v0.11.12-dev — Dropout and Bluetooth diagnostics for the hiccup report (2026-12-17)
+
+**The report.** Hiccups every 10-30 s over Bluetooth, on different words
+each time, on the downloaded file, the stream and a re-download alike. Most
+noticeable on long episodes (a 2h33m BibleThinker study), starting after
+resuming hours later. No enhancements on, and the Diagnostics tab showed
+nothing.
+
+**What the code audit found** (agent workflow, findings verified)
+- With enhancements off, nothing in the app's own playback touches the
+  audio on a timer. Checked: the 10 s position save, the stall watchdog,
+  the autoplay beeps (off by default), the sleep timer, speed changes and
+  the waveform scan.
+- The Diagnostics tab could not have shown it:
+  - The Stalls chip counted an event list that nothing ever wrote to, so it
+    read 0 in every version.
+  - With enhancements off, the Thread, Load and PerfHint chips get no data.
+  - Underruns only went to the exported log.
+  - Short rebuffers, audio-focus losses, other apps' sounds, headset
+    commands and output changes were recorded nowhere.
+- Ruled out: the player library resetting its output when a Bluetooth
+  device's capabilities change. In Media3 1.5.1 that only updates a field
+  unless the track selector opts in
+  (allowInvalidateSelectionsOnRendererCapabilitiesChange, off by default
+  and never set here), so nothing is flushed. Building the sink without a
+  Context was tried and reverted after the review showed it changes
+  nothing audible.
+
+**New: app dropout watch**
+- AudioDropoutMonitor watches the audio flowing into the processing chain
+  while playing.
+- A stall of 300 ms or more is measured, along with how much audio the
+  app pushes in the next 200 ms. The result tells two cases apart:
+  - The app paused and the 1.5-3 s output buffer covered it. The app then
+    refills in a burst.
+  - The output stopped taking audio, which is heard as a gap. There is no
+    refill burst.
+- Rebuffers (READY to BUFFERING outside a seek or item change) are now
+  counted too.
+- Underruns, rebuffers and stalls share one 30 s window per burst. Each
+  window writes one `audio_dropout_window` entry (it replaces
+  `audio_underrun_window`). The entry carries:
+  - the counts and the worst gaps;
+  - the first few stalls as "gap / refilled";
+  - the device media was playing to;
+  - the item and the health snapshot.
+- Player Diagnostics has a new "App dropouts (60s)" chip that works with
+  enhancements off. Zero shows neutral, not green, because a Bluetooth
+  link dropping packets in the radio happens below the app and can't show
+  there.
+
+**New: "Audio output and interruptions" in App diagnostics**
+- Output devices connected at start, plus each device added or removed
+  (Bluetooth A2DP, Bluetooth LE, the call profile, wired, speaker).
+- The device media plays to, on Android 13+, whenever it changes.
+- Pauses not made from a controller: audio-focus loss, the output
+  disconnecting, suppressed too long.
+- Playback suppressed by another app's transient focus.
+- Other apps' sounds starting and stopping while LofiPod plays
+  (notifications, navigation voice, the assistant, calls). Limited to one
+  entry per 5 s, with a trailing entry so a short sound's stop isn't lost.
+- Play/pause and seek commands, and media buttons, from outside the app
+  (earbuds, a car, a watch), with the sending package.
+
+**Fixed**
+- The Stalls chip now counts real watchdog recoveries. As designed, a
+  stall now also saves the tab's auto-snapshot note while the tab is open.
+- With enhancements off, the Thread, PerfHint and Load chips say they
+  aren't measured instead of showing stale or empty values that look
+  healthy.
+
+**Review fixes** (two-lens agent review plus verifier, then a fix check)
+- The no-Context sink was reverted (see above).
+- A stream rebuffer no longer counts twice: its own resume underrun is
+  skipped.
+- A pause during a rebuffer no longer counts the paused time.
+- A feed stall the buffer covered no longer counts as a dropout.
+- The gap and underrun windows were merged so a stutter burst costs the
+  PLAYBACK log one entry per 30 s, not two.
+- The other-app log no longer drops a "stopped" that came within the 5 s
+  limit.
+- The PerfHint wording is corrected.
+- From the fix check:
+  - A rebuffer now owns the one underrun it causes, even when that
+    underrun lands just after READY.
+  - No stall is measured in the first 1.5 s of playing or after a flush,
+    while the AudioTrack is still filling and a Bluetooth stream starts
+    pulling.
+  - A second stall inside a refill window leaves the first unmeasured
+    instead of reading as "no refill".
+  - A stall that ran into an underrun counts as the app's, not the
+    output's.
+  - An other-app change is judged by whether playback was wanted when it
+    happened, so a pause can't drop its "stopped" or invent a "brief
+    sound" entry.
+  - Repeated media-button key events are not logged.
+
+**Checks:** the debug build passes and 244 unit tests pass. Not checked on a
+device or the emulator (reserved by another session). After a hiccup, use
+Settings > App diagnostics (bugs) > Copy.
+
 ## v0.11.12-dev — Minimize on every mini player, "Return to" chip floats over the artwork (2026-12-16)
 
 **Every mini player can be minimized**
